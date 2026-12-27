@@ -27,12 +27,23 @@ namespace XiaobaDesktop
         private readonly DragMotion drag = new DragMotion();
         private readonly Grid stage = new Grid { Width = PetLayout.Width, Height = PetLayout.Height, ClipToBounds = true };
         private readonly PetOptions options = PetOptions.Load();
+        private readonly DesktopContext context;
+        private long nextSample;
+        private Messages.HeldMail heldMail;
+        private DateTime? releaseAt;
         private int attentionStreak;
         private string currentMood;
         private double dragDirection;
         private bool touchedHead;
         private readonly PetActivity activity = new PetActivity { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private MessageCenter center;
+        private readonly Companion companion = new Companion();
+        private readonly EventWaitHandle showCompanion;
+        private CompanionWindow desk;
+        private long nextTick;
+        private long nextRestore;
+        private bool ticking;
+        private readonly MenuItem companionItem = new MenuItem { Header = "陪伴面板" };
         private RecentBubble recent;
         private readonly EventWaitHandle showCenter;
         private readonly EventWaitHandle recall;
@@ -42,10 +53,13 @@ namespace XiaobaDesktop
         private bool rendering;
         private readonly FileSystemWatcher inbox = new FileSystemWatcher(Messages.Inbox, "*.json");
         private readonly Button envelope;
+        private readonly Button countdown;
+        private readonly MenuItem fishMenu = new MenuItem { Header = Program.Actions["fishing"] };
+        private int catches;
         private readonly Random random = new Random();
         private readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
         private readonly string position = Path.Combine(Messages.Home, "position.txt");
-        private readonly string[] idleGestures = { "fishing", "waving", "nap", "running", "jumping", "waiting", "review" };
+        private readonly string[] idleGestures = { "fishing", "waving", "nap", "running", "jumping", "waiting", "review", "study", "tea" };
         private string motion = "waving";
         private long started, nextPoll, nextGesture, dismissAt;
         private int gesture = -1;
@@ -60,12 +74,14 @@ namespace XiaobaDesktop
         private Window bubble;
         private string shownFile;
 
-        internal PetWindow(EventWaitHandle recallEvent, EventWaitHandle centerEvent,
+        internal PetWindow(EventWaitHandle recallEvent, EventWaitHandle centerEvent, EventWaitHandle companionEvent,
             Dictionary<string, EventWaitHandle> playSignals)
         {
+            context = new DesktopContext(options, DesktopSignals.Sample);
             signals = playSignals;
             recall = recallEvent;
             showCenter = centerEvent;
+            showCompanion = companionEvent;
             Title = "小巴桌宠";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -93,6 +109,15 @@ namespace XiaobaDesktop
             envelope.HorizontalAlignment = HorizontalAlignment.Right;
             envelope.VerticalAlignment = VerticalAlignment.Top;
             surface.Children.Add(envelope);
+            countdown = RecentBubble.ActionButton("", OpenCompanion);
+            countdown.HorizontalAlignment = HorizontalAlignment.Left;
+            countdown.VerticalAlignment = VerticalAlignment.Top;
+            countdown.Visibility = Visibility.Collapsed;
+            countdown.Padding = new Thickness(3,1,3,1);
+            countdown.FontSize = 11;
+            countdown.FontWeight = FontWeights.SemiBold;
+            countdown.ToolTip = "点击打开陪伴面板";
+            surface.Children.Add(countdown);
             Content = surface;
             AutomationProperties.SetName(character, "小巴");
             MouseLeftButtonDown += BeginDrag;
@@ -136,11 +161,17 @@ namespace XiaobaDesktop
             var recentItem = new MenuItem { Header = "未读消息" };
             recentItem.Click += delegate { ToggleRecent(); };
             menu.Items.Insert(0, recentItem);
+            companionItem.Click += delegate { OpenCompanion(); };
+            menu.Items.Insert(0, companionItem);
+            var memory = new MenuItem { Header = "感知与记忆" };
+            memory.Click += delegate { OpenCompanion(); desk.OpenMind(); };
+            menu.Items.Insert(1, memory);
             var actions = new MenuItem { Header = "更多动作" };
             foreach (var action in Program.Actions)
             {
                 string key = action.Key;
-                var item = new MenuItem { Header = action.Value };
+                var item = key == "fishing" ? fishMenu : new MenuItem { Header = action.Value };
+                if (key == "fishing") item.ToolTip = "看到金色提示时，点一下小巴试试";
                 item.Click += delegate { Play(key); };
                 if (key == "fishing" || key == "nap" || key == "waving" || key == "pat") menu.Items.Add(item);
                 else actions.Items.Add(item);
@@ -195,6 +226,8 @@ namespace XiaobaDesktop
                 System.Reflection.Assembly.GetExecutingAssembly().Location);
             tray.Text = "小巴桌宠";
             tray.ContextMenuStrip = new Forms.ContextMenuStrip();
+            tray.ContextMenuStrip.Items.Add("陪伴面板", null, delegate { OpenCompanion(); });
+            tray.ContextMenuStrip.Items.Add("感知与记忆", null, delegate { OpenCompanion(); desk.OpenMind(); });
             tray.ContextMenuStrip.Items.Add("消息中心", null, delegate { OpenCenter(null); });
             tray.ContextMenuStrip.Items.Add("找回小巴", null, delegate { RecallPet(); });
             tray.ContextMenuStrip.Items.Add("退出小巴", null, delegate { Close(); });
@@ -203,6 +236,107 @@ namespace XiaobaDesktop
         }
 
         private bool Quiet { get { return DateTime.UtcNow < quietUntil; } }
+        private bool Focusing { get { return companion.SilentAt(DateTime.UtcNow); } }
+
+        private void OpenCompanion()
+        {
+            if (desk == null)
+            {
+                desk = new CompanionWindow(companion, motions["idle"].Frames[0], CompanionChanged,
+                    delegate(string query, bool unread, bool attention, string id) { OpenCenter(id, unread, query, attention); }, context);
+                desk.Closed += delegate { desk = null; };
+            }
+            desk.Present();
+        }
+
+        private void CompanionChanged(string action)
+        {
+            ObserveContext();
+            dirty = true;
+            nextTick = 0;
+            if (Focusing) Dismiss();
+            if (!pressed && action != null) Play(action);
+        }
+
+        private void ObserveContext()
+        {
+            var now = clock.ElapsedMilliseconds;
+            nextSample = now + 1500;
+            bool muted = heldMail != null && !releaseAt.HasValue;
+            var utc = DateTime.UtcNow;
+            context.Observe(utc, now, Quiet);
+            if (muted == context.Suppress) return;
+            dirty = true;
+            if (context.Suppress)
+            {
+                if (heldMail == null) heldMail = new Messages.HeldMail();
+                releaseAt = null;
+                if (recent != null) recent.Close();
+                Dismiss();
+                if (!pressed && motion != "settle") Play("idle");
+            }
+            else
+            {
+                releaseAt = utc;
+                mood.Touch(now);
+                nextGesture = now + 20000;
+            }
+        }
+
+        private async void TickCompanion()
+        {
+            ticking = true;
+            nextTick = clock.ElapsedMilliseconds + 900;
+            var utc = DateTime.UtcNow;
+            var c = companion.Clock;
+            try
+            {
+                if (clock.ElapsedMilliseconds >= nextRestore)
+                {
+                    nextRestore = clock.ElapsedMilliseconds + 5000;
+                    if (companion.RestoreList() && desk != null) desk.Restored();
+                }
+                bool delivered = false;
+                try { delivered = companion.Deliver(utc); }
+                catch (IOException) { RetryCompanion(); }
+                catch (UnauthorizedAccessException) { RetryCompanion(); }
+                bool finished = await companion.FinishAsync(utc);
+                if (closed) return;
+                if (finished || delivered)
+                {
+                    dirty = true;
+                    if (desk != null) desk.OnDelivery(finished);
+                }
+                string status = c.Active ? (c.Paused ? "已暂停" : c.IsBreak ? "休息" : "专注") + " " +
+                    CompanionWindow.Time(c.RemainingSeconds(utc)) : null;
+                companionItem.Header = status == null ? "陪伴面板" : "陪伴面板  ·  " + status;
+                countdown.Visibility = c.Active ? Visibility.Visible : Visibility.Collapsed;
+                if (c.Active)
+                {
+                    countdown.Content = CompanionWindow.Time(c.RemainingSeconds(utc));
+                    countdown.Background = c.Paused ? Brushes.LightGray : c.IsBreak ? Brushes.PaleTurquoise : Brushes.Lavender;
+                    countdown.Foreground = Brushes.MidnightBlue;
+                    AutomationProperties.SetName(countdown, status + " 打开陪伴面板");
+                }
+                string feeling = status ?? (context.Suppress ? "静默收件" : mood.Describe(clock.ElapsedMilliseconds));
+                if (currentMood != feeling)
+                {
+                    currentMood = feeling;
+                    tray.Text = "小巴 · " + feeling;
+                    stage.ToolTip = tray.Text + "　点头顶摸摸，点身体挥手，双击跳跃，右键打开菜单";
+                }
+                if (desk != null) desk.Refresh(utc);
+            }
+            catch (IOException) { RetryCompanion(); }
+            catch (UnauthorizedAccessException) { RetryCompanion(); }
+            finally { ticking = false; }
+        }
+
+        private void RetryCompanion()
+        {
+            nextTick = clock.ElapsedMilliseconds + 5000;
+            if (desk != null) desk.ShowFailure();
+        }
 
         private void UpdateQuietLabel()
         {
@@ -211,15 +345,17 @@ namespace XiaobaDesktop
 
         private void OpenCenter(string id) { OpenCenter(id, false); }
 
-        private void OpenCenter(string id, bool onlyUnread)
+        private void OpenCenter(string id, bool onlyUnread, string query = "", bool attention = false)
         {
             if (recent != null) recent.Close();
             if (center == null)
             {
-                center = new MessageCenter(MarkRead, AfterRead);
+                center = new MessageCenter(MarkRead, AfterRead, delegate(string title) {
+                    OpenCompanion(); desk.Draft(title);
+                });
                 center.Closed += delegate { center = null; };
             }
-            center.Present(id, onlyUnread);
+            center.Present(id, onlyUnread, query, attention);
         }
 
         private void ToggleRecent()
@@ -390,25 +526,27 @@ namespace XiaobaDesktop
             if (drag.Moving) FitToScreen();
             if (cancelled && !drag.Moving) return;
             mood.Touch(clock.ElapsedMilliseconds);
+            double elapsed = (clock.ElapsedMilliseconds - started) / 1000.0;
+            if (!drag.Moving && motion == "fishing" && PetActivity.CanCatch(elapsed))
+            {
+                if (activity.TryCatch(elapsed)) fishMenu.Header = Program.Actions["fishing"] + "  ·  本次钓到 " + (++catches) + " 条金鱼";
+                return;
+            }
             Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : touchedHead ? "pat" : "waving");
         }
 
         private void Poll()
         {
             long now = clock.ElapsedMilliseconds;
-            string feeling = mood.Describe(now);
-            if (currentMood != feeling)
-            {
-                currentMood = feeling;
-                tray.Text = "小巴 · " + feeling;
-                stage.ToolTip = tray.Text + "　点头顶摸摸，点身体挥手，双击跳跃，右键打开菜单";
-            }
+            if (now >= nextSample) ObserveContext();
+            if (!ticking && now >= nextTick) TickCompanion();
             if (!pressed && recall.WaitOne(0)) RecallPet();
             if (showCenter.WaitOne(0)) OpenCenter(null);
+            if (showCompanion.WaitOne(0)) OpenCompanion();
             if (!pressed && motion != "settle")
                 foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();
-            if (!reading && (dirty || now >= nextPoll)) ReadNext();
+            if (!reading && !companion.Finishing && (dirty || now >= nextPoll)) ReadNext();
         }
 
         private void RenderMotion(object sender, EventArgs e)
@@ -431,7 +569,7 @@ namespace XiaobaDesktop
                 Play("idle");
                 return;
             }
-            if (motion == "idle" && options.Automatic && !Quiet && !pressed && bubble == null && recent == null &&
+            if (motion == "idle" && options.Automatic && !Quiet && !Focusing && !context.Suppress && !pressed && bubble == null && recent == null &&
                 !ContextMenu.IsOpen && now >= nextGesture)
             {
                 string suggestion = mood.Suggest(now);
@@ -467,7 +605,18 @@ namespace XiaobaDesktop
             dirty = false;
             nextPoll = clock.ElapsedMilliseconds + 5000;
             bool ready = bubble == null && recent == null;
-            bool silent = Quiet;
+            bool silent = Quiet || Focusing || context.Suppress;
+            bool archive = Quiet;
+            var batch = heldMail;
+            var cutoff = releaseAt;
+            // Keep the held IDs when the user returns mid-focus. A manual end
+            // should not silently discard a pending return summary.
+            bool waitForFocus = Focusing && !Quiet && options.Aware && options.ReturnBrief;
+            bool completeBatch = batch != null && cutoff.HasValue && !waitForFocus;
+            DateTime captureUntil = cutoff ?? DateTime.UtcNow;
+            bool report = completeBatch && context.TakeReturn().HasValue && !silent && ready;
+            int generation = context.Generation;
+            Briefing returned = null;
             bool priority = options.Prioritize && attentionStreak < 2;
             var pending = new HashSet<string>(deferred);
             Notice notice = null;
@@ -483,16 +632,36 @@ namespace XiaobaDesktop
                         catch (IOException) { }
                         catch (UnauthorizedAccessException) { }
                     }
-                    if (silent) Messages.SilencePending();
-                    else if (ready) file = Messages.Next(out notice, pending, priority);
+                    if (batch != null)
+                    {
+                        batch.Capture(pending, captureUntil);
+                        if (report) returned = batch.Unread();
+                    }
+                    else if (archive) Messages.SilencePending();
+                    else if (!silent && ready) file = Messages.Next(out notice, pending, priority);
                     return file != null || Messages.HasUnread();
                 });
                 if (closed) return;
+                if (file != null || returned != null) ObserveContext();
+                if (completeBatch && batch == heldMail && !context.Suppress)
+                {
+                    heldMail = null; releaseAt = null; dirty = true;
+                }
                 if (ready) deferred.IntersectWith(pending);
+                deferred.UnionWith(pending);
                 envelope.Background = unread ? Brushes.RoyalBlue : Brushes.AliceBlue;
                 envelope.Foreground = unread ? Brushes.White : Brushes.MidnightBlue;
-                envelope.ToolTip = (Quiet ? "免打扰中 · " : "") + (unread ? "你有未读消息" : "暂无未读消息");
-                if (!Quiet && file != null && bubble == null && recent == null && File.Exists(file))
+                envelope.ToolTip = (Quiet ? "免打扰中 · " : Focusing ? "专注中 · " : context.Suppress ? "静默收件 · " : "") +
+                    (unread ? "你有未读消息" : "暂无未读消息");
+                if (Quiet || Focusing || context.Suppress || bubble != null || recent != null || generation != context.Generation) return;
+                if (returned != null)
+                {
+                    dirty = true;
+                    if ((returned.Unread > 0 || returned.Incomplete) && context.Options.ReturnBrief)
+                        ShowNotice(new Notice { source = "小巴", state = "review", title = "静默期间的消息",
+                            text = returned.Summary() }, true);
+                }
+                else if (file != null && File.Exists(file))
                 {
                     attentionStreak = priority && notice.NeedsAttention ? attentionStreak + 1 : 0;
                     shownFile = file;
@@ -504,7 +673,7 @@ namespace XiaobaDesktop
             finally { reading = false; }
         }
 
-        private void ShowNotice(Notice n)
+        private void ShowNotice(Notice n, bool summary = false)
         {
             var stack = new StackPanel();
             stack.Children.Add(new TextBlock { Text = n.Status + "  ·  " + n.source, FontSize = 11,
@@ -514,7 +683,8 @@ namespace XiaobaDesktop
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 2) });
             if (n.text.Length > 0) stack.Children.Add(new TextBlock { Text = n.text, TextWrapping = TextWrapping.Wrap });
             var actions = new WrapPanel { Margin = new Thickness(0,5,0,0) };
-            actions.Children.Add(RecentBubble.ActionButton("已读", MarkShownRead));
+            if (summary) actions.Children.Add(RecentBubble.ActionButton("收起", Dismiss));
+            else actions.Children.Add(RecentBubble.ActionButton("已读", MarkShownRead));
             actions.Children.Add(RecentBubble.ActionButton("未读消息", ToggleRecent));
             if (n.SourceLink() != null)
             {
@@ -543,7 +713,7 @@ namespace XiaobaDesktop
                     OpenCenter(Path.GetFileNameWithoutExtension(shownFile));
             };
             bubble.SizeChanged += delegate { PlaceBubble(); };
-            if (!pressed && motion != "settle") Play(n.state);
+            if (!pressed && motion != "settle") Play(n.source == "小巴" && n.state == "review" ? "tea" : n.state);
             dismissAt = clock.ElapsedMilliseconds + Math.Max(7000, Math.Min(25000, n.text.Length * 130));
             bubble.Show();
             PlaceBubble();
@@ -588,6 +758,7 @@ namespace XiaobaDesktop
         private void AfterRead(ICollection<string> ids)
         {
             if (center != null) center.RequestRefresh();
+            if (desk != null) desk.RequestBrief();
             dirty = true;
             if (shownFile != null && ids.Contains(Path.GetFileNameWithoutExtension(shownFile)))
             {

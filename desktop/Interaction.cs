@@ -11,6 +11,10 @@ namespace XiaobaDesktop
         internal int Percent = 125;
         internal bool Automatic = true;
         internal bool Prioritize = true;
+        internal bool Aware = true;
+        internal bool ReturnBrief = true;
+        internal int AwayMinutes = 5;
+        internal static readonly int[] Thresholds = { 3, 5, 10, 15, 30 };
         private static readonly string SettingsFile = Path.Combine(Profile.Home, "preferences.txt");
 
         internal static PetOptions Load()
@@ -18,7 +22,8 @@ namespace XiaobaDesktop
             var options = new PetOptions();
             try
             {
-                if (!File.Exists(SettingsFile) || new FileInfo(SettingsFile).Length > 1024) return options;
+                if (!File.Exists(SettingsFile)) return options;
+                if (new FileInfo(SettingsFile).Length > 1024) { options.Aware = false; return options; }
                 foreach (string line in File.ReadAllLines(SettingsFile))
                 {
                     int value;
@@ -27,17 +32,24 @@ namespace XiaobaDesktop
                         Array.IndexOf(Sizes, value) >= 0) options.Percent = value;
                     if (line == "automatic=off") options.Automatic = false;
                     if (line == "priority=off") options.Prioritize = false;
+                    if (line == "aware=off") options.Aware = false;
+                    if (line == "returnBrief=off") options.ReturnBrief = false;
+                    if (line.StartsWith("awayMinutes=", StringComparison.Ordinal) &&
+                        Int32.TryParse(line.Substring(12), NumberStyles.None, CultureInfo.InvariantCulture, out value) &&
+                        Array.IndexOf(Thresholds, value) >= 0) options.AwayMinutes = value;
                 }
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException) { options.Aware = false; }
+            catch (UnauthorizedAccessException) { options.Aware = false; }
             return options;
         }
 
         internal void Save()
         {
             var text = "size=" + Percent.ToString(CultureInfo.InvariantCulture) +
-                "\nautomatic=" + (Automatic ? "on" : "off") + "\npriority=" + (Prioritize ? "on" : "off");
+                "\nautomatic=" + (Automatic ? "on" : "off") + "\npriority=" + (Prioritize ? "on" : "off") +
+                "\naware=" + (Aware ? "on" : "off") + "\nreturnBrief=" + (ReturnBrief ? "on" : "off") +
+                "\nawayMinutes=" + AwayMinutes.ToString(CultureInfo.InvariantCulture);
             Messages.WriteSetting(SettingsFile, text);
         }
     }

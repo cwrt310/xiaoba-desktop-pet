@@ -42,12 +42,17 @@ foreach ($row in $rows) {
 }
 $compilerArgs += "/resource:$catalog,animations.txt"
 $sources = 'Animation','Interaction','MessageCenter','MessageQuery','Messages','PetActivity','PetWindow','Profile','Program','RecentBubble'
+$sources += 'CompanionCommand','CompanionWindow','Companion','FocusClock'
+$sources += 'DesktopSignals','DesktopContext','MemoryBook','MindPane'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
+    $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
+    $sources += 'SignalChecks','MemoryChecks','ContextChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }
 $compilerArgs += "/resource:$PSScriptRoot/MessageCenter.xaml,MessageCenter.xaml"
+$compilerArgs += "/resource:$PSScriptRoot/CompanionWindow.xaml,CompanionWindow.xaml"
 & (Join-Path $framework 'csc.exe') @compilerArgs
 if ($LASTEXITCODE -ne 0) { throw 'XiaobaDesktop build failed.' }
 Write-Output (Get-Item -LiteralPath $binary).FullName

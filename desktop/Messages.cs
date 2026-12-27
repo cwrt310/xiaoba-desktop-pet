@@ -168,6 +168,7 @@ namespace XiaobaDesktop
             catch (FormatException) { return null; }
             catch (OverflowException) { return null; }
             catch (InvalidCastException) { return null; }
+            catch (MissingMethodException) { return null; }
         }
 
         private static Notice Completion(string session)
@@ -261,6 +262,46 @@ namespace XiaobaDesktop
             }
         }
 
+        // Track only IDs actually held by the desktop. Entries may predate the first
+        // sample (a sender just launched the GUI) or arrive during the final poll.
+        internal sealed class HeldMail
+        {
+            private readonly HashSet<string> keys = new HashSet<string>(StringComparer.Ordinal);
+            internal void Capture(ISet<string> retry, DateTime? until)
+            {
+                if (!Directory.Exists(Inbox)) return;
+                foreach (var file in Directory.GetFiles(Inbox, "*.json"))
+                {
+                    string key = Path.GetFileNameWithoutExtension(file);
+                    long stamp;
+                    if (until.HasValue && key.Length > 19 && key[19] == '-' &&
+                        long.TryParse(key.Substring(0,19),out stamp) && stamp >= until.Value.Ticks) continue;
+                    keys.Add(key);
+                    try { Archive(file); }
+                    catch (FileNotFoundException) { }
+                    catch (IOException) { retry.Add(file); }
+                    catch (UnauthorizedAccessException) { retry.Add(file); }
+                }
+            }
+
+            internal Briefing Unread()
+            {
+                var report = new Briefing();
+                foreach (string key in keys)
+                {
+                    string name = key + ".json";
+                    string queued = Path.Combine(Inbox, name);
+                    string saved = Path.Combine(History, name);
+                    var entry = File.Exists(queued) ? ReadEntry(queued, key) : null;
+                    if (entry == null && File.Exists(saved)) entry = ReadEntry(saved, key);
+                    if (File.Exists(Path.Combine(ReadHistory, name))) continue;
+                    if (entry != null) report.Include(entry);
+                    else if (File.Exists(queued) || File.Exists(saved)) report.Incomplete = true;
+                }
+                return report;
+            }
+        }
+
         internal static List<HistoryEntry> Recent(int count)
         {
             var found = new List<HistoryEntry>();
@@ -350,11 +391,20 @@ namespace XiaobaDesktop
 
         internal static bool Send(Notice notice)
         {
+            DateTime now = DateTime.UtcNow;
+            var clock = new FocusClock();
+            return SaveNotice(notice, now, Guid.NewGuid(), clock.Unavailable || Companion.Focusing(clock) && clock.RemainingSeconds(now) > 0);
+        }
+
+        // The alarm's identity survives a crash between publishing it and saving the updated clock/list.
+        internal static bool SaveNotice(Notice notice, DateTime utc, Guid token, bool muted)
+        {
             if (!notice.Valid()) throw new ArgumentException("Invalid notification");
-            bool silent = QuietUntil() > DateTime.UtcNow;
+            bool silent = muted || QuietUntil() > DateTime.UtcNow;
             var folder = silent ? History : Inbox;
             Directory.CreateDirectory(folder);
-            string key = DateTime.UtcNow.Ticks.ToString("D19") + "-" + Guid.NewGuid().ToString("N");
+            string key = NoticeKey(utc.Ticks, token);
+            if (Published(key)) return false;
             string file = Path.Combine(folder, key);
             try
             {
@@ -363,6 +413,44 @@ namespace XiaobaDesktop
             }
             finally { if (File.Exists(file + ".tmp")) File.Delete(file + ".tmp"); }
             return !silent;
+        }
+
+        internal static string NoticeKey(long ticks, Guid token)
+        {
+            return ticks.ToString("D19", CultureInfo.InvariantCulture) + "-" + token.ToString("N");
+        }
+
+        internal static bool Published(string key)
+        {
+            foreach (var dir in new[] { Inbox, History, ReadHistory })
+                if (File.Exists(Path.Combine(dir, key + ".json"))) return true;
+            return false;
+        }
+
+        internal static Briefing Brief(DateTime sinceUtc, DateTime? untilUtc = null)
+        {
+            var brief = new Briefing();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string file in UnreadFiles())
+            {
+                string key = Path.GetFileNameWithoutExtension(file);
+                if (seen.Contains(key)) continue;
+                long stamp;
+                if (key.Length > 19 && key[19] == '-' && long.TryParse(key.Substring(0, 19), out stamp)
+                    && stamp > 0 && stamp <= DateTime.MaxValue.Ticks && (stamp < sinceUtc.Ticks ||
+                    (untilUtc.HasValue && stamp >= untilUtc.Value.Ticks))) continue;
+                var entry = ReadEntry(file, key);
+                if (entry == null)
+                {
+                    if (File.Exists(file)) brief.Incomplete = true;
+                    continue;
+                }
+                if (entry.ReceivedUtc < sinceUtc || (untilUtc.HasValue && entry.ReceivedUtc >= untilUtc.Value)
+                    || File.Exists(Path.Combine(ReadHistory, key + ".json"))) continue;
+                seen.Add(key);
+                brief.Include(entry);
+            }
+            return brief;
         }
 
         internal static Notice Read(string file)
@@ -383,6 +471,7 @@ namespace XiaobaDesktop
             catch (FormatException) { }
             catch (OverflowException) { }
             catch (InvalidCastException) { }
+            catch (MissingMethodException) { }
             if (n != null) return n;
             // Only a completed read with invalid data is quarantined. Transient IO errors propagate.
             try { File.Move(file, file + "." + Guid.NewGuid().ToString("N") + ".invalid"); }

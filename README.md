@@ -2,9 +2,9 @@
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴桌宠 Xiaoba Desktop Pet 的待机动画">
 
-**小巴是一只可以独立运行的 Windows 桌面宠物。** 点点头、拖着她跑两步，或让她在桌边摸鱼。接入 Codex 后，她会用气泡提醒你回复已完成，点一下就能回到原对话。消息中心支持中文搜索，记录保存在本机。
+**小巴是一只可以独立运行的 Windows 桌面宠物。** 点点头、拖着她跑两步，或让她在桌边钓鱼。接入 Codex 后，她会用气泡提醒你回复已完成，点一下就能回到原对话。消息中心支持中文搜索，记录保存在本机。
 
-Xiaoba is an open-source Windows desktop pet with interactive animations, local notification history and optional Codex integration. It runs offline without Codex. A separate Codex pet sprite sheet is included.
+Xiaoba is an open-source Windows desktop pet with interactive animations, context-aware notifications, editable local memory, a focus timer, reminders and optional Codex integration. It runs offline without Codex. A separate Codex pet sprite sheet is included.
 
 [快速开始](#快速开始) · [消息接入和动作指令](desktop/README.md) · [动作总览](outputs/xiaoba/completed-contact.png) · [更新记录](CHANGELOG.md)
 
@@ -14,7 +14,15 @@ Xiaoba is an open-source Windows desktop pet with interactive animations, local 
 
 解压发行包后，双击 `Windows/XiaobaDesktop.exe`。摸头、拖动松手、探头、犯困和消息中心均由 Windows 独立版提供。仅需 Codex 外观时，阅读包内 README.txt 后运行 `Codex/安装小巴.ps1`。
 
-**Windows v1.2.0** 默认显示为原来的 125%，右键「小巴大小」可调至 100% 到 200%。点信封 →「搜索全部消息」，输入「今天失败的」「昨天未读的」或「来自 Codex 的未读消息」。直接筛选「需关注」可找出未读的失败与待处理任务。检索和提醒排序在本机完成，不需要模型密钥。
+**Windows v1.4.0** 右键小巴 →「感知与记忆」，可以查看为什么收起了气泡。Windows 报告不宜打扰或电脑空闲 5 分钟后，小巴停止主动动作，静默收件。可以调整或关闭。恢复时的简报只显示数量。系统无法识别所有共享屏幕场景，重要演示前请开启手动免打扰。
+
+右键「陪伴面板」，输入 `长期记住 默认专注40分钟`，再试试 `开始专注`。明确指定 `陪我专注25分钟 写报告` 时会按这次的时长执行。点「下一步」可以看一条基于计时、未读和待办的建议。点击倒计时可暂停或继续，点信封仍可看未读。休息时让她「钓鱼」，出现金色感叹号就点她一下。
+
+默认大小为 125%，右键「小巴大小」可调至 100% 到 200%。点信封 →「搜索全部消息」，输入「今天失败的」「昨天未读的」或「来自 Codex 的未读消息」。筛选「需关注」可找出未读的失败与待处理任务。中文指令、检索和排序在本机完成，不需要模型密钥。
+
+![小巴写笔记、喝茶和钓起金鱼的 Windows 动画](docs/xiaoba-activities.gif)
+
+[感知与记忆预览](docs/mind.png) · [专注时查看相关记忆](docs/mind-focus.png) · [陪伴面板预览（演示消息）](docs/companion.png) · [五款 Steam 作品和通知、可控记忆研究给小巴的启发](docs/research-1.3.0.md)
 
 升级时从托盘退出旧版，用新 EXE 替换原位置的程序后再启动。已配置的外部调用可继续使用原路径。消息和偏好在用户目录中，升级不需要删除数据或重装 Codex 桌宠。卸载时退出程序并移除自己配置的消息回调，再删除程序文件即可。需要保留记录时请保留 `%LOCALAPPDATA%\XiaobaDesktop` 中的消息目录。
 
@@ -36,7 +44,7 @@ Windows 上运行 `work/安装小巴.ps1`，会将小巴复制到当前用户的
 
 ## 构建、验证和发版
 
-[查看 v1.2.0 工程检查记录、实测数据和测试边界](docs/review-1.2.0.md)。
+[v1.4.0 桌面感知、记忆与设计依据](docs/desktop-intelligence.md) · [v1.3.0 调研与验证方法](docs/research-1.3.0.md) · [v1.2.0 工程检查记录](docs/review-1.2.0.md)
 
 在 Windows 上使用 Python 3.11 以上版本。构建 Windows 单文件只需运行 `./desktop/build.ps1`。打包程序会检查版本号、图集尺寸、十六个注视方向、SHA-256、ZIP 文件清单和内容。它还会解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 CODEX_HOME 试装 Codex 本地外观。验证通过后输出到 `dist`。
 

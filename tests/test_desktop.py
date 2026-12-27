@@ -90,7 +90,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(normal["state"], "waiting")
 
     def test_reject_invalid(self):
-        for body in [b"[]", b"{", b" " * 32769, b"\xff",
+        for body in [b"[]", b"{", b'{"__type":{"A":1}}', b" " * 32769, b"\xff",
                      b'{"source":"a","title":"b","state":"bogus"}',
                      b'{"source":"a","title":"b","url":"file:///c:/test"}',
                      b'{"source":"Codex","title":"b","threadId":"fake"}']:
@@ -138,10 +138,18 @@ class DesktopTests(unittest.TestCase):
         self.assertFalse(list(inbox.glob("*.tmp")))
 
     def test_action_signal(self):
-        event = self.kernel.CreateEventW(None, False, False, self.channel + "-Play-nap")
+        for action in ("nap","study","tea"):
+            event = self.kernel.CreateEventW(None, False, False, self.channel + "-Play-" + action)
+            self.assertTrue(event)
+            self.addCleanup(self.kernel.CloseHandle, event)
+            self.invoke("--play", action)
+            self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
+
+    def test_companion_signal(self):
+        event = self.kernel.CreateEventW(None, False, False, self.channel + "-Companion")
         self.assertTrue(event)
         self.addCleanup(self.kernel.CloseHandle, event)
-        self.invoke("--play", "nap")
+        subprocess.run([str(self.exe), "--companion"], check=True, timeout=8)
         self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
 
 

@@ -37,7 +37,7 @@ namespace XiaobaDesktop
         private string[] unreadResults = new string[0];
         private string requested;
 
-        internal MessageCenter(Action<string> markMessageRead, Action<ICollection<string>> onRead)
+        internal MessageCenter(Action<string> markMessageRead, Action<ICollection<string>> onRead, Action<string> draft)
         {
             markRead = markMessageRead;
             afterRead = onRead;
@@ -55,6 +55,9 @@ namespace XiaobaDesktop
             results = (ListBox)layout.FindName("Results");
             markResults = (Button)layout.FindName("MarkResults");
             markResults.Click += delegate { MarkResultsRead(); };
+            ((Button)layout.FindName("ToMemo")).Click += delegate {
+                if (viewed != null) draft(viewed.Title);
+            };
             ((Button)layout.FindName("BackToSource")).Click += delegate {
                 if (viewed != null) viewed.Notice.OpenSource();
             };
@@ -62,12 +65,13 @@ namespace XiaobaDesktop
             typing.Tick += delegate { typing.Stop(); ApplyFilter(); };
             query.TextChanged += delegate {
                 filterId++;
+                if (!changingSources) { requested = null; ShowDetail(null); }
                 markResults.IsEnabled = false;
                 typing.Stop();
                 if (!changingSources) typing.Start();
             };
-            sources.SelectionChanged += delegate { if (!changingSources) ApplyFilter(); };
-            mode.SelectionChanged += delegate { if (!changingSources) ApplyFilter(); };
+            sources.SelectionChanged += delegate { if (!changingSources) ChangeSelection(); };
+            mode.SelectionChanged += delegate { if (!changingSources) ChangeSelection(); };
             results.SelectionChanged += delegate {
                 if (filtering) return;
                 requested = null;
@@ -93,20 +97,28 @@ namespace XiaobaDesktop
             Closed += delegate { closed = true; typing.Stop(); debounce.Stop(); retry.Stop(); watcher.Dispose(); };
         }
 
-        internal void Present(string id, bool onlyUnread)
+        internal void Present(string id, bool onlyUnread, string search = "", bool attention = false)
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            ShowDetail(null);
             requested = id;
             filterId++;
             markResults.IsEnabled = false;
             changingSources = true;
-            query.Clear(); sources.SelectedIndex = 0;
-            mode.SelectedIndex = onlyUnread ? 1 : 0;
+            query.Text = search; sources.SelectedIndex = 0;
+            mode.SelectedIndex = attention ? 3 : onlyUnread ? 1 : 0;
             changingSources = false;
             Show();
             Activate();
             query.Focus();
             LoadEntries();
+        }
+
+        private void ChangeSelection()
+        {
+            requested = null;
+            ShowDetail(null);
+            ApplyFilter();
         }
 
         internal void RequestRefresh()

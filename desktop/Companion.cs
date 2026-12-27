@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+namespace XiaobaDesktop
+{
+    internal sealed class Briefing
+    {
+        internal int Unread, Failed, Waiting;
+        internal bool Incomplete;
+        internal HistoryEntry First;
+        internal int Attention { get { return Waiting + Failed; } }
+
+        internal void Include(HistoryEntry entry)
+        {
+            if (!entry.Unread) return;
+            Unread++;
+            if (entry.Failed) Failed++;
+            if (entry.Notice.state == "waiting") Waiting++;
+            if (First == null || Rank(entry) > Rank(First) ||
+                (Rank(entry) == Rank(First) && entry.ReceivedUtc > First.ReceivedUtc)) First = entry;
+        }
+
+        private static int Rank(HistoryEntry e)
+        {
+            return e.Failed ? 2 : e.Notice.NeedsAttention ? 1 : 0;
+        }
+
+        internal string Summary()
+        {
+            if (Unread == 0) return Incomplete ? "有消息暂时无法读取，请稍后查看" : "没有新未读";
+            string text = Unread + " 条未读";
+            if (Failed > 0) text += " · " + Failed + " 条失败";
+            if (Waiting > 0) text += " · " + Waiting + " 条待处理";
+            return text + (Incomplete ? " · 部分消息暂时无法读取" : "");
+        }
+    }
+
+    internal sealed class Memo
+    {
+        public string Id { get; set; }
+        public string Text { get; set; }
+        public long DueTicks { get; set; }
+        internal bool Timed { get { return DueTicks != 0; } }
+        internal string When
+        {
+            get { return Timed ? new DateTime(DueTicks, DateTimeKind.Utc).ToLocalTime().ToString("MM/dd HH:mm") : "待办"; }
+        }
+    }
+
+    // One writer (the desktop GUI). No polling of other apps, keystrokes or clipboard.
+    internal sealed class Companion
+    {
+        private static readonly string PathName = Path.Combine(Profile.Home, "companion.json");
+        private const int Limit = 32;
+        private List<Memo> items = new List<Memo>();
+        internal readonly FocusClock Clock = new FocusClock();
+        internal bool Unavailable { get; private set; }
+        private bool listBusy;
+        internal bool Finishing { get; private set; }
+        internal bool Muted { get { return Focusing(Clock); } }
+        internal bool SilentAt(DateTime utc) { return Clock.Unavailable || (Muted && utc < Clock.DueUtc); }
+        internal IEnumerable<Memo> Items { get { return items.OrderBy(i => i.Timed ? i.DueTicks : long.MaxValue); } }
+        internal static bool Focusing(FocusClock c) { return c.Active && !c.IsBreak && !c.Paused; }
+
+        internal Companion() { LoadList(); }
+
+        private void LoadList()
+        {
+            listBusy = false;
+            Unavailable = false;
+            try
+            {
+                using (var stream = new FileStream(PathName, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var reader = new StreamReader(stream, new UTF8Encoding(false, true)))
+                {
+                    if (stream.Length > 65536) throw new FormatException();
+                    var json = new JavaScriptSerializer { RecursionLimit = 6, MaxJsonLength = 65536 };
+                    var data = json.DeserializeObject(reader.ReadToEnd()) as object[];
+                    if (data == null || data.Length > Limit) throw new FormatException();
+                    var loaded = new List<Memo>();
+                    var ids = new HashSet<Guid>();
+                    foreach (var value in data)
+                    {
+                        var row = value as Dictionary<string, object>;
+                        object idText, body, due;
+                        if (row == null || !row.TryGetValue("Id", out idText) || !row.TryGetValue("Text", out body)
+                            || !row.TryGetValue("DueTicks", out due) || !(due is int || due is long)) throw new FormatException();
+                        var i = new Memo { Id = idText as string, Text = body as string, DueTicks = Convert.ToInt64(due) };
+                        Guid id;
+                        if (!Guid.TryParseExact(i.Id, "N", out id) || !ids.Add(id) ||
+                            String.IsNullOrWhiteSpace(i.Text) || i.Text.Length > 80 || i.Text.Any(Char.IsControl) ||
+                            i.DueTicks < 0 || i.DueTicks > DateTime.MaxValue.Ticks) throw new FormatException();
+                        loaded.Add(i);
+                    }
+                    items = loaded;
+                    Unavailable = false;
+                }
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (Exception e)
+            {
+                if (!(e is IOException || e is UnauthorizedAccessException || e is FormatException ||
+                    e is ArgumentException || e is InvalidOperationException || e is OverflowException ||
+                    e is InvalidCastException || e is MissingMethodException)) throw;
+                Unavailable = true; // Never overwrite an unreadable list during normal use.
+                listBusy = e is IOException || e is UnauthorizedAccessException;
+            }
+        }
+
+        private void Commit(List<Memo> next)
+        {
+            Messages.WriteSetting(PathName, new JavaScriptSerializer().Serialize(next));
+            items = next;
+            Unavailable = false;
+        }
+
+        internal string Add(CompanionCommand command)
+        {
+            if (command.Kind != "note" && command.Kind != "remind") throw new ArgumentException();
+            if (Unavailable) return "清单暂时无法读取，原文件已保留。";
+            if (items.Count >= Limit) return "清单已满，请先完成或移除一项。";
+            long due = command.DueUtc.Ticks;
+            if (items.Any(i => i.Text == command.Text && i.DueTicks == due)) return "这件事已经在清单里了。";
+            var next = new List<Memo>(items) {
+                new Memo { Id = Guid.NewGuid().ToString("N"), Text = command.Text, DueTicks = due }
+            };
+            Commit(next);
+            return null;
+        }
+
+        internal void Remove(string id)
+        {
+            if (Unavailable) throw new IOException("List unavailable");
+            Commit(items.Where(i => i.Id != id).ToList());
+        }
+
+        internal bool RestoreList()
+        {
+            if (!Unavailable) return false;
+            LoadList();
+            return !Unavailable;
+        }
+
+        internal bool Deliver(DateTime utc)
+        {
+            if (!Clock.TryRestore()) return false;
+            var due = items.Where(i => i.Timed && i.DueTicks <= utc.Ticks).OrderBy(i => i.DueTicks).ToList();
+            if (due.Count == 0) return false;
+            foreach (var i in due)
+            {
+                var n = new Notice { source = "小巴", title = "提醒 · " + i.When, text = i.Text, state = "waiting" };
+                bool quiet = Muted && i.DueTicks >= Clock.StartedUtc.Ticks && i.DueTicks < Clock.DueUtc.Ticks;
+                Messages.SaveNotice(n, new DateTime(i.DueTicks, DateTimeKind.Utc), Guid.ParseExact(i.Id, "N"), quiet);
+            }
+            Commit(items.Except(due).ToList());
+            return true;
+        }
+
+        // Commands and timer mutations run on the GUI dispatcher. Only disk scans leave it.
+        internal string Control(CompanionCommand command, DateTime utc)
+        {
+            if (!Clock.TryRestore()) return "计时文件暂时被占用，小巴稍后会重试。";
+            if (Finishing) return "正在整理这轮的消息，请稍候。";
+            if (Clock.Active && !Clock.Paused && utc >= Clock.DueUtc) return "这轮已经到点，正在保存结果。";
+            if (Clock.Active && !String.IsNullOrEmpty(command.Target) && command.Target != (Clock.IsBreak ? "break" : "focus"))
+                return Clock.IsBreak ? "这轮是休息计时，专注指令未生效。" : "这轮是专注计时，休息指令未生效。";
+            switch (command.Kind)
+            {
+                case "break": case "focus":
+                    if (Clock.Active) return "已有计时，结束这一轮后就能重新开始。";
+                    Clock.Start(command.Minutes, command.Text, command.Kind == "break", utc);
+                    break;
+                case "pause":
+                    if (!Clock.Active || Clock.Paused) return "当前没有运行中的计时。";
+                    Clock.Pause(utc);
+                    break;
+                case "resume":
+                    if (!Clock.Paused) return "当前没有暂停的计时。";
+                    Clock.Resume(utc);
+                    break;
+                case "cancel":
+                    if (!Clock.Active) return "当前没有计时。";
+                    Clock.Cancel();
+                    break;
+                default: throw new ArgumentException();
+            }
+            return null;
+        }
+
+        internal async Task<bool> FinishAsync(DateTime utc)
+        {
+            if (Finishing || !Clock.Active || Clock.Paused || Clock.RemainingSeconds(utc) > 0) return false;
+            if (listBusy && !Clock.IsBreak) return false;
+            // Keep the focus boundary until its reminders have reached durable storage.
+            // A locked list may prevent cleanup after a successful delivery; that need not delay the report.
+            if (!Clock.IsBreak && items.Any(i => i.Timed && i.DueTicks >= Clock.StartedUtc.Ticks &&
+                i.DueTicks < Clock.DueUtc.Ticks && !Messages.Published(Messages.NoticeKey(i.DueTicks, Guid.ParseExact(i.Id, "N")))))
+                return false;
+            Finishing = true;
+            try
+            {
+                var start = Clock.StartedUtc;
+                var due = Clock.DueUtc;
+                bool rest = Clock.IsBreak;
+                string detail = "休息结束了，准备好再开始下一轮。";
+                if (!rest)
+                {
+                    var report = await Task.Run(delegate { return Messages.Brief(start, due); });
+                    detail = "这轮期间" + (report.Unread == 0 ? "" : "有 ") + report.Summary() + "。";
+                }
+                string title = rest ? "休息结束" : "已专注 " + Clock.Minutes + " 分钟";
+                var n = new Notice { source = "小巴", title = title, text = detail, state = "review" };
+                var token = new Guid(BitConverter.GetBytes(start.Ticks).Concat(BitConverter.GetBytes(due.Ticks)).ToArray());
+                Messages.SaveNotice(n, due, token, false);
+                return Clock.FinishIfDue(utc);
+            }
+            finally { Finishing = false; }
+        }
+    }
+}

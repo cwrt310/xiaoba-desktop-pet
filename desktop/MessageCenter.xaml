@@ -108,10 +108,14 @@
                      TextWrapping="Wrap" VerticalScrollBarVisibility="Disabled" Padding="0" Background="Transparent"/>
           </StackPanel>
         </ScrollViewer>
-        <Button x:Name="BackToSource" Grid.Row="1" Style="{StaticResource Action}" Background="#2C57B6" Foreground="White"
-                HorizontalAlignment="Left" Padding="12,6" Margin="0,8,0,0" Visibility="Collapsed">
-          <TextBlock x:Name="Destination" Text="回到来源" TextTrimming="CharacterEllipsis"/>
-        </Button>
+        <DockPanel Grid.Row="1" Margin="0,8,0,0">
+          <Button x:Name="ToMemo" Content="转为待办" DockPanel.Dock="Right" Style="{StaticResource Action}"
+                  Padding="9,6" ToolTip="仅把标题填入陪伴面板，确认发送后才会保存"/>
+          <Button x:Name="BackToSource" Style="{StaticResource Action}" Background="#2C57B6" Foreground="White"
+                  HorizontalAlignment="Left" Padding="10,6" Margin="0,0,6,0" Visibility="Collapsed">
+            <TextBlock x:Name="Destination" Text="回到来源" TextTrimming="CharacterEllipsis"/>
+          </Button>
+        </DockPanel>
       </Grid>
       <TextBlock x:Name="Empty" Margin="22" HorizontalAlignment="Center" VerticalAlignment="Center"
                  TextWrapping="Wrap" Foreground="#56647A"/>

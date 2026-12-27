@@ -8,8 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -20,8 +20,9 @@ namespace XiaobaDesktop
     {
         private static readonly string Instance = Profile.Channel;
         internal static readonly Dictionary<string, string> Actions = new Dictionary<string, string> {
-            { "waving", "挥挥手" }, { "jumping", "跳一跳" }, { "fishing", "摸鱼" }, { "nap", "打个盹" },
+            { "waving", "挥挥手" }, { "jumping", "跳一跳" }, { "fishing", "钓鱼" }, { "nap", "打个盹" },
             { "pat", "摸摸头" }, { "invite", "探头打招呼" },
+            { "study", "陪你写笔记" }, { "tea", "喝口热茶" },
             { "running", "专心工作" }, { "waiting", "等一等" }, { "review", "检查成果" },
             { "failed", "有点委屈" }, { "running-left", "向左跑" }, { "running-right", "向右跑" }, { "idle", "休息" }
         };
@@ -76,6 +77,7 @@ namespace XiaobaDesktop
                     return 0;
                 }
                 bool openCenter = args.Length == 1 && args[0] == "--messages";
+                bool openCompanion = args.Length == 1 && args[0] == "--companion";
                 bool codexStop = args.Length == 1 && args[0] == "--codex-stop";
                 bool json = args.Length == 1 && args[0] == "--notify-json";
                 bool play = args.Length == 2 && (args[0] == "--play" || args[0] == "--start-with");
@@ -90,7 +92,7 @@ namespace XiaobaDesktop
                     else Launch("--start-with " + args[1]);
                     return 0;
                 }
-                if (args.Length > 0 && !openCenter && !play)
+                if (args.Length > 0 && !openCenter && !openCompanion && !play)
                 {
                     Notice n;
                     if (json || codexStop)
@@ -128,6 +130,7 @@ namespace XiaobaDesktop
                 using (var mutex = new Mutex(false, Instance))
                 using (var recall = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Recall"))
                 using (var center = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Messages"))
+                using (var companion = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Companion"))
                 {
                     var signals = new Dictionary<string, EventWaitHandle>();
                     try
@@ -138,13 +141,14 @@ namespace XiaobaDesktop
                         try { primary = mutex.WaitOne(0); }
                         catch (AbandonedMutexException) { primary = true; }
                         if (openCenter) center.Set();
+                        if (openCompanion) companion.Set();
                         if (play) signals[args[1]].Set();
-                        if (!primary) { if (!openCenter && !play) recall.Set(); return 0; }
+                        if (!primary) { if (!openCenter && !openCompanion && !play) recall.Set(); return 0; }
                         try
                         {
                             Directory.CreateDirectory(Messages.Inbox);
                             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-                            return app.Run(new PetWindow(recall, center, signals));
+                            return app.Run(new PetWindow(recall, center, companion, signals));
                         }
                         finally { mutex.ReleaseMutex(); }
                     }

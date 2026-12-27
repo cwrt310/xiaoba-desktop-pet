@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import ctypes
+import json
 import shutil
 import subprocess
 import sys
@@ -43,9 +44,9 @@ class RuntimeTests(unittest.TestCase):
             f'internal static readonly string Home = System.Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") ?? @"{cls.home}"; '
             fr'internal static readonly string Channel = @"Local\XiaobaTest-{uuid.uuid4().hex}"; '
             '}}', encoding="utf-8")
-        shutil.copy2(ROOT / "tests/RuntimeChecks.cs", src)
-        shutil.copy2(ROOT / "tests/MotionChecks.cs", src)
-        shutil.copy2(ROOT / "tests/QueryChecks.cs", src)
+        for checks in ("Runtime", "Motion", "Query", "Command", "Focus", "Activity", "Companion",
+                       "Signal", "Memory", "Context"):
+            shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
         if result.returncode:
             raise RuntimeError(f"Harness build failed: {result.stdout} {result.stderr}")
@@ -75,6 +76,58 @@ class RuntimeTests(unittest.TestCase):
 
     def test_local_message_queries(self):
         self.check_runtime("query")
+
+    def test_local_companion_commands(self):
+        self.check_runtime("commands")
+
+    def test_aggregate_windows_signals(self):
+        self.check_runtime("signals")
+
+    def test_persistent_memory(self):
+        self.check_runtime("memory")
+
+    def test_context_decisions_and_delivery(self):
+        self.check_runtime("context")
+
+    def test_memory_panel_controls(self):
+        self.check_runtime("mind")
+
+    def test_focus_clock(self):
+        self.check_runtime("focus")
+
+    def test_companion_delivery_and_recovery(self):
+        self.check_runtime("companion")
+
+    def test_companion_controls_and_layout(self):
+        self.check_runtime("panel")
+
+    def test_focus_real_senders(self):
+        # Separate client processes read the persisted clock. Opt into a real one-minute wait for local soak tests.
+        home = self.home / "session"
+        env = dict(os.environ, XIAOBA_TEST_PROFILE=str(home))
+
+        def invoke(*args, body=b""):
+            subprocess.run([str(self.exe), *args], input=body, capture_output=True, check=True, timeout=10, env=env)
+
+        invoke("start-session")
+        start = time.monotonic()
+        for n in range(7):
+            invoke("--notify", "构建", f"生成包 {n}", "结束")
+        invoke("--codex-stop", body=b'{"hook_event_name":"Stop","last_assistant_message":"PRIVATE"}')
+        invoke("--notify", "构建", "检查日志", "失败", "failed")
+        invoke("--notify-json", body=b'{"source":"CI","title":"Confirm","state":"waiting"}')
+        self.assertEqual(len(list((home / "history").glob("*.json"))), 10)
+        self.assertFalse(list((home / "inbox").glob("*.json")))
+        self.assertFalse((home / "child.ready").exists())
+        if env.get("XIAOBA_WALL_CLOCK") == "1":
+            time.sleep(max(0, 60.3 - (time.monotonic() - start)))
+        invoke("finish-session")
+        reports = list((home / "inbox").glob("*.json"))
+        self.assertEqual(len(reports), 1)
+        report = json.loads(reports[0].read_text("utf-8"))
+        self.assertIn("9 条未读 · 1 条失败 · 1 条待处理", report["text"])
+        self.assertNotIn("PRIVATE", str(report))
+        self.assertEqual(len(list((home / "read").glob("*.json"))), 1)
 
     def test_geometry_and_mood(self):
         self.check_runtime("motion")

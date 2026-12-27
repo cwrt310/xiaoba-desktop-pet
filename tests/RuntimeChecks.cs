@@ -39,6 +39,28 @@ internal static class RuntimeChecks
             else if (args[0] == "interaction") CheckInteraction();
             else if (args[0] == "priority") CheckPriority();
             else if (args[0] == "query") QueryChecks.Run();
+            else if (args[0] == "commands") CommandChecks.Run();
+            else if (args[0] == "signals") SignalChecks.Run();
+            else if (args[0] == "memory") MemoryChecks.Run();
+            else if (args[0] == "context") ContextChecks.Run();
+            else if (args[0] == "mind") CheckMind(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "focus") FocusChecks.Run();
+            else if (args[0] == "companion") CompanionChecks.Run();
+            else if (args[0] == "panel") CheckPanel(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "start-session")
+            {
+                var session = new Companion();
+                var now = DateTime.UtcNow;
+                Require(session.Control(CompanionCommand.Parse("专注1分钟",now.ToLocalTime()),now)==null, "start test round");
+            }
+            else if (args[0] == "finish-session")
+            {
+                var session = new Companion();
+                var first = Messages.Recent(20).First(i => i.Notice.state == "review");
+                Messages.MarkAsRead(first.Id);
+                DateTime finish = Environment.GetEnvironmentVariable("XIAOBA_WALL_CLOCK")=="1" ? DateTime.UtcNow : session.Clock.DueUtc;
+                Require(session.FinishAsync(finish).GetAwaiter().GetResult(), "complete test round");
+            }
             else if (args[0] == "layout") CheckLayout(args.Length == 2 ? args[1] : null);
             else if (args[0] == "motion") CheckMotion(args.Length == 2 ? args[1] : null);
             else return Program.Main(args);
@@ -256,6 +278,139 @@ internal static class RuntimeChecks
         }
     }
 
+    private static void CheckMind(string output)
+    {
+        var state = new Companion();
+        var signals = new DesktopSignals { NotificationKnown=true, IdleKnown=true, Presenting=true, IdleSeconds=12 };
+        var context = new DesktopContext(new PetOptions(), () => signals);
+        context.Observe(DateTime.UtcNow,0,false);
+        var panel = new CompanionWindow(state, Animation.Load()["idle"].Frames[0], a => {}, (q,u,p,id) => {}, context);
+        var root=(Grid)panel.Content;
+        Action<string> click = name => ((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var input=(TextBox)root.FindName("Input");
+        var finder=(TextBox)root.FindName("FindFact");
+        var editor=(TextBox)root.FindName("NewFact");
+        var facts=(StackPanel)root.FindName("Facts");
+        Action<string> send = text => { input.Text=text; click("Send"); };
+        send("记住 临时交图");
+        Require(!new MemoryBook().Items.Any() && state.Items.Count()==1,"legacy notes do not create memories");
+        send("长期记住 项目名称是小巴");
+        send("长期记住 实验室投影接口是 HDMI");
+        send("长期记住 默认专注40分钟");
+        send("回忆 我的项目叫什么");
+        Require(facts.Children.Count==1 && finder.Text=="我的项目叫什么","recall opens original record");
+        click("AllFacts");
+        Require(facts.Children.Count==3 && ((TextBlock)root.FindName("Decision")).Text.Contains("静默"),"show all and explain quiet");
+        Render(root,444,700,output,"mind");
+        Render(root,366,455,output,"mind-small");
+        var row=(DockPanel)facts.Children[0];
+        var edit=(Button)((StackPanel)row.Children[0]).Children[0];
+        edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        editor.Text="默认专注35分钟"; click("Store");
+        Require(new MemoryBook().Items.Count()==3 && MemoryPreferences.From(new MemoryBook()).Focus==35,"persist preference edit");
+        editor.Text="默认专注0分钟"; click("Store");
+        Require(editor.Text!="" && new MemoryBook().Items.Count()==3,"invalid preset does not overwrite");
+        finder.Text="不存在的天文观测站";
+        Require(facts.Children.Count==0,"no made-up matching memory");
+        click("BackHome");
+        click("Standard");
+        Require(state.Clock.Minutes==35,"personalized focus button");
+        click("End");
+        send("专注25分钟 实验室投影");
+        Require(state.Clock.Minutes==25 && ((Button)root.FindName("Relevant")).Visibility==Visibility.Visible,
+            "explicit duration wins and related memories stay behind a button");
+        panel.Display(new Briefing());
+        Render(root,444,680,output,"mind-focus");
+        click("Relevant");
+        Require(finder.Text=="实验室投影" && facts.Children.Count>0,"related memory click");
+        click("BackHome"); click("End");
+        var advice=(Button)root.FindName("TakeAdvice");
+        panel.Recommend(new Briefing(),DateTime.UtcNow);
+        Require(advice.Visibility==Visibility.Collapsed,"busy state does not offer a new task");
+        signals.Presenting=false;
+        context.Observe(DateTime.UtcNow,1000,false);
+        context.Observe(DateTime.UtcNow,5000,false);
+        var work=new Briefing();
+        work.Include(new HistoryEntry{ Id="a",Notice=new Notice{source="CI",title="build",text="",state="failed"} });
+        panel.Recommend(work,DateTime.UtcNow);
+        Require((string)advice.Content=="查看需关注消息" && !state.Clock.Active,"actionable unread before ordinary tasks");
+        var now=DateTime.UtcNow;
+        state.Add(CompanionCommand.Parse("20分钟后提醒我开会",now.ToLocalTime()));
+        panel.Recommend(new Briefing(),now);
+        Require(advice.Visibility==Visibility.Visible && ((string)advice.Content).Contains("19 分钟") && !state.Clock.Active,
+            "leave a minute before the next alarm and wait for explicit acceptance");
+        click("TakeAdvice");
+        Require(state.Clock.Minutes==19 && state.Clock.Label=="临时交图","start suggested task on click");
+        click("End");
+        panel.Recommend(new Briefing(),now.AddMinutes(14));
+        Require((string)advice.Content=="查看清单","imminent alarm before a focus preset");
+        for(int i=0;i<6;i++) send("长期记住 测试项目编号"+i);
+        click("Mind"); click("AllFacts");
+        Require(facts.Children.Count==6,"paginate a long memory list");
+        click("PageNext"); Require(facts.Children.Count==3,"last page retains other entries");
+        finder.Text="实验室投影"; Require(facts.Children.Count==1,"search from page two resets pagination");
+        panel.Close();
+    }
+
+    private static void CheckPanel(string output)
+    {
+        var state = new Companion();
+        string action = null, query = null, key = null;
+        bool important = false;
+        var panel = new CompanionWindow(state, Animation.Load()["idle"].Frames[0],
+            a => action = a, (q, unread, priority, id) => { query=q; important=priority; key=id; });
+        var root = (Grid)panel.Content;
+        Action<string> click = name => ((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var input = (TextBox)root.FindName("Input");
+        Action<string> send = s => { input.Text=s; click("Send"); };
+        panel.Display(new Briefing());
+        Render(root,444,650,output,"companion-ready");
+        panel.Draft("取消计时\r\n"+new string('模',74)+"🍵");
+        Require(!state.Items.Any() && input.Text.StartsWith("待办 取消计时 ") && !input.Text.Contains("\n") &&
+            !Char.IsHighSurrogate(input.Text.Last()), "draft is literal, single line and unsaved");
+        send("记住 整理测试结果");
+        send("10分钟后提醒我喝水");
+        Require(state.Items.Count()==2 && state.Items.First().Timed && input.Text=="","save reminder and order");
+        send("陪我专注25分钟 写实验报告");
+        Require(state.Muted && action=="study" && state.Clock.Label=="写实验报告","focus feedback");
+        click("Break");
+        Require(state.Muted && state.Clock.Minutes==25,"guard against accidental overwrite");
+        var brief = new Briefing();
+        foreach (var item in new[] { new[] { "构建", "单元测试未通过", "failed" },
+            new[] { "Codex", "等待确认", "waiting" }, new[] { "GitHub", "变更已合并", "review" } })
+            brief.Include(new HistoryEntry { Id=item[0], ReceivedUtc=DateTime.UtcNow,
+                Notice=new Notice {source=item[0],title=item[1],state=item[2],text=""} });
+        panel.Display(brief);
+        click("Pick"); Require(key=="构建","priority link");
+        click("Priority"); Require(important,"attention filter");
+        send("搜 昨天未读的消息"); Require(query=="昨天未读的消息","query forwarded");
+        send("暂停"); Require(state.Clock.Paused && !state.Muted,"pause");
+        click("Pause"); Require(state.Muted,"resume");
+        var time = state.Clock.DueUtc.AddSeconds(-1102);
+        panel.Refresh(time);
+        Render(root,444,710,null,"measure");
+        panel.Refresh(time);
+        Render(root,444,710,output,"companion");
+        double progress = ((Border)root.FindName("Fill")).ActualWidth / ((Border)root.FindName("Track")).ActualWidth;
+        Require(progress > .26 && progress < .27 && ((Border)root.FindName("Fill")).ActualHeight == 4,
+            "progress bar matches elapsed time " + progress);
+        Require(((TextBlock)root.FindName("Time")).Text=="18:22","timer display");
+        click("End"); click("Break");
+        Require(state.Clock.IsBreak && action=="tea" && !state.Muted,"break feedback");
+        send("陪我跑个程序"); Require(input.Text!="" && state.Clock.IsBreak,"retain unknown input");
+        send("待办 "+new string('测',80));
+        Render(root,366,460,output,"companion-small");
+        var items = (StackPanel)root.FindName("Items");
+        var remove = (Button)((DockPanel)items.Children[0]).Children[0];
+        remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(!state.Items.Any(m => m.Timed) && state.Items.Count()==2,"cancel reminder");
+        click("End");
+        var start = (Button)((DockPanel)items.Children[0]).Children[1];
+        start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(state.Muted && state.Clock.Label=="整理测试结果" && state.Items.Count()==2,"focus from a task retains it");
+        click("End"); panel.Close();
+    }
+
     private static void CheckMotion(string output)
     {
         var mood=new PetMood();
@@ -264,8 +419,11 @@ internal static class RuntimeChecks
         mood.Touch(260000);
         Require(mood.Describe(260001)=="开心" && mood.Describe(299999)=="悠闲","emotion recovery");
         var motions=Animation.Load();
+        Require(Program.Actions["fishing"]=="钓鱼","fishing menu caption");
         MotionChecks.Run(motions);
+        ActivityChecks.Run(motions);
         var idle = motions["idle"];
+        if (output!=null) RenderActivities(output,idle);
         int changes=0;
         for (long t=0;t<idle.Frames.Length*idle.Interval;t+=idle.Interval)
         {
@@ -304,7 +462,7 @@ internal static class RuntimeChecks
         actor.Children.Add(pose); actor.Children.Add(scene); stage.Children.Add(actor);
         int total=0, top0=0, bottom0=0;
         long area0=0;
-        foreach (var name in new[]{"pat","invite","running-right","settle","jumping","nap","fishing","waving"})
+        foreach (var name in new[]{"pat","invite","running-right","settle","jumping","nap","fishing","waving","study","tea"})
         {
             bool special=PetActivity.Duration(name)>0;
             pose.Visibility=special?Visibility.Hidden:Visibility.Visible;
@@ -319,6 +477,7 @@ internal static class RuntimeChecks
                 {
                     if(t>=PetActivity.Duration(name)) break;
                     scene.SetFrame(name,t,a,1);
+                    if(name=="fishing" && i==211) Require(scene.TryCatch(t),"catch fish while the float dips");
                 }
                 else
                 {
@@ -351,5 +510,38 @@ internal static class RuntimeChecks
             }
         }
         Console.WriteLine("Frames "+total);
+    }
+
+    // Review the actual WPF drawing at 200% with three timelines on the same clock.
+    private static void RenderActivities(string output, XiaobaDesktop.Animation idle)
+    {
+        var bg = new LinearGradientBrush(Color.FromRgb(22,32,67),Color.FromRgb(45,64,120),35);
+        var view = new StackPanel { Orientation=Orientation.Horizontal, Background=bg };
+        var scenes = new List<PetActivity>();
+        var names = new[] { "study","tea","fishing" };
+        foreach(string title in names.Select(name => Program.Actions[name]))
+        {
+            var stack = new StackPanel { Width=220 };
+            var actor = new PetActivity { RenderTransform=new MatrixTransform(Animation.Rest) };
+            scenes.Add(actor);
+            var frame = new Grid { Width=100, Height=108, ClipToBounds=true };
+            frame.Children.Add(actor);
+            RenderOptions.SetBitmapScalingMode(frame,BitmapScalingMode.HighQuality);
+            stack.Children.Add(new Viewbox { Child=frame, Width=200,Height=216,Margin=new Thickness(0,3,0,0) });
+            stack.Children.Add(new TextBlock { Text=title, Foreground=Brushes.AliceBlue, FontSize=16,
+                FontFamily=new FontFamily("Microsoft YaHei UI"), TextAlignment=TextAlignment.Center,Margin=new Thickness(0,10,0,0) });
+            view.Children.Add(stack);
+        }
+        for (int f=0;f<486;f++)
+        {
+            double seconds=f/60.0;
+            for (int j=0;j<3;j++)
+            {
+                double local=Math.Max(0,Math.Min(PetActivity.Duration(names[j]), seconds-(j==0?.65:j==1?1.15:0)));
+                scenes[j].SetFrame(names[j],local,idle);
+            }
+            if(f==211) Require(scenes[2].TryCatch(seconds),"gold fish preview");
+            Render(view,660,274,output,"preview-"+f.ToString("D4"));
+        }
     }
 }

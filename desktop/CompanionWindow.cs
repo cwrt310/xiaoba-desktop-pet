@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Controls.Primitives;
@@ -17,7 +18,8 @@ namespace XiaobaDesktop
         private readonly Grid view;
         private readonly Companion model;
         private readonly Action<string> changed;
-        private readonly Action<string, bool, bool, string> open;
+        private readonly MessageCenter reader;
+        private PanelPage current;
         private readonly TextBox input;
         private string first;
         private bool closed, reading, again;
@@ -30,17 +32,19 @@ namespace XiaobaDesktop
         private Action takeAdvice;
 
         internal CompanionWindow(Companion state, ImageSource image, Action<string> notify,
-            Action<string, bool, bool, string> messages, DesktopContext desktop = null)
+            Action<string> markRead, Action<ICollection<string>> afterRead, DesktopContext desktop = null)
         {
             Title = "小巴 · 陪伴面板";
-            Width = 460; Height = Math.Min(710, SystemParameters.WorkArea.Height);
-            MinWidth = 382; MinHeight = 350; MaxWidth = 680;
+            Width = Math.Min(636, SystemParameters.WorkArea.Width);
+            Height = Math.Min(710, SystemParameters.WorkArea.Height);
+            MinWidth = 490; MinHeight = 356;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            model = state; changed = notify; open = messages;
-            view = PanelTheme.Load("CompanionWindow.xaml");
+            model = state; changed = notify;
+            view = PanelTheme.Load();
             Content = view;
+            reader = new MessageCenter(this, (Grid)Part<Border>("MessageHost").Child, markRead, afterRead, Draft);
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
-            PanelTheme.Connect(this, view, Home, OpenMessages, delegate { OpenMind(); });
+            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); });
             Part<Image>("Pet").Source = image;
             Part<Border>("CommandIcon").Child = QuickPanel.Icon("invite", PanelTheme.Paint("#3859D9"), 18);
             Part<Border>("DigestIcon").Child = QuickPanel.Icon("mail", PanelTheme.Paint("#087D77"), 18);
@@ -55,20 +59,20 @@ namespace XiaobaDesktop
                 if (e.Key == Key.Enter) { e.Handled = true; SendInput(); }
             };
             PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
-                bool mind = Part<ScrollViewer>("MindView").Visibility == Visibility.Visible;
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
                 {
                     e.Handled = true;
-                    if (mind) { finder.Focus(); finder.SelectAll(); finder.BringIntoView(); }
+                    if (current == PanelPage.Mind) { finder.Focus(); finder.SelectAll(); finder.BringIntoView(); }
                     else OpenMessages();
                 }
+                if (current == PanelPage.Messages && e.Key == Key.F && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+                { reader.ResetFilters(); e.Handled = true; }
                 if (e.Key == Key.Escape)
                 {
-                    var combo = Part<ComboBox>("IdleMinutes");
-                    if (combo.IsDropDownOpen) return;
+                    if (reader.DropDownOpen || Part<ComboBox>("IdleMinutes").IsDropDownOpen) return;
                     e.Handled = true;
                     if (e.IsRepeat) return;
-                    if (!mind && Part<UniformGrid>("Examples").Visibility == Visibility.Visible) ShowExamples(false);
+                    if (current == PanelPage.Home && Part<UniformGrid>("Examples").Visibility == Visibility.Visible) ShowExamples(false);
                     else Close();
                 }
             };
@@ -90,9 +94,9 @@ namespace XiaobaDesktop
                 input.Focus(); input.CaretIndex = input.Text.Length;
                 input.BringIntoView();
             });
-            ClickOn("Priority", delegate { open("", true, true, null); });
-            ClickOn("Unread", delegate { open("", true, false, null); });
-            ClickOn("Pick", delegate { if (first != null) open("", false, false, first); });
+            ClickOn("Priority", delegate { OpenMessages("", true, true); });
+            ClickOn("Unread", delegate { OpenMessages("", true); });
+            ClickOn("Pick", delegate { if (first != null) OpenMessages(id: first); });
             ClickOn("Stats", delegate {
                 if (MessageBox.Show(this, "已累计完成 " + model.Clock.TotalRounds +
                     " 轮专注。要清空今日和累计数据吗？当前计时会保留。", "专注统计",
@@ -105,19 +109,29 @@ namespace XiaobaDesktop
             RenderList();
             Refresh(DateTime.UtcNow);
             Activated += delegate { RequestBrief(); };
-            Closed += delegate { closed = true; };
+            Closed += delegate { closed = true; reader.Dispose(); };
         }
 
-        private void SelectTab(bool mind)
+        private void SelectTab(PanelPage page)
         {
-            PanelTheme.Select(view, mind ? 2 : 0);
-            Title = mind ? "小巴 · 感知与记忆" : "小巴 · 陪伴面板";
+            if (current == page) return;
+            if (current == PanelPage.Messages) reader.Leave();
+            current = page;
+            PanelTheme.Select(view, page);
+            Title = page == PanelPage.Messages ? "小巴 · 消息中心" :
+                page == PanelPage.Mind ? "小巴 · 感知与记忆" : "小巴 · 陪伴面板";
         }
 
-        private void OpenMessages()
+        internal void OpenMessages(string search = null, bool onlyUnread = false, bool attention = false, string id = null)
         {
-            // A null search resumes a reader. An explicit search or filter starts a new one.
-            open(null, false, false, null);
+            SelectTab(PanelPage.Messages);
+            reader.Enter(id, onlyUnread, search, attention);
+        }
+
+        internal void MessagesChanged()
+        {
+            if (current == PanelPage.Messages) reader.RequestRefresh();
+            RequestBrief();
         }
 
         internal bool HasDraft
@@ -139,12 +153,13 @@ namespace XiaobaDesktop
             return exiting;
         }
 
-        internal void Present(bool mind = false)
+        internal void Present()
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            if (mind) OpenMind(); else Home();
-            Show(); Activate();
-            if (!mind) input.Focus();
+            if (!IsVisible) Show();
+            if (!IsActive) Activate();
+            if (current == PanelPage.Home) input.Focus();
+            else if (current == PanelPage.Messages) reader.FocusSearch();
         }
 
         internal void Draft(string title)
@@ -152,6 +167,7 @@ namespace XiaobaDesktop
             if (!String.IsNullOrWhiteSpace(input.Text) && MessageBox.Show(this, "输入框里还有内容，要用这条消息的标题替换吗？",
                 "起草待办", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
+            Home();
             string text = Regex.Replace(title, @"[\s\p{Cc}]+", " ").Trim();
             if (text.Length > 80) text = text.Substring(0, Char.IsHighSurrogate(text[79]) ? 79 : 80);
             input.Text = "待办 " + text;
@@ -342,7 +358,7 @@ namespace XiaobaDesktop
                         changed("study");
                         break;
                     case "search":
-                        open(cmd.Text, false, false, null);
+                        OpenMessages(cmd.Text);
                         Reply("已在消息中心打开搜索。"); break;
                     case "brief":
                         RequestBrief(); Reply("简报会先列出失败，其次是待处理，同类按最新优先。");

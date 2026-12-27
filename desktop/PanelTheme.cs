@@ -10,8 +10,9 @@ using System.Windows.Media;
 
 namespace XiaobaDesktop
 {
-    // Loose XAML is embedded in our single exe. Load the same dictionary for both
-    // windows and the off-screen test renderer, without file paths or pack URIs.
+    internal enum PanelPage { Home, Messages, Mind }
+
+    // One navigation strip and resource dictionary for the entire window.
     internal static class PanelTheme
     {
         private static readonly string[] Keys = { "BackHome", "MessagesTab", "Mind" };
@@ -33,11 +34,13 @@ namespace XiaobaDesktop
                 return XamlReader.Load(stream);
         }
 
-        internal static Grid Load(string resource)
+        internal static Grid Load()
         {
-            var root = (Grid)Read(resource);
+            var root = (Grid)Read("CompanionWindow.xaml");
             root.Resources.MergedDictionaries.Add((ResourceDictionary)Read("PanelTheme.xaml"));
             root.Resources[typeof(ScrollBar)] = RecentBubble.VerticalScrollStyle;
+            // Keep a separate XAML namescope for the reader and its bindings.
+            ((Border)root.FindName("MessageHost")).Child = (Grid)Read("MessageCenter.xaml");
             var host = (Border)root.FindName("Navigation");
             host.Height = 56;
             host.Background = Brushes.White;
@@ -54,20 +57,24 @@ namespace XiaobaDesktop
                 root.RegisterName(Keys[i], button);
                 strip.Children.Add(button);
             }
-            Select(root, resource == "MessageCenter.xaml" ? 1 : 0);
+            Select(root, PanelPage.Home);
             return root;
         }
 
-        internal static void Select(Grid root, int active)
+        internal static void Select(Grid root, PanelPage active)
         {
+            ((ScrollViewer)root.FindName("HomeView")).Visibility = active == PanelPage.Home ? Visibility.Visible : Visibility.Collapsed;
+            ((Border)root.FindName("MessageHost")).Visibility = active == PanelPage.Messages ? Visibility.Visible : Visibility.Collapsed;
+            ((ScrollViewer)root.FindName("MindView")).Visibility = active == PanelPage.Mind ? Visibility.Visible : Visibility.Collapsed;
             for (int i = 0; i < Keys.Length; i++)
             {
                 var button = (Button)root.FindName(Keys[i]);
-                bool current = i == active;
+                bool current = i == (int)active;
                 button.Background = current ? Paint(Tints[i]) : Brushes.Transparent;
                 button.Foreground = Paint(current ? Inks[i] : "#475A7D");
                 button.FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal;
                 AutomationProperties.SetItemStatus(button, current ? "当前页" : "");
+                if (button.Content != null) continue;
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 row.Children.Add(QuickPanel.Icon(Icons[i], Paint(Inks[i]), 18));
                 row.Children.Add(new TextBlock { Text = Names[i], Margin = new Thickness(6, 0, 0, 0),

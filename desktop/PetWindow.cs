@@ -36,7 +36,6 @@ namespace XiaobaDesktop
         private double dragDirection;
         private bool touchedHead;
         private readonly PetActivity activity = new PetActivity { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-        private MessageCenter center;
         private readonly Companion companion = new Companion();
         private readonly EventWaitHandle showCompanion;
         private CompanionWindow desk;
@@ -183,15 +182,23 @@ namespace XiaobaDesktop
 
         private void OpenCompanion() { OpenPanel(false); }
 
-        private void OpenPanel(bool mind)
+        private CompanionWindow GetPanel()
         {
+            if (recent != null) recent.Close();
             if (desk == null)
             {
                 desk = new CompanionWindow(companion, motions["idle"].Frames[0], CompanionChanged,
-                    delegate(string query, bool unread, bool attention, string id) { OpenCenter(id, unread, query, attention); }, context);
+                    MarkRead, AfterRead, context);
                 desk.Closed += delegate { desk = null; };
             }
-            desk.Present(mind);
+            return desk;
+        }
+
+        private void OpenPanel(bool mind)
+        {
+            var panel = GetPanel();
+            if (mind) panel.OpenMind(); else panel.Home();
+            panel.Present();
         }
 
         private void CompanionChanged(string action)
@@ -392,19 +399,13 @@ namespace XiaobaDesktop
             RefreshQuick();
         }
 
-        private void OpenCenter(string id) { OpenCenter(id, false, id == null ? null : ""); }
+        private void OpenCenter(string id) { OpenCenter(id, false); }
 
-        private void OpenCenter(string id, bool onlyUnread, string query = "", bool attention = false)
+        private void OpenCenter(string id, bool onlyUnread)
         {
-            if (recent != null) recent.Close();
-            if (center == null)
-            {
-                center = new MessageCenter(MarkRead, AfterRead, delegate(string title) {
-                    OpenCompanion(); desk.Draft(title);
-                }, OpenPanel);
-                center.Closed += delegate { center = null; };
-            }
-            center.Present(id, onlyUnread, query, attention);
+            var panel = GetPanel();
+            panel.OpenMessages(onlyUnread: onlyUnread, id: id);
+            panel.Present();
         }
 
         private void ToggleRecent()
@@ -782,8 +783,7 @@ namespace XiaobaDesktop
 
         private void AfterRead(ICollection<string> ids)
         {
-            if (center != null) center.RequestRefresh();
-            if (desk != null) desk.RequestBrief();
+            if (desk != null) desk.MessagesChanged();
             dirty = true;
             if (shownFile != null && ids.Contains(Path.GetFileNameWithoutExtension(shownFile)))
             {

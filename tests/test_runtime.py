@@ -98,6 +98,9 @@ class RuntimeTests(unittest.TestCase):
     def test_panel_navigation_search_and_drafts(self):
         self.check_runtime("navigation")
 
+    def test_single_panel_window_and_reader_position(self):
+        self.check_runtime("window")
+
     def test_focus_clock(self):
         self.check_runtime("focus")
 

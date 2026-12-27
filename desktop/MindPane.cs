@@ -68,18 +68,14 @@ namespace XiaobaDesktop
 
         internal void Home()
         {
-            ShowPart("MindView", false);
-            ShowPart("HomeView", true);
-            SelectTab(false);
+            SelectTab(PanelPage.Home);
             Refresh(DateTime.UtcNow);
             input.Focus();
         }
 
         internal void OpenMind(string query = null)
         {
-            ShowPart("HomeView", false);
-            ShowPart("MindView", true);
-            SelectTab(true);
+            SelectTab(PanelPage.Mind);
             if (book.Unavailable)
             {
                 book = new MemoryBook();
@@ -191,7 +187,7 @@ namespace XiaobaDesktop
             if (brief.Attention > 0)
             {
                 Offer(brief.Summary() + "。建议先看需要处理的消息。", "查看需关注消息",
-                    delegate { open("",true,true,null); });
+                    delegate { OpenMessages("", true, true); });
                 return;
             }
             if (brief.Incomplete) { Reply("有消息还没读到，请稍后再核对。"); return; }
@@ -209,7 +205,7 @@ namespace XiaobaDesktop
                 });
                 return;
             }
-            if (brief.Unread > 0) Offer(brief.Summary() + "。现在可以一起看完。", "查看未读", delegate { open("",true,false,null); });
+            if (brief.Unread > 0) Offer(brief.Summary() + "。现在可以一起看完。", "查看未读", delegate { OpenMessages("", true); });
             else Reply("目前没有需要处理的未读或待办。可以休息一下，或记下下一件事。");
         }
 

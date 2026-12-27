@@ -6,13 +6,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Threading;
 
 namespace XiaobaDesktop
 {
-    internal sealed class MessageCenter : Window
+    // The message page has no independent window, focus loop or close command.
+    internal sealed class MessageCenter : IDisposable
     {
+        private readonly Window owner;
         private readonly Grid layout;
         private readonly TextBox query;
         private readonly Button clearQuery, resetFilters;
@@ -31,31 +32,24 @@ namespace XiaobaDesktop
         private int filterId;
         private readonly Dictionary<string, HistoryEntry> cache = new Dictionary<string, HistoryEntry>();
         private List<HistoryEntry> entries = new List<HistoryEntry>();
-        private bool loading, refreshAgain, closed, changingSources, filtering;
+        private bool active, loading, refreshAgain, closed, changingSources, filtering;
         private bool marking;
         private string[] unreadResults = new string[0];
         private string requested;
 
-        internal MessageCenter(Action<string> markMessageRead, Action<ICollection<string>> onRead, Action<string> draft,
-            Action<bool> openPanel)
+        internal MessageCenter(Window parent, Grid page, Action<string> markMessageRead,
+            Action<ICollection<string>> onRead, Action<string> draft)
         {
+            owner = parent;
+            layout = page;
             markRead = markMessageRead;
             afterRead = onRead;
-            Title = "小巴 · 消息中心";
-            Width = 756; Height = 540; MinWidth = 490; MinHeight = 356;
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Microsoft YaHei UI");
-            FontSize = 14;
-            layout = PanelTheme.Load("MessageCenter.xaml");
-            Content = layout;
             query = (TextBox)layout.FindName("Query");
             clearQuery = (Button)layout.FindName("ClearQuery");
             resetFilters = (Button)layout.FindName("ResetFilters");
             sources = (ComboBox)layout.FindName("Sources");
             mode = (ComboBox)layout.FindName("Mode");
             results = (ListBox)layout.FindName("Results");
-            PanelTheme.Connect(this, layout, delegate { openPanel(false); },
-                delegate { query.Focus(); query.SelectAll(); }, delegate { openPanel(true); });
             markResults = (Button)layout.FindName("MarkResults");
             markResults.Click += delegate { MarkResultsRead(); };
             clearQuery.Click += delegate { query.Clear(); query.Focus(); };
@@ -74,58 +68,68 @@ namespace XiaobaDesktop
             sources.SelectionChanged += delegate { if (!changingSources) ChangeSelection(); };
             mode.SelectionChanged += delegate { if (!changingSources) ChangeSelection(); };
             results.SelectionChanged += delegate {
-                if (filtering) return;
+                if (filtering || !active || !results.IsEnabled) return;
                 requested = null;
                 var entry = results.SelectedItem as HistoryEntry;
                 ShowDetail(entry);
                 if (entry != null && entry.Unread) markRead(entry.Id);
-            };
-            PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
-                // Give a drop-down the first Escape so it can cancel its selection.
-                if (e.Key == Key.Escape && !sources.IsDropDownOpen && !mode.IsDropDownOpen)
-                { if (!e.IsRepeat) Close(); e.Handled = true; }
-                if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
-                { query.Focus(); query.SelectAll(); e.Handled = true; }
-                if (e.Key == Key.F && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
-                { ResetFilters(); e.Handled = true; }
             };
             watcher = new FileSystemWatcher(Messages.Home, "*.json") { IncludeSubdirectories = true };
             watcher.Created += delegate { RequestRefresh(); };
             watcher.Renamed += delegate { RequestRefresh(); };
             watcher.Deleted += delegate { RequestRefresh(); };
             watcher.Error += delegate { RequestRefresh(); };
-            watcher.EnableRaisingEvents = true;
             debounce.Tick += delegate { debounce.Stop(); LoadEntries(); };
             retry.Tick += delegate { retry.Stop(); LoadEntries(); };
-            Activated += delegate { LoadEntries(); };
-            Loaded += delegate { query.Focus(); };
-            Closed += delegate { closed = true; typing.Stop(); debounce.Stop(); retry.Stop(); watcher.Dispose(); };
         }
 
-        internal void Present(string id, bool onlyUnread, string search = "", bool attention = false)
+        internal bool DropDownOpen { get { return sources.IsDropDownOpen || mode.IsDropDownOpen; } }
+
+        internal void FocusSearch()
         {
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            bool active = IsActive;
-            SelectView(id, onlyUnread, search, attention);
-            Show();
-            Activate();
             query.Focus();
             query.SelectAll();
-            // Activating the window also schedules a reload.
-            if (active || !IsActive) LoadEntries();
         }
 
-        internal void SelectView(string id, bool onlyUnread, string search, bool attention)
+        internal void Enter(string id, bool onlyUnread, string search, bool attention)
         {
-            if (search != null || onlyUnread || attention || id != null)
+            bool targeted = search != null || onlyUnread || attention || id != null;
+            if (active && !targeted) { FocusSearch(); return; }
+            active = true;
+            watcher.EnableRaisingEvents = true;
+            markResults.IsEnabled = false;
+            if (targeted)
             {
                 SetFilters(search ?? "", attention ? 3 : onlyUnread ? 1 : 0);
                 ShowDetail(null);
                 requested = id;
                 filterId++;
                 results.IsEnabled = false;
-                markResults.IsEnabled = false;
             }
+            FocusSearch();
+            LoadEntries();
+        }
+
+        internal void Leave()
+        {
+            if (!active) return;
+            active = false;
+            // A pending jump must never mark an unread item after a tab change.
+            requested = null;
+            filterId++;
+            typing.Stop();
+            debounce.Stop();
+            retry.Stop();
+            refreshAgain = false;
+            watcher.EnableRaisingEvents = false;
+        }
+
+        public void Dispose()
+        {
+            if (closed) return;
+            closed = true;
+            Leave();
+            watcher.Dispose();
         }
 
         private void SetFilters(string search, int choice)
@@ -139,7 +143,7 @@ namespace XiaobaDesktop
             UpdateFilterButtons();
         }
 
-        private void ResetFilters()
+        internal void ResetFilters()
         {
             if (resetFilters.IsEnabled)
             {
@@ -172,15 +176,15 @@ namespace XiaobaDesktop
         internal void RequestRefresh()
         {
             if (Interlocked.Exchange(ref refreshQueued, 1) != 0) return;
-            Dispatcher.BeginInvoke(new Action(delegate {
+            layout.Dispatcher.BeginInvoke(new Action(delegate {
                 Interlocked.Exchange(ref refreshQueued, 0);
-                if (!closed) debounce.Start();
+                if (active) debounce.Start();
             }), DispatcherPriority.Background);
         }
 
         private async void LoadEntries()
         {
-            if (closed) return;
+            if (!active) return;
             if (loading || marking) { refreshAgain = true; return; }
             loading = true;
             retry.Stop();
@@ -188,7 +192,7 @@ namespace XiaobaDesktop
             {
                 bool incomplete = false;
                 entries = await Task.Run(() => Messages.LoadHistory(cache, out incomplete));
-                if (closed) return;
+                if (!active) return;
                 if (incomplete) retry.Start();
                 var source = sources.SelectedIndex > 0 ? (string)sources.SelectedItem : null;
                 changingSources = true;
@@ -205,12 +209,12 @@ namespace XiaobaDesktop
                 UpdateFilterButtons();
                 ApplyFilter(true);
             }
-            catch (IOException) { if (!closed) retry.Start(); SetStatus("暂时无法读取本机消息记录。"); }
-            catch (UnauthorizedAccessException) { SetStatus("当前用户无法读取消息目录。"); }
+            catch (IOException) { if (active) { retry.Start(); SetStatus("暂时无法读取本机消息记录。"); } }
+            catch (UnauthorizedAccessException) { if (active) SetStatus("当前用户无法读取消息目录。"); }
             finally
             {
                 loading = false;
-                if (refreshAgain && !closed) { refreshAgain = false; debounce.Start(); }
+                if (refreshAgain && active) { refreshAgain = false; debounce.Start(); }
             }
         }
 
@@ -224,6 +228,7 @@ namespace XiaobaDesktop
 
         private async void ApplyFilter(bool keepDetail = false)
         {
+            if (!active) return;
             typing.Stop();
             int token = ++filterId;
             markResults.IsEnabled = false;
@@ -232,11 +237,17 @@ namespace XiaobaDesktop
             var all = entries;
             var search = MessageQuery.Parse(query.Text, DateTime.Now);
             var items = await Task.Run(() => Filter(all, source, choice, search));
-            if (closed || token != filterId) return;
+            if (!active || token != filterId) return;
             var preferred = requested ?? (viewed == null ? null : viewed.Id);
             var match = items.Find(e => e.Id == preferred);
             filtering = true;
-            try { results.ItemsSource = items; results.SelectedItem = match; }
+            try
+            {
+                // Reloading an unchanged folder should not reset the list's scroll position.
+                var previous = results.ItemsSource as List<HistoryEntry>;
+                if (previous == null || !previous.SequenceEqual(items)) results.ItemsSource = items;
+                results.SelectedItem = match;
+            }
             finally { filtering = false; }
             results.IsEnabled = true;
             if (!keepDetail && items.Count > 0) results.ScrollIntoView(items[0]);
@@ -275,7 +286,7 @@ namespace XiaobaDesktop
             // Freeze the set before the modal dialog pumps incoming watcher events.
             var snapshot = unreadResults;
             if (marking || snapshot.Length == 0) return;
-            if (MessageBox.Show(this, "将当前结果中的 " + snapshot.Length +
+            if (MessageBox.Show(owner, "将当前结果中的 " + snapshot.Length +
                 " 条未读消息标为已读？记录仍可搜索，新收到的消息不受影响。", "小巴 · 消息中心",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
             marking = true;
@@ -285,7 +296,7 @@ namespace XiaobaDesktop
             afterRead(saved);
             if (closed) return;
             if (saved.Count != snapshot.Length)
-                MessageBox.Show(this, (snapshot.Length - saved.Count) + " 条消息未能标记，请稍后重试。", Title);
+                MessageBox.Show(owner, (snapshot.Length - saved.Count) + " 条消息未能标记，请稍后重试。", "小巴 · 消息中心");
             RequestRefresh();
         }
 

@@ -10,17 +10,19 @@ Xiaoba is an open-source Windows desktop pet with interactive animations, contex
 
 ## 快速开始
 
-推荐从 [GitHub Releases](https://github.com/cwrt310/zhuochong/releases) 选择已发布的版本，下载名称以 Xiaoba-v 开头的 ZIP。若还没有发布包，可按下文从源码构建。独立版与 Codex 外观可以分开用。
+可从 [GitHub Releases](https://github.com/cwrt310/xiaoba-desktop-pet/releases) 下载已发布版本的 ZIP。若还没有发布包，可按下文从源码构建。独立版与 Codex 外观可以分开用。
 
 解压发行包后，双击 `Windows/XiaobaDesktop.exe`。摸头、拖动松手、探头、犯困和消息中心均由 Windows 独立版提供。仅需 Codex 外观时，阅读包内 README.txt 后运行 `Codex/安装小巴.ps1`。
 
-**Windows v1.4.2** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
+**Windows v1.4.3** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
 
 ![小巴旁边的快捷菜单](docs/quick-desktop.png)
 
 [未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
 
-打开面板后，点顶部导航或按 `Ctrl+1`、`Ctrl+2`、`Ctrl+3` 可以切换陪伴面板、消息中心和感知与记忆。消息中心可与陪伴面板并排使用。试试选中一条消息，点「转为待办」，改好标题再发送。返回消息中心时，原来的搜索和筛选条件仍在。
+**陪伴面板、消息中心和感知与记忆共用一个窗口。** 点顶部导航或按 `Ctrl+1`、`Ctrl+2`、`Ctrl+3` 就能原地切页。用右键菜单选页或点消息气泡正文，也会在这个窗口打开相应内容。关闭窗口后，小巴仍在桌面，右键即可重新打开。
+
+试试在消息中心选中一条消息，点「转为待办」，在陪伴面板改好标题。按 `Ctrl+2` 可回到原来的搜索结果和消息详情，再按 `Ctrl+1` 继续编辑草稿，点「发送」才会保存待办。
 
 <img src="docs/companion.png" width="320" alt="专注、指令、消息简报和待办清单"> <img src="docs/mind.png" width="320" alt="桌面感知和本机记忆">
 

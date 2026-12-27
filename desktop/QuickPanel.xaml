@@ -32,12 +32,28 @@
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Frame" Property="BorderBrush" Value="#4266DA"/>
               </Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".34"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Style.Triggers>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".34"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="UpdateAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#3859D9"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#263F9A"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False">
+          <Setter Property="Opacity" Value=".55"/>
+          <Setter Property="Background" Value="#EAF0FF"/>
+          <Setter Property="Foreground" Value="#435DAE"/>
+          <Setter Property="Cursor" Value="Arrow"/>
+        </Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="IconKey" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Padding" Value="0"/><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/>
@@ -72,6 +88,12 @@
           </DockPanel>
         </DockPanel>
         <StackPanel x:Name="Overview">
+          <Button x:Name="OverviewUpdate" Style="{StaticResource UpdateAction}" Visibility="Collapsed"
+                  MinHeight="34" Margin="0,0,0,8" Padding="8,5" Opacity="1">
+            <Button.ContentTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/></DataTemplate>
+            </Button.ContentTemplate>
+          </Button>
           <UniformGrid x:Name="Tools" Rows="1" Height="69" Margin="-2,1,-2,0"/>
           <DockPanel Margin="3,12,0,5" Height="27">
             <Button x:Name="More" DockPanel.Dock="Right" Padding="6,1" Foreground="#3F5BC2" FontSize="12"
@@ -98,7 +120,21 @@
         </StackPanel>
         <UniformGrid x:Name="Activities" Columns="2" Visibility="Collapsed" Margin="-2,0,-2,0"/>
         <StackPanel x:Name="Preferences" Visibility="Collapsed">
-          <StackPanel x:Name="Flags" Margin="0,0,0,6"/>
+          <StackPanel x:Name="Flags"/>
+          <StackPanel Margin="8,1,5,6">
+            <DockPanel>
+              <Button x:Name="CheckUpdate" DockPanel.Dock="Right" Background="#EDF2FF" Foreground="#304DB0"
+                      Width="88" MinHeight="30" Content="检查更新"/>
+              <TextBlock x:Name="CurrentVersion" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#526589"/>
+            </DockPanel>
+            <DockPanel x:Name="NewRelease" Margin="0,4,0,0" Visibility="Collapsed">
+              <Button x:Name="InstallUpdate" DockPanel.Dock="Right" Style="{StaticResource UpdateAction}"
+                      Width="88" MinHeight="30" Content="更新并重启"/>
+              <TextBlock x:Name="AvailableVersion" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#304DB0"/>
+            </DockPanel>
+            <TextBlock x:Name="UpdateStatus" FontSize="12" LineHeight="15" Foreground="#526589" TextWrapping="Wrap"
+                       Margin="0,3,0,0" Visibility="Collapsed"/>
+          </StackPanel>
           <Border BorderThickness="0,1,0,0" BorderBrush="#E5EBF7" Padding="5,8,4,6">
             <TextBlock Text="中键打开陪伴面板  ·  Ctrl + 滚轮缩放" TextWrapping="Wrap" FontSize="12" Foreground="#627295"/>
           </Border>

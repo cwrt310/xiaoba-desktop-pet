@@ -17,7 +17,7 @@ using Microsoft.Win32;
 
 namespace XiaobaDesktop
 {
-    internal sealed class PetWindow : Window
+    internal sealed partial class PetWindow : Window
     {
         private readonly Dictionary<string, Animation> motions = Animation.Load();
         private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -134,9 +134,18 @@ namespace XiaobaDesktop
                 Poll();
                 timer.Start();
                 SystemEvents.DisplaySettingsChanged += DisplayChanged;
+                UpdateSwap.OnLoaded();
             };
             Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 if (!e.Cancel && desk != null) e.Cancel = !desk.PrepareExit();
+                if (e.Cancel || handoff == null) return;
+                try { handoff.Commit(); }
+                catch (IOException)
+                {
+                    e.Cancel = true;
+                    if (desk != null) desk.CancelExit();
+                    updateResult = "更新程序未响应，请重试";
+                }
             };
             Closed += delegate {
                 closed = true;
@@ -273,8 +282,8 @@ namespace XiaobaDesktop
                 if (currentMood != feeling)
                 {
                     currentMood = feeling;
-                    tray.Text = "小巴 · " + feeling;
-                    stage.ToolTip = tray.Text + "　点头顶摸摸，点身体挥手，双击跳跃，右键打开菜单";
+                    if (!updates.Installing) tray.Text = "小巴 · " + feeling;
+                    stage.ToolTip = "小巴 · " + feeling + "　点头顶摸摸，点身体挥手，双击跳跃，右键打开菜单";
                 }
                 if (desk != null) desk.Refresh(utc);
                 RefreshQuick();
@@ -303,7 +312,9 @@ namespace XiaobaDesktop
 
         private void RefreshQuick()
         {
-            if (quick!=null) quick.Refresh(currentMood,hasUnread,quietUntil);
+            if (quick == null) return;
+            quick.Refresh(currentMood,hasUnread,quietUntil);
+            RefreshUpdate();
         }
 
         private void OpenQuick(bool fromTray)
@@ -371,6 +382,13 @@ namespace XiaobaDesktop
                 case "smaller": ResizePet(-1); break;
                 case "bigger": ResizePet(1); break;
                 case "resetSize": ResizePet(0); break;
+                case "checkUpdate": CheckUpdate(true); return;
+                case "installUpdate": InstallUpdate(); return;
+                case "autoUpdate":
+                    options.AutoUpdate = !options.AutoUpdate;
+                    SaveOptions();
+                    updates.Configure(options.AutoUpdate, clock.ElapsedMilliseconds);
+                    break;
                 case "auto": options.Automatic=!options.Automatic; SaveOptions(); Play("idle"); break;
                 case "priority": options.Prioritize=!options.Prioritize; attentionStreak=0; SaveOptions(); break;
                 case "sense":
@@ -598,6 +616,7 @@ namespace XiaobaDesktop
                 foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();
             if (!reading && !companion.Finishing && (dirty || now >= nextPoll)) ReadNext();
+            PollUpdates(now);
         }
 
         private void RenderMotion(object sender, EventArgs e)
@@ -728,7 +747,13 @@ namespace XiaobaDesktop
             var card = RecentBubble.NoticeCard(n, summary, delegate {
                 if (summary) Dismiss(); else MarkShownRead();
             }, ToggleRecent, delegate { if (n.OpenSource()) MarkShownRead(); });
-            bubble = new Window { Title = "小巴消息 · " + n.source, Owner = this, Width = RecentBubble.CardWidth,
+            ShowCard(card, "小巴消息 · " + n.source, Math.Max(7000, Math.Min(25000, n.text.Length * 130)));
+            if (!pressed && motion != "settle") Play(n.source == "小巴" && n.state == "review" ? "tea" : n.state);
+        }
+
+        private void ShowCard(FrameworkElement card, string title, int duration)
+        {
+            bubble = new Window { Title = title, Owner = this, Width = RecentBubble.CardWidth,
                 SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
                 AllowsTransparency = true, Background = Brushes.Transparent, ShowActivated = false, ShowInTaskbar = false,
                 Topmost = true, Content = card, Left = Left, Top = Top };
@@ -739,8 +764,7 @@ namespace XiaobaDesktop
                     OpenCenter(Path.GetFileNameWithoutExtension(shownFile));
             };
             bubble.SizeChanged += delegate { PlaceBubble(); };
-            if (!pressed && motion != "settle") Play(n.source == "小巴" && n.state == "review" ? "tea" : n.state);
-            dismissAt = clock.ElapsedMilliseconds + Math.Max(7000, Math.Min(25000, n.text.Length * 130));
+            dismissAt = clock.ElapsedMilliseconds + duration;
             bubble.Show();
             PlaceBubble();
         }

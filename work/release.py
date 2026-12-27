@@ -115,7 +115,9 @@ def package(tag):
         tmp.replace(destination)
     (OUTPUT / (name + ".sha256")).write_text(sha(destination.read_bytes())+"  "+name+"\n",
                                              encoding="ascii", newline="\n")
-    (OUTPUT / "release-notes.md").write_text(notes.split("\n## ", 1)[0], encoding="utf-8")
+    url = f"https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v{version}/{name}"
+    links = f"**[下载小巴 v{version}（Windows ZIP）]({url})** · [SHA-256 校验文件]({url}.sha256)\n\n"
+    (OUTPUT / "release-notes.md").write_text(links + notes.split("\n## ", 1)[0], encoding="utf-8")
     print(destination)
 
 

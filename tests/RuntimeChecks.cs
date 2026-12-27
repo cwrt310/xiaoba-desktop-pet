@@ -45,6 +45,8 @@ internal static class RuntimeChecks
             else if (args[0] == "context") ContextChecks.Run();
             else if (args[0] == "mind") CheckMind(args.Length == 2 ? args[1] : null);
             else if (args[0] == "quick") CheckQuick(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "feed") FeedChecks.Run();
+            else if (args[0] == "updates") UpdateChecks.Run(args.Length == 2 ? args[1] : null);
             else if (args[0] == "navigation") CheckNavigation(args.Length == 2 ? args[1] : null);
             else if (args[0] == "window") CheckSingleWindow();
             else if (args[0] == "focus") FocusChecks.Run();
@@ -220,7 +222,7 @@ internal static class RuntimeChecks
         }
     }
 
-    private static RenderTargetBitmap Render(FrameworkElement view, int w, int h, string output, string name)
+    internal static RenderTargetBitmap Render(FrameworkElement view, int w, int h, string output, string name)
     {
         view.Measure(new Size(w,h));
         view.Arrange(new Rect(0,0,w,h));
@@ -286,7 +288,7 @@ internal static class RuntimeChecks
         }
     }
 
-    private static int CardHeight(FrameworkElement view,int width)
+    internal static int CardHeight(FrameworkElement view,int width)
     {
         view.Measure(new Size(width,double.PositiveInfinity));
         return (int)Math.Ceiling(view.DesiredSize.Height);

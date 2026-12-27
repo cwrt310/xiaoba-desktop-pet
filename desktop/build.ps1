@@ -9,7 +9,7 @@ $compilerArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
 foreach ($name in 'WindowsBase','PresentationCore','PresentationFramework') {
     $compilerArgs += "/reference:$framework/WPF/$name.dll"
 }
-foreach ($name in 'System.Xaml','System.Windows.Forms','System.Drawing','System.Web.Extensions') {
+foreach ($name in 'System.Xaml','System.Windows.Forms','System.Drawing','System.Web.Extensions','System.IO.Compression','System.IO.Compression.FileSystem') {
     $compilerArgs += "/reference:$framework/$name.dll"
 }
 $art = Join-Path $PSScriptRoot 'art'
@@ -44,10 +44,12 @@ $compilerArgs += "/resource:$catalog,animations.txt"
 $sources = 'Animation','Interaction','MessageCenter','MessageQuery','Messages','PetActivity','PetWindow','Profile','Program','RecentBubble'
 $sources += 'CompanionCommand','CompanionWindow','Companion','FocusClock'
 $sources += 'DesktopSignals','DesktopContext','MemoryBook','MindPane','QuickPanel','PanelTheme'
+$sources += 'UpdateFeed','UpdateSwap','PetUpdates'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
     $sources += 'SignalChecks','MemoryChecks','ContextChecks'
+    $sources += 'FeedChecks','UpdateChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

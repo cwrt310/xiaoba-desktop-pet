@@ -10,6 +10,7 @@ namespace XiaobaDesktop
         internal static readonly int[] Sizes = { 100, 125, 150, 175, 200 };
         internal int Percent = 125;
         internal bool Automatic = true;
+        internal bool AutoUpdate = true;
         internal bool Prioritize = true;
         internal bool Aware = true;
         internal bool ReturnBrief = true;
@@ -23,7 +24,7 @@ namespace XiaobaDesktop
             try
             {
                 if (!File.Exists(SettingsFile)) return options;
-                if (new FileInfo(SettingsFile).Length > 1024) { options.Aware = false; return options; }
+                if (new FileInfo(SettingsFile).Length > 1024) { options.Aware = options.AutoUpdate = false; return options; }
                 foreach (string line in File.ReadAllLines(SettingsFile))
                 {
                     int value;
@@ -31,6 +32,7 @@ namespace XiaobaDesktop
                         Int32.TryParse(line.Substring(5), NumberStyles.None, CultureInfo.InvariantCulture, out value) &&
                         Array.IndexOf(Sizes, value) >= 0) options.Percent = value;
                     if (line == "automatic=off") options.Automatic = false;
+                    if (line == "autoUpdate=off") options.AutoUpdate = false;
                     if (line == "priority=off") options.Prioritize = false;
                     if (line == "aware=off") options.Aware = false;
                     if (line == "returnBrief=off") options.ReturnBrief = false;
@@ -39,8 +41,8 @@ namespace XiaobaDesktop
                         Array.IndexOf(Thresholds, value) >= 0) options.AwayMinutes = value;
                 }
             }
-            catch (IOException) { options.Aware = false; }
-            catch (UnauthorizedAccessException) { options.Aware = false; }
+            catch (IOException) { options.Aware = options.AutoUpdate = false; }
+            catch (UnauthorizedAccessException) { options.Aware = options.AutoUpdate = false; }
             return options;
         }
 
@@ -48,6 +50,7 @@ namespace XiaobaDesktop
         {
             var text = "size=" + Percent.ToString(CultureInfo.InvariantCulture) +
                 "\nautomatic=" + (Automatic ? "on" : "off") + "\npriority=" + (Prioritize ? "on" : "off") +
+                "\nautoUpdate=" + (AutoUpdate ? "on" : "off") +
                 "\naware=" + (Aware ? "on" : "off") + "\nreturnBrief=" + (ReturnBrief ? "on" : "off") +
                 "\nawayMinutes=" + AwayMinutes.ToString(CultureInfo.InvariantCulture);
             Messages.WriteSetting(SettingsFile, text);

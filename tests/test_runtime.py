@@ -45,7 +45,7 @@ class RuntimeTests(unittest.TestCase):
             fr'internal static readonly string Channel = @"Local\XiaobaTest-{uuid.uuid4().hex}"; '
             '}}', encoding="utf-8")
         for checks in ("Runtime", "Motion", "Query", "Command", "Focus", "Activity", "Companion",
-                       "Signal", "Memory", "Context"):
+                       "Signal", "Memory", "Context", "Feed", "Update"):
             shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
         if result.returncode:
@@ -94,6 +94,12 @@ class RuntimeTests(unittest.TestCase):
 
     def test_quick_menu_notifications_and_placement(self):
         self.check_runtime("quick")
+
+    def test_release_checks_and_package_integrity(self):
+        self.check_runtime("feed")
+
+    def test_update_policy_controls_and_notifications(self):
+        self.check_runtime("updates")
 
     def test_panel_navigation_search_and_drafts(self):
         self.check_runtime("navigation")

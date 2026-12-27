@@ -153,6 +153,8 @@ namespace XiaobaDesktop
             return exiting;
         }
 
+        internal void CancelExit() { exiting = false; }
+
         internal void Present()
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;

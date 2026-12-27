@@ -217,6 +217,28 @@ namespace XiaobaDesktop
             return line;
         }
 
+        // Update actions are bound locally. An incoming message can never request installation.
+        internal static FrameworkElement UpdateCard(string title, string detail, Action install, Action dismiss)
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(Label("小巴  ·  版本更新", 12, Blue, true));
+            var heading = Label(title, 16, Ink, true);
+            heading.Margin = new Thickness(0,6,0,4);
+            panel.Children.Add(heading);
+            panel.Children.Add(Label(detail, 13, Muted));
+            var row = new DockPanel { Margin = new Thickness(0,13,0,0) };
+            var close = ActionButton(install == null ? "知道了" : "稍后", dismiss);
+            if (install != null)
+            {
+                DockPanel.SetDock(close, Dock.Right);
+                close.Margin = new Thickness(8,0,0,0);
+            }
+            row.Children.Add(close);
+            if (install != null) row.Children.Add(Primary("更新并重启", install));
+            panel.Children.Add(row);
+            return Card(panel);
+        }
+
         internal static FrameworkElement NoticeCard(Notice notice, bool summary, Action markOrDismiss,
             Action unread, Action openSource)
         {

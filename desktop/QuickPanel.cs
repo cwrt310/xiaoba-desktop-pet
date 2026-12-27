@@ -94,7 +94,7 @@ namespace XiaobaDesktop
             Get<Button>("Back").Visibility=home ? Visibility.Collapsed : Visibility.Visible;
             Get<TextBlock>("Heading").Text=home?"小巴":name=="Activities"?"全部动作":"偏好设置";
             Get<TextBlock>("Status").Text=home?feeling:name=="Activities"?
-                "本次钓到 " + catches + " 条金鱼":"调整互动与提醒方式";
+                "本次钓到 " + catches + " 条金鱼":"调整互动、提醒与更新";
             Get<ScrollViewer>("Scroll").ScrollToTop();
             if(IsVisible && IsActive) (home ? Get<Button>("More") : Get<Button>("Back")).Focus();
         }
@@ -125,7 +125,7 @@ namespace XiaobaDesktop
 
         private void Toggle(string key,string label)
         {
-            var btn=new Button { Height=42, Padding=new Thickness(7,2,7,2), HorizontalContentAlignment=HorizontalAlignment.Stretch,Tag=key };
+            var btn=new Button { MinHeight=36, Padding=new Thickness(7,2,7,2), HorizontalContentAlignment=HorizontalAlignment.Stretch,Tag=key };
             btn.Click += delegate { run(key); };
             AutomationProperties.SetName(btn,label);
             controls[key]=btn;
@@ -134,7 +134,8 @@ namespace XiaobaDesktop
                 Child=new Border { Width=13, Height=13, CornerRadius=new CornerRadius(7), Background=Brushes.White } };
             DockPanel.SetDock(toggle,Dock.Right);
             row.Children.Add(toggle);
-            row.Children.Add(new TextBlock { Text=label, VerticalAlignment=VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text=label, VerticalAlignment=VerticalAlignment.Center,
+                TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,0,6,0) });
             btn.Content=row;
             Get<StackPanel>("Flags").Children.Add(btn);
         }
@@ -154,7 +155,8 @@ namespace XiaobaDesktop
             feeling = String.IsNullOrWhiteSpace(mood) ? "悠闲" : mood;
             if (page=="Overview") Get<TextBlock>("Status").Text=feeling;
             bool quiet=quietUntil>DateTime.UtcNow;
-            string id = unread+"|"+quiet+"|"+quietUntil.Ticks+"|"+options.Percent+"|"+options.Automatic+"|"+options.Prioritize+"|"+options.Aware;
+            string id = unread+"|"+quiet+"|"+quietUntil.Ticks+"|"+options.Percent+"|"+options.Automatic+
+                "|"+options.Prioritize+"|"+options.Aware+"|"+options.AutoUpdate;
             if(state==id) return;
             state=id;
             var read=Get<Button>("Unread");
@@ -178,7 +180,31 @@ namespace XiaobaDesktop
             SetFlag("auto",options.Automatic);
             SetFlag("priority",options.Prioritize);
             SetFlag("sense",options.Aware);
+            SetFlag("autoUpdate",options.AutoUpdate);
             Get<System.Windows.Shapes.Ellipse>("Presence").Fill=Paint(quiet?"#E69D45":"#20B494");
+        }
+
+        internal void RefreshUpdate(string status, string availableVersion, bool busy)
+        {
+            Version target;
+            bool available=Version.TryParse(availableVersion,out target) && target>Program.Version;
+            var overview=Get<Button>("OverviewUpdate");
+            var install=Get<Button>("InstallUpdate");
+            var message=Get<TextBlock>("UpdateStatus");
+            bool hasStatus=!String.IsNullOrWhiteSpace(status);
+            message.Text=status;
+            message.Visibility=hasStatus ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("CheckUpdate").IsEnabled=!busy;
+            overview.Visibility=install.Visibility=available ? Visibility.Visible : Visibility.Collapsed;
+            Get<DockPanel>("NewRelease").Visibility=install.Visibility;
+            overview.IsEnabled=install.IsEnabled=available && !busy;
+            string label=available ? "新版本 "+availableVersion : "";
+            Get<TextBlock>("AvailableVersion").Text=label;
+            bool retry=available && !busy && hasStatus;
+            overview.ToolTip=retry ? status : null;
+            if(!available) overview.Content=null;
+            else if(busy) overview.Content=status;
+            else overview.Content=retry ? "更新未完成  ·  点击重试" : label+"  ·  更新并重启";
         }
 
         internal QuickPanel(PetOptions options, ImageSource portrait, int caught, Action<string> action)
@@ -208,6 +234,10 @@ namespace XiaobaDesktop
             Wire("Bigger",delegate { run("bigger"); }).Content=Icon("plus",Paint("#405785"),16);
             Wire("Size",delegate { run("resetSize"); });
             Wire("Quiet",delegate { run("quiet"); });
+            Wire("CheckUpdate",delegate { run("checkUpdate"); });
+            Wire("InstallUpdate",delegate { run("installUpdate"); });
+            Wire("OverviewUpdate",delegate { run("installUpdate"); });
+            Get<TextBlock>("CurrentVersion").Text="当前版本 "+Program.Version.ToString(3);
             Wire("ExitPet",delegate { Choose("exit"); });
             Wire("RecallPet",delegate { Choose("recall"); });
             var tools=Get<UniformGrid>("Tools").Children;
@@ -228,6 +258,8 @@ namespace XiaobaDesktop
             Toggle("auto","空闲时自己玩");
             Toggle("priority","优先提醒失败和待处理任务");
             Toggle("sense","环境感知");
+            Toggle("autoUpdate","自动检查更新");
+            RefreshUpdate(null,null,false);
             Refresh("悠闲",false,DateTime.MinValue);
             Closing += delegate { ended=true; };
             Deactivated += delegate { if(!ended && IsVisible) Close(); };

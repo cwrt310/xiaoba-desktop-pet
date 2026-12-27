@@ -8,8 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 
-[assembly: AssemblyVersion("1.4.3.0")]
-[assembly: AssemblyFileVersion("1.4.3.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -19,6 +19,7 @@ namespace XiaobaDesktop
     internal static class Program
     {
         private static readonly string Instance = Profile.Channel;
+        internal static readonly Version Version = new Version(Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
         internal static readonly Dictionary<string, string> Actions = new Dictionary<string, string> {
             { "waving", "挥挥手" }, { "jumping", "跳一跳" }, { "fishing", "钓鱼" }, { "nap", "打个盹" },
             { "pat", "摸摸头" }, { "invite", "探头打招呼" },
@@ -73,8 +74,13 @@ namespace XiaobaDesktop
             {
                 if (args.Length == 1 && args[0] == "--version")
                 {
-                    Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+                    Console.WriteLine(Version);
                     return 0;
+                }
+                if (args.Length == 1 && args[0] == "--apply-update") return UpdateSwap.Apply();
+                if (args.Length == 2 && UpdateSwap.IsRestart(args)) {
+                    UpdateSwap.Restart = args;
+                    args = new string[0];
                 }
                 bool openCenter = args.Length == 1 && args[0] == "--messages";
                 bool openCompanion = args.Length == 1 && args[0] == "--companion";
@@ -112,7 +118,7 @@ namespace XiaobaDesktop
                     if (n == null || !n.Valid()) return 2;
                     bool wake = Messages.Send(n);
                     // The notification is durable even if the GUI is just starting.
-                    if (wake) using (var mutex = new Mutex(false, Instance))
+                    if (wake && !UpdateSwap.InProgress()) using (var mutex = new Mutex(false, Instance))
                     {
                         bool absent;
                         try { absent = mutex.WaitOne(0); }
@@ -127,6 +133,7 @@ namespace XiaobaDesktop
                     return 0;
                 }
 
+                if (UpdateSwap.Restart == null && UpdateSwap.InProgress()) return 0;
                 using (var mutex = new Mutex(false, Instance))
                 using (var recall = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Recall"))
                 using (var center = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Messages"))
@@ -157,7 +164,7 @@ namespace XiaobaDesktop
             }
             catch (Exception ex)
             {
-                if (args.Length == 0) MessageBox.Show(ex.Message, "小巴桌宠");
+                if (args.Length == 0 && UpdateSwap.Restart == null) MessageBox.Show(ex.Message, "小巴桌宠");
                 return 1;
             }
         }

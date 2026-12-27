@@ -18,34 +18,57 @@ namespace XiaobaDesktop
         internal static readonly Matrix Rest = new Matrix(.91, 0, 0, .91, 4.5, 9.72);
         internal Matrix Placement(int frame) { return jump == null ? Rest : jump[frame]; }
 
-        private static byte[] Pixels(BitmapSource frame)
+        // Symmetric weights keep the timing of the apex. Shrink the window at the
+        // ends so take-off and landing join the original rest pose exactly.
+        private static double Smooth(double[] samples, int i)
         {
-            var source = new FormatConvertedBitmap(frame, PixelFormats.Pbgra32, null, 0);
-            var data = new byte[frame.PixelWidth * frame.PixelHeight * 4];
-            source.CopyPixels(data, 4 * frame.PixelWidth, 0);
-            return data;
+            int radius = Math.Min(6, Math.Min(i, samples.Length - 1 - i));
+            double sum = 0;
+            for (int offset = -radius; offset <= radius; ++offset)
+                sum += samples[i + offset] * (radius + 1 - Math.Abs(offset));
+            return sum / ((radius + 1) * (radius + 1));
         }
 
         private void RegisterJump()
         {
-            // Compensate for the baked-in change in apparent size. Match the supporting
-            // foot to the ground, then follow a ballistic arc from push-off to landing.
-            jump = new Matrix[Frames.Length];
+            int count = Frames.Length, height = Frames[0].PixelHeight, stride = Frames[0].PixelWidth * 4;
+            var pixels = new byte[stride * height];
+            var centers = new double[count];
+            var targets = new double[count];
+            var scales = new double[count];
             double ground = 0, restingArea = 0;
-            for (int i = 0; i < Frames.Length; ++i)
+            for (int i = 0; i < count; ++i)
             {
-                byte[] p = Pixels(Frames[i]);
+                Frames[i].CopyPixels(pixels, stride, 0);
                 int bottom = 0, area = 0;
-                for (int j = 3; j < p.Length; j += 4)
+                double moment = 0;
+                for (int y = 0; y < height; ++y)
                 {
-                    area += p[j];
-                    if (p[j] >= 128) bottom = j / (Frames[i].PixelWidth * 4) + 1;
+                    int row = 0;
+                    for (int j = y * stride + 3; j < (y + 1) * stride; j += 4)
+                    {
+                        row += pixels[j];
+                        if (pixels[j] >= 128) bottom = y + 1;
+                    }
+                    area += row;
+                    moment += (y + .5) * row;
                 }
                 if (i == 0) { restingArea = area; ground = bottom; }
-                double t = Math.Max(0, Math.Min(1, (i / (Frames.Length - 1.0) - .235) / .53));
+                double t = Math.Max(0, Math.Min(1, (i / (count - 1.0) - .235) / .53));
                 double lift = 4 * t * (1 - t);
-                double scale = 1 + lift * (Math.Sqrt(restingArea / Math.Max(1, area)) - 1);
-                double dy = (ground - bottom * scale - lift * 10) * 108 / Frames[i].PixelHeight;
+                centers[i] = moment / Math.Max(1, area);
+                scales[i] = 1 + lift * (Math.Sqrt(restingArea / Math.Max(1, area)) - 1);
+                targets[i] = ground - lift * height * (10.0 / 95) - (bottom - centers[i]) * scales[i];
+            }
+
+            // Foot pixels change in whole rows and the silhouette changes with
+            // the pose. Smooth the visible center along its arc, then register
+            // each original frame against that path without blending its edges.
+            jump = new Matrix[count];
+            for (int i = 0; i < count; ++i)
+            {
+                double scale = Smooth(scales, i);
+                double dy = (Smooth(targets, i) - centers[i] * scale) * 108 / height;
                 var m = Matrix.Identity;
                 m.ScaleAt(scale, scale, 50, 0);
                 m.Translate(0, dy);
@@ -58,24 +81,29 @@ namespace XiaobaDesktop
         // Premultiplied alpha keeps the transparent edges clean over light and dark windows.
         private void SoftenSteps()
         {
-            byte[] previous = Pixels(Frames[0]);
+            int stride = Frames[0].PixelWidth * 4;
+            var previous = new byte[stride * Frames[0].PixelHeight];
+            var current = new byte[previous.Length];
+            var blended = new byte[previous.Length];
+            Frames[0].CopyPixels(previous, stride, 0);
             for (int i = 1; i < Frames.Length; ++i)
             {
-                byte[] current = Pixels(Frames[i]);
+                Frames[i].CopyPixels(current, stride, 0);
                 int delta = 0;
                 for (int j = 0; j < current.Length; ++j) delta += Math.Abs(current[j] - previous[j]);
                 if (delta > 5 * current.Length)
                 {
-                    Frames[i - 1] = Exposure(Frames[i - 1], previous, current);
-                    Frames[i] = Exposure(Frames[i], current, previous);
+                    Frames[i - 1] = Exposure(Frames[i - 1], previous, current, blended);
+                    Frames[i] = Exposure(Frames[i], current, previous, blended);
                 }
+                var swap = previous;
                 previous = current;
+                current = swap;
             }
         }
 
-        private static BitmapSource Exposure(BitmapSource frame, byte[] a, byte[] b)
+        private static BitmapSource Exposure(BitmapSource frame, byte[] a, byte[] b, byte[] data)
         {
-            byte[] data = new byte[a.Length];
             for (int i = 0; i < a.Length; ++i) data[i] = (byte)((3 * a[i] + b[i] + 2) / 4);
             var result = BitmapSource.Create(frame.PixelWidth, frame.PixelHeight, 96, 96,
                 PixelFormats.Pbgra32, null, data, frame.PixelWidth * 4);
@@ -105,9 +133,15 @@ namespace XiaobaDesktop
                     var frames = new BitmapSource[int.Parse(v[1])];
                     var indices = v[6].Split(',');
                     var tiles = new Dictionary<int, BitmapSource>();
+                    bool gait = v[0] == "running-left" || v[0] == "running-right";
                     using (var input = resources.GetManifestResourceStream(v[0] + ".png"))
                     {
-                        var bitmap = BitmapFrame.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                        BitmapSource bitmap = BitmapFrame.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                        // Read alpha directly from BGRA for the jump. Gait blending
+                        // needs premultiplied colors, so share one converter per sheet.
+                        if ((gait || (v[0] == "jumping" && bitmap.Format != PixelFormats.Bgra32))
+                            && bitmap.Format != PixelFormats.Pbgra32)
+                            bitmap = new FormatConvertedBitmap(bitmap, PixelFormats.Pbgra32, null, 0);
                         bitmap.Freeze();
                         for (int i = 0; i < frames.Length; i++)
                         {
@@ -125,7 +159,7 @@ namespace XiaobaDesktop
                     }
                     var animation = new Animation { Frames = frames, Interval = int.Parse(v[5]) };
                     if (v[0] == "jumping") animation.RegisterJump();
-                    if (v[0] == "running-left" || v[0] == "running-right") animation.SoftenSteps();
+                    if (gait) animation.SoftenSteps();
                     motions.Add(v[0], animation);
                 }
             }

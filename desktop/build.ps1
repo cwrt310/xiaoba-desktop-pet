@@ -1,3 +1,4 @@
+param([switch]$TestHarness)
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $output = Join-Path $PSScriptRoot '../outputs/xiaoba/desktop'
@@ -18,6 +19,11 @@ $rows = @(Get-Content -LiteralPath $catalog)
 if ($rows.Count -ne $required.Count) { throw 'Incomplete animation catalog.' }
 Add-Type -AssemblyName System.Drawing
 foreach ($row in $rows) {
+    # The runtime parser expects exactly seven fields. Reject missing/empty
+    # indices before PowerShell can silently coerce them to zero.
+    if ($row -cnotmatch '^[a-z-]+ [1-9][0-9]* (88 95|132 143) [1-9][0-9]* 15 [0-9]+(,[0-9]+)*$') {
+        throw 'Invalid animation catalog row.'
+    }
     $name, $count, $width, $height, $cols, $step, $seq = $row.Split(' ')
     if ($name -cnotin $required) { throw "Unexpected or duplicate action: $name" }
     $required = @($required | Where-Object { $_ -cne $name })
@@ -26,7 +32,7 @@ foreach ($row in $rows) {
     try {
         $ids = [int[]]$seq.Split(',')
         $cells = $bitmap.Height / [int]$height * [int]$cols
-        if ($width -ne '88' -or $height -ne '95' -or $step -ne '15' -or
+        if ([int]$count -lt 2 -or
             $bitmap.Width -ne [int]$width * [int]$cols -or $bitmap.Height % [int]$height -ne 0 -or
             $ids.Count -ne [int]$count -or ($ids | Where-Object { $_ -lt 0 -or $_ -ge $cells })) {
             throw "Invalid animation sheet: $name"
@@ -35,7 +41,12 @@ foreach ($row in $rows) {
     $compilerArgs += "/resource:$($file.FullName),$name.png"
 }
 $compilerArgs += "/resource:$catalog,animations.txt"
-$compilerArgs += (Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs').FullName
+$sources = 'Animation','Interaction','MessageCenter','MessageQuery','Messages','PetActivity','PetWindow','Profile','Program','RecentBubble'
+if ($TestHarness) {
+    $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
+    $compilerArgs += '/main:RuntimeChecks'
+}
+foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }
 $compilerArgs += "/resource:$PSScriptRoot/MessageCenter.xaml,MessageCenter.xaml"
 & (Join-Path $framework 'csc.exe') @compilerArgs
 if ($LASTEXITCODE -ne 0) { throw 'XiaobaDesktop build failed.' }

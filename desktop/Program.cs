@@ -8,8 +8,11 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
+[assembly: AssemblyProduct("Xiaoba Desktop Pet")]
+[assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
 
 namespace XiaobaDesktop
 {

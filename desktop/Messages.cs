@@ -19,6 +19,7 @@ namespace XiaobaDesktop
         public string state { get; set; }
         public string url { get; set; }
         public string threadId { get; set; }
+        internal bool NeedsAttention { get { return state == "failed" || state == "waiting"; } }
 
         internal string Status
         {
@@ -35,11 +36,19 @@ namespace XiaobaDesktop
             Guid id;
             if (source == "Codex" && url == null && Guid.TryParseExact(threadId, "D", out id) && id != Guid.Empty)
                 return new Uri("codex://threads/" + id.ToString("D"));
-            Uri link;
-            return !String.IsNullOrWhiteSpace(url) && url.Length <= 2048 &&
-                Uri.TryCreate(url, UriKind.Absolute, out link) &&
-                (link.Scheme == Uri.UriSchemeHttps || link.Scheme == Uri.UriSchemeHttp) &&
-                link.Host.Length > 0 && link.UserInfo.Length == 0 ? link : null;
+            if (String.IsNullOrWhiteSpace(url) || url.Length > 2048 || url.Any(Char.IsControl)) return null;
+            try
+            {
+                Uri link;
+                if (!Uri.TryCreate(url, UriKind.Absolute, out link) ||
+                    (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp) ||
+                    link.UserInfo.Length != 0) return null;
+                // Framework Uri defers IDN conversion until the caption requests IdnHost.
+                // TryCreate alone can accept a Unicode host that throws during rendering.
+                return Uri.CheckHostName(link.IdnHost) == UriHostNameType.Unknown ? null : link;
+            }
+            catch (UriFormatException) { return null; }
+            catch (ArgumentException) { return null; }
         }
 
         internal bool OpenSource()
@@ -73,10 +82,16 @@ namespace XiaobaDesktop
         {
             try
             {
-                long ticks;
-                if (File.Exists(QuietFile) && long.TryParse(File.ReadAllText(QuietFile), out ticks)
-                    && ticks > 0 && ticks <= DateTime.MaxValue.Ticks)
-                    return new DateTime(ticks, DateTimeKind.Utc);
+                if (!File.Exists(QuietFile)) return DateTime.MinValue;
+                // A concurrent sender must not prevent the UI from replacing this file.
+                using (var stream = new FileStream(QuietFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                using (var reader = new StreamReader(stream))
+                {
+                    long ticks;
+                    if (stream.Length <= 64 && long.TryParse(reader.ReadToEnd(), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out ticks) && ticks > 0 && ticks <= DateTime.MaxValue.Ticks)
+                        return new DateTime(ticks, DateTimeKind.Utc);
+                }
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -85,13 +100,18 @@ namespace XiaobaDesktop
 
         internal static void SetQuiet(DateTime until)
         {
+            WriteSetting(QuietFile, until.Ticks.ToString(CultureInfo.InvariantCulture));
+        }
+
+        internal static void WriteSetting(string path, string value)
+        {
             Directory.CreateDirectory(Home);
-            string tmp = QuietFile + "." + Guid.NewGuid().ToString("N");
+            string tmp = path + "." + Guid.NewGuid().ToString("N");
             try
             {
-                File.WriteAllText(tmp, until.Ticks.ToString(CultureInfo.InvariantCulture));
-                if (File.Exists(QuietFile)) File.Replace(tmp, QuietFile, null);
-                else File.Move(tmp, QuietFile);
+                File.WriteAllText(tmp, value);
+                if (File.Exists(path)) File.Replace(tmp, path, null);
+                else File.Move(tmp, path);
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
@@ -112,6 +132,8 @@ namespace XiaobaDesktop
                 url = fields.TryGetValue("url", out value) ? (string)value : null,
                 threadId = fields.TryGetValue("threadId", out value) ? (string)value : null
             };
+            // Preserve the text of old external notices even if their URL can no longer be opened.
+            if (stored && n.threadId == null && n.url != null && n.SourceLink() == null) n.url = null;
             return n.Valid() ? n : null;
         }
 
@@ -145,6 +167,7 @@ namespace XiaobaDesktop
             catch (InvalidOperationException) { return null; }
             catch (FormatException) { return null; }
             catch (OverflowException) { return null; }
+            catch (InvalidCastException) { return null; }
         }
 
         private static Notice Completion(string session)
@@ -156,30 +179,45 @@ namespace XiaobaDesktop
                 threadId = valid ? id.ToString("D") : null };
         }
 
-        internal static string Next(out Notice notice, ISet<string> deferred = null)
+        internal static string Next(out Notice notice, ISet<string> deferred = null, bool prioritize = false)
         {
             notice = null;
             Directory.CreateDirectory(Inbox);
+            string first = null;
+            int checkedCount = 0;
             foreach (var file in Directory.GetFiles(Inbox, "*.json").OrderBy(p => p, StringComparer.Ordinal))
             {
                 if (deferred != null && deferred.Contains(file)) continue;
                 try
                 {
-                    notice = Read(file);
-                    if (notice != null) return file;
+                    var candidate = Read(file);
+                    if (candidate == null) continue;
+                    if (!prioritize || candidate.NeedsAttention)
+                    {
+                        notice = candidate;
+                        return file;
+                    }
+                    if (first == null) { notice = candidate; first = file; }
+                    if (++checkedCount >= 12) break;
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
-            return null;
+            return first;
         }
 
-        internal static bool HasUnread()
+        private static IEnumerable<string> UnreadFiles()
         {
             foreach (var folder in new[] { Inbox, History })
                 if (Directory.Exists(folder))
                     foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
-                        if (ReadEntry(file, Path.GetFileNameWithoutExtension(file)) != null) return true;
+                        yield return file;
+        }
+
+        internal static bool HasUnread()
+        {
+            foreach (string file in UnreadFiles())
+                if (ReadEntry(file, Path.GetFileNameWithoutExtension(file)) != null) return true;
             return false;
         }
 
@@ -190,8 +228,20 @@ namespace XiaobaDesktop
             var dest = Path.Combine(ReadHistory, name);
             if (File.Exists(dest)) return;
             var queued = Path.Combine(Inbox, name);
-            var source = File.Exists(queued) ? queued : Path.Combine(History, name);
-            File.Move(source, dest);
+            try
+            {
+                if (File.Exists(queued))
+                {
+                    try { File.Move(queued, dest); return; }
+                    catch (FileNotFoundException) { } // Archived between the existence check and the move.
+                }
+                File.Move(Path.Combine(History, name), dest);
+            }
+            catch (IOException)
+            {
+                // Another reader may already have completed this exact transition.
+                if (!File.Exists(dest)) throw;
+            }
         }
 
         internal static void Archive(string file)
@@ -213,20 +263,33 @@ namespace XiaobaDesktop
 
         internal static List<HistoryEntry> Recent(int count)
         {
-            var files = new[] { Inbox, History }.Where(Directory.Exists)
-                .SelectMany(folder => Directory.GetFiles(folder, "*.json"))
-                .OrderByDescending(path => Path.GetFileName(path), StringComparer.Ordinal);
             var found = new List<HistoryEntry>();
-            var seen = new HashSet<string>();
-            foreach (var file in files)
+            int batch = count;
+            string before = null;
+            while (found.Count < count)
             {
-                string key = Path.GetFileNameWithoutExtension(file);
-                if (seen.Contains(key)) continue;
-                var entry = ReadEntry(file, key);
-                if (entry == null) continue;
-                seen.Add(key);
-                found.Add(entry);
-                if (found.Count == count) break;
+                // Keep just the newest IDs instead of sorting the entire unread archive.
+                var newest = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (string file in UnreadFiles())
+                {
+                    string key = Path.GetFileNameWithoutExtension(file);
+                    if (before != null && String.CompareOrdinal(key, before) >= 0) continue;
+                    if (newest.Count == batch && String.CompareOrdinal(key, newest.Min) <= 0) continue;
+                    newest.Add(key);
+                    if (newest.Count > batch) newest.Remove(newest.Min);
+                }
+                foreach (string key in newest.Reverse())
+                {
+                    string queued = Path.Combine(Inbox, key + ".json");
+                    var entry = File.Exists(queued) ? ReadEntry(queued, key) : null;
+                    if (entry == null) entry = ReadEntry(Path.Combine(History, key + ".json"), key);
+                    if (entry != null) found.Add(entry);
+                    if (found.Count == count) break;
+                }
+                if (newest.Count < batch) break;
+                // If recent files were damaged or locked, backfill from older records.
+                before = newest.Min;
+                batch = (int)Math.Min(Int32.MaxValue, 2L * batch);
             }
             return found;
         }
@@ -251,6 +314,13 @@ namespace XiaobaDesktop
         // Scan in lifecycle order so an atomic move never makes an entry disappear from a search.
         internal static List<HistoryEntry> LoadHistory(Dictionary<string, HistoryEntry> cache)
         {
+            bool ignored;
+            return LoadHistory(cache, out ignored);
+        }
+
+        internal static List<HistoryEntry> LoadHistory(Dictionary<string, HistoryEntry> cache, out bool retry)
+        {
+            retry = false;
             var entries = new Dictionary<string, HistoryEntry>(StringComparer.Ordinal);
             foreach (var folder in new[] { Inbox, History, ReadHistory })
             {
@@ -263,7 +333,11 @@ namespace XiaobaDesktop
                     if (!cache.TryGetValue(key, out entry) || entry.Unread != unread)
                     {
                         entry = ReadEntry(file, key);
-                        if (entry == null) continue;
+                        if (entry == null)
+                        {
+                            if (File.Exists(file)) retry = true;
+                            continue;
+                        }
                         entry.Unread = unread;
                     }
                     entries[key] = entry;
@@ -324,6 +398,7 @@ namespace XiaobaDesktop
         internal Notice Notice;
         internal bool Unread = true;
         public string Badge { get { return (Unread ? "● 未读 · " : "") + Notice.Status; } }
+        public bool Failed { get { return Notice.state == "failed"; } }
         internal DateTime ReceivedUtc;
         public string Title { get { return Notice.title; } }
         public string Source { get { return Notice.source; } }

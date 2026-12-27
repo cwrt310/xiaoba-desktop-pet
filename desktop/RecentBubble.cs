@@ -18,6 +18,7 @@ namespace XiaobaDesktop
         private readonly Action<string> markRead;
         private string displayed;
         private bool reading, closed;
+        private int unchanged;
         private DateTime inboxStamp, historyStamp;
 
         internal RecentBubble(Window owner, Action<string> openMessage, Action<string> markMessageRead, Action allUnread)
@@ -67,7 +68,9 @@ namespace XiaobaDesktop
             {
                 var stamp = Directory.GetLastWriteTimeUtc(Messages.Inbox);
                 var archiveStamp = Directory.GetLastWriteTimeUtc(Messages.History);
-                if (displayed != null && stamp == inboxStamp && archiveStamp == historyStamp) return;
+                // Releasing a file lock does not change the directory timestamp.
+                if (displayed != null && stamp == inboxStamp && archiveStamp == historyStamp && ++unchanged < 5) return;
+                unchanged = 0;
                 var items = await Task.Run(() => Messages.Recent(3));
                 if (closed) return;
                 string ids = String.Join("/", items.Select(e => e.Id));

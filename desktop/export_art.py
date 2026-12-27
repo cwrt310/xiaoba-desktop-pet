@@ -45,7 +45,9 @@ def export(preview, target):
     width, height = data["size"]
     target.mkdir(parents=True, exist_ok=True)
     icon = Image.new("RGBA", (96, 96))
-    icon.paste(tiles[data["motions"]["idle"]["base"]], ((96 - width) // 2, 0))
+    icon_pose = tiles[data["motions"]["idle"]["base"]].copy()
+    icon_pose.thumbnail(icon.size, Image.Resampling.LANCZOS)
+    icon.paste(icon_pose, ((96 - icon_pose.width) // 2, (96 - icon_pose.height) // 2))
     icon.save(target / "xiaoba.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
     catalog = []
     for name, motion in data["motions"].items():
@@ -72,5 +74,6 @@ def export(preview, target):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("preview", type=Path)
+    parser.add_argument("--output", type=Path, default=Path(__file__).with_name("art"))
     args = parser.parse_args()
-    export(args.preview, Path(__file__).with_name("art"))
+    export(args.preview, args.output)

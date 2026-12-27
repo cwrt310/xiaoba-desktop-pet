@@ -1,14 +1,30 @@
-# 小巴桌宠
+# 小巴桌宠 · Xiaoba Desktop Pet
+
+<img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴桌宠 Xiaoba Desktop Pet 的待机动画">
+
+**小巴是一只可以独立运行的 Windows 桌面宠物。** 点点头、拖着她跑两步，或让她在桌边摸鱼。接入 Codex 后，她会用气泡提醒你回复已完成，点一下就能回到原对话。消息中心支持中文搜索，记录保存在本机。
+
+Xiaoba is an open-source Windows desktop pet with interactive animations, local notification history and optional Codex integration. It runs offline without Codex. A separate Codex pet sprite sheet is included.
+
+[快速开始](#快速开始) · [消息接入和动作指令](desktop/README.md) · [动作总览](outputs/xiaoba/completed-contact.png) · [更新记录](CHANGELOG.md)
+
+## 快速开始
 
 推荐从 [GitHub Releases](https://github.com/cwrt310/zhuochong/releases) 选择已发布的版本，下载名称以 Xiaoba-v 开头的 ZIP。若还没有发布包，可按下文从源码构建。独立版与 Codex 外观可以分开用。
 
 解压发行包后，双击 `Windows/XiaobaDesktop.exe`。摸头、拖动松手、探头、犯困和消息中心均由 Windows 独立版提供。仅需 Codex 外观时，阅读包内 README.txt 后运行 `Codex/安装小巴.ps1`。
 
-**独立 Windows 桌宠**可以常驻桌面，接收软件推送，搜索已读和未读消息。双击构建出的 `XiaobaDesktop.exe` 启动。右键能点播摸鱼、打盹等动作，脚本也能用 `--play` 点播、用 `--notify-json` 发消息。[查看启动、构建和消息接入说明](desktop/README.md)。
+**Windows v1.2.0** 默认显示为原来的 125%，右键「小巴大小」可调至 100% 到 200%。点信封 →「搜索全部消息」，输入「今天失败的」「昨天未读的」或「来自 Codex 的未读消息」。直接筛选「需关注」可找出未读的失败与待处理任务。检索和提醒排序在本机完成，不需要模型密钥。
+
+升级时从托盘退出旧版，用新 EXE 替换原位置的程序后再启动。已配置的外部调用可继续使用原路径。消息和偏好在用户目录中，升级不需要删除数据或重装 Codex 桌宠。卸载时退出程序并移除自己配置的消息回调，再删除程序文件即可。需要保留记录时请保留 `%LOCALAPPDATA%\XiaobaDesktop` 中的消息目录。
+
+## 接入 Codex 和其他软件
+
+Windows 独立版支持用 `--play` 点播动作，用 `--notify-json` 推送消息，用 `--codex-stop` 接收 Codex 回复完成提醒。[查看配置示例](desktop/README.md)。
 
 **Codex 本地图集**位于 [`work/xiaoba/native`](work/xiaoba/native)，包含 `pet.json` 和 `spritesheet.webp`。v2 图集为 8 列 × 11 行，单格 192×208，包含歪头眨眼待机等九种动画状态及十六个注视方向。宿主决定动作触发时机和播放速度。使用账号同步的宠物时，本地安装和账号更新是两步独立操作。
 
-Windows 上运行 `work/安装小巴.ps1`，会将小巴复制到当前用户的 `.codex/pets/xiaoba`（设置了 `CODEX_HOME` 时使用该目录），并在 `config.toml` 中选中、显示小巴。首次安装时脚本会备份原配置为 `config.before-xiaoba.toml`，后续运行不会覆盖这份备份。安装后如未立即显示，在 Codex 的 Settings > Pets 中刷新。
+Windows 上运行 `work/安装小巴.ps1`，会将小巴复制到当前用户的 `.codex/pets/xiaoba`（设置了 `CODEX_HOME` 时使用该目录），并在 `config.toml` 中选中、显示小巴。首次实际修改已有配置时，脚本会将原配置备份到 `config.before-xiaoba.toml`，后续不会覆盖这份备份。安装后如未立即显示，在 Codex 的 Settings > Mini & Pets 中刷新。
 
 从源码安装 Codex 本地外观时，保留 `work/Update-XiaobaConfig.ps1`、安装脚本和 `work/xiaoba/native/` 的相对位置。然后在仓库根目录运行下面的命令。
 
@@ -20,7 +36,9 @@ Windows 上运行 `work/安装小巴.ps1`，会将小巴复制到当前用户的
 
 ## 构建、验证和发版
 
-在 Windows 上使用 Python 3.11 以上版本。构建 Windows 单文件只需运行 `./desktop/build.ps1`。打包程序会检查版本号、图集校验值、ZIP 文件清单和内容，并输出到 `dist`。
+[查看 v1.2.0 工程检查记录、实测数据和测试边界](docs/review-1.2.0.md)。
+
+在 Windows 上使用 Python 3.11 以上版本。构建 Windows 单文件只需运行 `./desktop/build.ps1`。打包程序会检查版本号、图集尺寸、十六个注视方向、SHA-256、ZIP 文件清单和内容。它还会解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 CODEX_HOME 试装 Codex 本地外观。验证通过后输出到 `dist`。
 
 ```powershell
 python -m unittest discover -s tests -v

@@ -40,15 +40,13 @@ class RuntimeTests(unittest.TestCase):
             raise RuntimeError(f"Bracketed path build failed: {result.stdout} {result.stderr}")
         (src/"Profile.cs").write_text(
             'namespace XiaobaDesktop { internal static class Profile { '
-            f'internal static readonly string Home = @"{cls.home}"; '
+            f'internal static readonly string Home = System.Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") ?? @"{cls.home}"; '
             fr'internal static readonly string Channel = @"Local\XiaobaTest-{uuid.uuid4().hex}"; '
             '}}', encoding="utf-8")
-        program = src / "Program.cs"
-        code = program.read_text(encoding="utf-8-sig")
-        assert code.count("int Main(") == 1
-        program.write_text(code.replace("int Main(", "int RunCli("), encoding="utf-8")
         shutil.copy2(ROOT / "tests/RuntimeChecks.cs", src)
-        result = subprocess.run(SHELL+[str(src/"build.ps1")], capture_output=True, timeout=40)
+        shutil.copy2(ROOT / "tests/MotionChecks.cs", src)
+        shutil.copy2(ROOT / "tests/QueryChecks.cs", src)
+        result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
         if result.returncode:
             raise RuntimeError(f"Harness build failed: {result.stdout} {result.stderr}")
 
@@ -58,12 +56,25 @@ class RuntimeTests(unittest.TestCase):
             dest = Path(os.environ["XIAOBA_RENDER_DIR"]).resolve()
             dest.mkdir(exist_ok=True, parents=True)
             args.append(str(dest))
-        run = subprocess.run(args, capture_output=True, timeout=100)
+        env = dict(os.environ, XIAOBA_TEST_PROFILE=str(self.home/name))
+        run = subprocess.run(args, capture_output=True, timeout=100, env=env)
         self.assertEqual(run.returncode, 0, (run.stdout,run.stderr))
         print(run.stdout.decode(errors="replace"))
 
     def test_messages(self):
         self.check_runtime("mail")
+
+    def test_inbox_previews_search_and_batch(self):
+        self.check_runtime("inbox")
+
+    def test_drag_and_display_changes(self):
+        self.check_runtime("interaction")
+
+    def test_notification_priority(self):
+        self.check_runtime("priority")
+
+    def test_local_message_queries(self):
+        self.check_runtime("query")
 
     def test_geometry_and_mood(self):
         self.check_runtime("motion")
@@ -81,7 +92,8 @@ class RuntimeTests(unittest.TestCase):
             child = None
             try:
                 result = subprocess.run([str(self.exe)]+args, input=b'{"hook_event_name":"Stop"}',
-                                        capture_output=True, timeout=5)
+                                        capture_output=True, timeout=5,
+                                        env=dict(os.environ, XIAOBA_TEST_PROFILE=str(self.home)))
                 self.assertEqual(result.returncode, 0)
                 for _ in range(80):
                     if stamp.exists():

@@ -66,4 +66,4 @@ jobs:
           sha256sum --check "Xiaoba-${GITHUB_REF_NAME}-Windows-Codex.zip.sha256"
           gh release create "$GITHUB_REF_NAME" ./*.zip ./*.sha256 \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "小巴 $GITHUB_REF_NAME" --notes-file release-notes.md
+            --title "小巴桌宠 · Xiaoba Desktop Pet $GITHUB_REF_NAME" --notes-file release-notes.md

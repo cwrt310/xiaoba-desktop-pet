@@ -13,6 +13,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace XiaobaDesktop
 {
@@ -23,7 +24,10 @@ namespace XiaobaDesktop
         private readonly Image character = new Image();
         private readonly MatrixTransform placement = new MatrixTransform(Animation.Rest);
         private readonly PetMood mood = new PetMood();
-        private readonly Grid stage = new Grid { ClipToBounds = true };
+        private readonly DragMotion drag = new DragMotion();
+        private readonly Grid stage = new Grid { Width = PetLayout.Width, Height = PetLayout.Height, ClipToBounds = true };
+        private readonly PetOptions options = PetOptions.Load();
+        private int attentionStreak;
         private string currentMood;
         private double dragDirection;
         private bool touchedHead;
@@ -34,6 +38,8 @@ namespace XiaobaDesktop
         private readonly EventWaitHandle recall;
         private readonly Dictionary<string, EventWaitHandle> signals;
         private readonly DispatcherTimer timer = new DispatcherTimer();
+        private readonly DispatcherTimer idleWake = new DispatcherTimer(DispatcherPriority.Render);
+        private bool rendering;
         private readonly FileSystemWatcher inbox = new FileSystemWatcher(Messages.Inbox, "*.json");
         private readonly Button envelope;
         private readonly Random random = new Random();
@@ -43,13 +49,13 @@ namespace XiaobaDesktop
         private string motion = "waving";
         private long started, nextPoll, nextGesture, dismissAt;
         private int gesture = -1;
-        private bool reading, dirty = true, closed;
+        private bool reading, closed;
+        private volatile bool dirty = true;
         private DateTime quietUntil = Messages.QuietUntil();
         private readonly MenuItem quiet = new MenuItem();
         private readonly HashSet<string> deferred = new HashSet<string>();
-        private bool spontaneous = true;
         private Point pointerStart, windowStart;
-        private bool pressed, dragged;
+        private bool pressed;
         private int clicks;
         private Window bubble;
         private string shownFile;
@@ -68,8 +74,10 @@ namespace XiaobaDesktop
             Topmost = true;
             ShowActivated = false;
             ShowInTaskbar = false;
-            Width = 100;
-            Height = 108;
+            Width = PetLayout.Width * options.Percent / 100;
+            Height = PetLayout.Height * options.Percent / 100;
+            var surface = new Grid();
+            surface.Children.Add(new Viewbox { Stretch = Stretch.Uniform, Child = stage });
             var actor = new Grid { RenderTransform = placement };
             stage.Children.Add(actor);
             RenderOptions.SetBitmapScalingMode(character, BitmapScalingMode.HighQuality);
@@ -84,28 +92,31 @@ namespace XiaobaDesktop
             envelope.BorderBrush = Brushes.LightSteelBlue; envelope.BorderThickness = new Thickness(1);
             envelope.HorizontalAlignment = HorizontalAlignment.Right;
             envelope.VerticalAlignment = VerticalAlignment.Top;
-            stage.Children.Add(envelope);
-            Content = stage;
+            surface.Children.Add(envelope);
+            Content = surface;
             AutomationProperties.SetName(character, "小巴");
             MouseLeftButtonDown += BeginDrag;
             MouseMove += MovePet;
             MouseLeftButtonUp += EndDrag;
-            LostMouseCapture += delegate { pressed = false; };
+            LostMouseCapture += delegate { if (pressed && !IsMouseCaptured) FinishDrag(true); };
             LocationChanged += delegate { PlaceBubble(); };
-            inbox.Created += delegate { InboxChanged(); };
-            inbox.Renamed += delegate { InboxChanged(); };
-            inbox.Error += delegate { InboxChanged(); };
+            // One dirty flag per burst, even if Windows reports several events per move.
+            inbox.Created += delegate { dirty = true; };
+            inbox.Renamed += delegate { dirty = true; };
+            inbox.Error += delegate { dirty = true; };
             Loaded += delegate {
                 RestorePosition();
                 Play("waving");
                 inbox.EnableRaisingEvents = true;
                 Poll();
                 timer.Start();
-                CompositionTarget.Rendering += RenderMotion;
+                SystemEvents.DisplaySettingsChanged += DisplayChanged;
             };
             Closed += delegate {
                 closed = true;
-                CompositionTarget.Rendering -= RenderMotion;
+                SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+                SetRendering(false);
+                idleWake.Stop();
                 timer.Stop();
                 inbox.Dispose();
                 tray.Visible = false;
@@ -113,6 +124,10 @@ namespace XiaobaDesktop
             };
             timer.Interval = TimeSpan.FromMilliseconds(140);
             timer.Tick += delegate { Poll(); };
+            idleWake.Tick += delegate {
+                idleWake.Stop();
+                if (!closed && motion == "idle") RenderMotion(this, EventArgs.Empty);
+            };
 
             var menu = new ContextMenu();
             var history = new MenuItem { Header = "消息中心" };
@@ -131,9 +146,31 @@ namespace XiaobaDesktop
                 else actions.Items.Add(item);
             }
             menu.Items.Add(actions);
-            var automatic = new MenuItem { Header = "空闲时自己玩", IsCheckable = true, IsChecked = spontaneous };
-            automatic.Click += delegate { spontaneous = automatic.IsChecked; Play("idle"); };
+            var sizes = new MenuItem { Header = "小巴大小" };
+            foreach (int size in PetOptions.Sizes)
+            {
+                int percent = size;
+                var item = new MenuItem { Header = size + "%" + (size == 125 ? "  默认" : ""),
+                    IsCheckable = true, IsChecked = options.Percent == size };
+                item.Click += delegate {
+                    foreach (MenuItem other in sizes.Items) other.IsChecked = other == item;
+                    var resized = PetLayout.Resize(WorkArea(), new Rect(Left, Top, Width, Height), percent);
+                    options.Percent = percent;
+                    Width = resized.Width; Height = resized.Height;
+                    Left = resized.X; Top = resized.Y;
+                    PlaceBubble();
+                    SavePosition();
+                    SaveOptions();
+                };
+                sizes.Items.Add(item);
+            }
+            menu.Items.Add(sizes);
+            var automatic = new MenuItem { Header = "空闲时自己玩", IsCheckable = true, IsChecked = options.Automatic };
+            automatic.Click += delegate { options.Automatic = automatic.IsChecked; SaveOptions(); Play("idle"); };
             menu.Items.Add(automatic);
+            var priority = new MenuItem { Header = "优先提醒失败和待处理任务", IsCheckable = true, IsChecked = options.Prioritize };
+            priority.Click += delegate { options.Prioritize = priority.IsChecked; attentionStreak = 0; SaveOptions(); };
+            menu.Items.Add(priority);
             quiet.Click += delegate {
                 try
                 {
@@ -179,7 +216,7 @@ namespace XiaobaDesktop
             if (recent != null) recent.Close();
             if (center == null)
             {
-                center = new MessageCenter(MarkRead);
+                center = new MessageCenter(MarkRead, AfterRead);
                 center.Closed += delegate { center = null; };
             }
             center.Present(id, onlyUnread);
@@ -201,10 +238,27 @@ namespace XiaobaDesktop
             var screen = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
             var area = screen.WorkingArea;
             var source = PresentationSource.FromVisual(this);
-            if (source == null) return SystemParameters.WorkArea;
+            if (source == null || source.CompositionTarget == null) return SystemParameters.WorkArea;
             var transform = source.CompositionTarget.TransformFromDevice;
             return new Rect(transform.Transform(new Point(area.Left, area.Top)),
                 transform.Transform(new Point(area.Right, area.Bottom)));
+        }
+
+        private void DisplayChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(delegate {
+                if (closed || pressed) return;
+                FitToScreen();
+                PlaceBubble();
+            }));
+        }
+
+        private void FitToScreen()
+        {
+            Point p = PetLayout.Fit(WorkArea(), Width, Height, Left, Top);
+            Left = p.X;
+            Top = p.Y;
+            SavePosition();
         }
 
         private void RecallPet()
@@ -228,7 +282,11 @@ namespace XiaobaDesktop
                 {
                     Left = x;
                     Top = y;
-                    if (WorkArea().Contains(new Point(x + Width / 2, y + Height / 2))) return;
+                    if (WorkArea().Contains(new Point(x + Width / 2, y + Height / 2)))
+                    {
+                        if (!WorkArea().Contains(new Rect(x, y, Width, Height))) FitToScreen();
+                        return;
+                    }
                 }
             }
             catch (IOException) { }
@@ -243,8 +301,36 @@ namespace XiaobaDesktop
             catch (UnauthorizedAccessException) { }
         }
 
+        private void SaveOptions()
+        {
+            try { options.Save(); }
+            catch (IOException) { MessageBox.Show("偏好仅在本次运行生效，无法保存到磁盘。", Title); }
+            catch (UnauthorizedAccessException) { MessageBox.Show("偏好仅在本次运行生效，无法写入设置目录。", Title); }
+        }
+
+        private void SetRendering(bool enabled)
+        {
+            if (rendering == enabled) return;
+            rendering = enabled;
+            if (enabled) CompositionTarget.Rendering += RenderMotion;
+            else CompositionTarget.Rendering -= RenderMotion;
+        }
+
+        private void ScheduleIdleFrame(long elapsed)
+        {
+            int delay = IdlePlayback.Delay(motions["idle"], elapsed);
+            // Dense sequences such as the blink stay synchronized to display refresh.
+            // Held poses need no per-refresh callbacks.
+            if (delay <= 24) { SetRendering(true); return; }
+            SetRendering(false);
+            idleWake.Interval = TimeSpan.FromMilliseconds(delay);
+            idleWake.Start();
+        }
+
         private void Play(string name)
         {
+            if (closed) return;
+            idleWake.Stop();
             motion = name;
             started = clock.ElapsedMilliseconds;
             if (name == "idle") nextGesture = started + random.Next(16000, 31001);
@@ -256,6 +342,8 @@ namespace XiaobaDesktop
             AutomationProperties.SetItemStatus(character, name == "settle" ? "站稳" : Program.Actions[name]);
             if (scene) activity.SetFrame(name, 0, motions["idle"], dragDirection);
             else character.Source = motions[name].Frames[0];
+            if (name == "idle") ScheduleIdleFrame(0);
+            else SetRendering(true);
         }
 
         private Point ScreenPointer(MouseEventArgs e)
@@ -271,25 +359,20 @@ namespace XiaobaDesktop
             touchedHead = local.Y < 53 && local.X >= 21 && local.X <= 79;
             dragDirection = 0;
             windowStart = new Point(Left, Top);
-            pressed = true;
-            dragged = false;
+            drag.Reset();
             clicks = e.ClickCount;
-            CaptureMouse();
+            pressed = CaptureMouse();
         }
 
         private void MovePet(object sender, MouseEventArgs e)
         {
             if (!pressed) return;
             var delta = ScreenPointer(e) - pointerStart;
-            if (!dragged && delta.Length < 4) return;
-            dragged = true;
+            if (!drag.Track(delta)) return;
             var x = windowStart.X + delta.X;
-            var direction = x < Left ? "running-left" : "running-right";
-            if (Math.Abs(x - Left) > 1)
-            {
-                dragDirection = Math.Sign(x - Left);
-                if (motion != direction) Play(direction);
-            }
+            dragDirection = drag.Direction;
+            var direction = dragDirection < 0 ? "running-left" : dragDirection > 0 ? "running-right" : "idle";
+            if (motion != direction) Play(direction);
             Left = x;
             Top = windowStart.Y + delta.Y;
         }
@@ -297,16 +380,17 @@ namespace XiaobaDesktop
         private void EndDrag(object sender, MouseButtonEventArgs e)
         {
             if (!pressed) return;
-            pressed = false;
-            ReleaseMouseCapture();
-            if (dragged) SavePosition();
-            mood.Touch(clock.ElapsedMilliseconds);
-            Play(dragged ? "settle" : clicks > 1 ? "jumping" : touchedHead ? "pat" : "waving");
+            FinishDrag(false);
         }
 
-        private void InboxChanged()
+        private void FinishDrag(bool cancelled)
         {
-            Dispatcher.BeginInvoke(new Action(delegate { dirty = true; }));
+            pressed = false;
+            if (IsMouseCaptured) ReleaseMouseCapture();
+            if (drag.Moving) FitToScreen();
+            if (cancelled && !drag.Moving) return;
+            mood.Touch(clock.ElapsedMilliseconds);
+            Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : touchedHead ? "pat" : "waving");
         }
 
         private void Poll()
@@ -319,15 +403,17 @@ namespace XiaobaDesktop
                 tray.Text = "小巴 · " + feeling;
                 stage.ToolTip = tray.Text + "　点头顶摸摸，点身体挥手，双击跳跃，右键打开菜单";
             }
-            if (recall.WaitOne(0)) RecallPet();
+            if (!pressed && recall.WaitOne(0)) RecallPet();
             if (showCenter.WaitOne(0)) OpenCenter(null);
-            foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
+            if (!pressed && motion != "settle")
+                foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();
             if (!reading && (dirty || now >= nextPoll)) ReadNext();
         }
 
         private void RenderMotion(object sender, EventArgs e)
         {
+            if (closed) return;
             long now = clock.ElapsedMilliseconds;
             long elapsed = Math.Max(0, now - started);
             if (PetActivity.Duration(motion) > 0)
@@ -339,12 +425,13 @@ namespace XiaobaDesktop
             }
             var animation = motions[motion];
             long frame = animation.FrameAt(motion, elapsed);
-            if (frame >= animation.Frames.Length && motion != "idle" && !pressed)
+            bool dragging = pressed && drag.Moving && (motion == "running-left" || motion == "running-right");
+            if (frame >= animation.Frames.Length && motion != "idle" && !dragging)
             {
                 Play("idle");
                 return;
             }
-            if (motion == "idle" && spontaneous && !Quiet && !pressed && bubble == null && recent == null &&
+            if (motion == "idle" && options.Automatic && !Quiet && !pressed && bubble == null && recent == null &&
                 !ContextMenu.IsOpen && now >= nextGesture)
             {
                 string suggestion = mood.Suggest(now);
@@ -370,6 +457,7 @@ namespace XiaobaDesktop
             var next = animation.Frames[frame % animation.Frames.Length];
             if (motion == "jumping") placement.Matrix = animation.Placement((int)(frame % animation.Frames.Length));
             if (character.Source != next) character.Source = next;
+            if (motion == "idle") ScheduleIdleFrame(elapsed);
         }
 
         private async void ReadNext()
@@ -380,6 +468,7 @@ namespace XiaobaDesktop
             nextPoll = clock.ElapsedMilliseconds + 5000;
             bool ready = bubble == null && recent == null;
             bool silent = Quiet;
+            bool priority = options.Prioritize && attentionStreak < 2;
             var pending = new HashSet<string>(deferred);
             Notice notice = null;
             string file = null;
@@ -395,7 +484,7 @@ namespace XiaobaDesktop
                         catch (UnauthorizedAccessException) { }
                     }
                     if (silent) Messages.SilencePending();
-                    else if (ready) file = Messages.Next(out notice, pending);
+                    else if (ready) file = Messages.Next(out notice, pending, priority);
                     return file != null || Messages.HasUnread();
                 });
                 if (closed) return;
@@ -405,6 +494,7 @@ namespace XiaobaDesktop
                 envelope.ToolTip = (Quiet ? "免打扰中 · " : "") + (unread ? "你有未读消息" : "暂无未读消息");
                 if (!Quiet && file != null && bubble == null && recent == null && File.Exists(file))
                 {
+                    attentionStreak = priority && notice.NeedsAttention ? attentionStreak + 1 : 0;
                     shownFile = file;
                     ShowNotice(notice);
                 }
@@ -453,7 +543,7 @@ namespace XiaobaDesktop
                     OpenCenter(Path.GetFileNameWithoutExtension(shownFile));
             };
             bubble.SizeChanged += delegate { PlaceBubble(); };
-            Play(n.state);
+            if (!pressed && motion != "settle") Play(n.state);
             dismissAt = clock.ElapsedMilliseconds + Math.Max(7000, Math.Min(25000, n.text.Length * 130));
             bubble.Show();
             PlaceBubble();
@@ -463,11 +553,9 @@ namespace XiaobaDesktop
         {
             Window attached = (Window)recent ?? bubble;
             if (attached == null || !attached.IsLoaded) return;
-            var area = WorkArea();
-            var x = Left + Width / 2 - attached.Width / 2;
-            attached.Left = Math.Max(area.Left, Math.Min(area.Right - attached.Width, x));
-            double above = Top - attached.ActualHeight - 5;
-            attached.Top = above >= area.Top ? above : Math.Min(area.Bottom - attached.ActualHeight, Top + Height + 5);
+            var p = PetLayout.Bubble(WorkArea(), new Rect(Left, Top, Width, Height), attached.Width, attached.ActualHeight);
+            attached.Left = p.X;
+            attached.Top = p.Y;
         }
 
         private void Dismiss()
@@ -494,9 +582,14 @@ namespace XiaobaDesktop
             try { Messages.MarkAsRead(id); }
             catch (IOException) { MessageBox.Show("未能保存已读状态，请稍后重试。", "小巴桌宠"); return; }
             catch (UnauthorizedAccessException) { MessageBox.Show("小巴无法写入本地已读记录。", "小巴桌宠"); return; }
+            AfterRead(new[] { id });
+        }
+
+        private void AfterRead(ICollection<string> ids)
+        {
             if (center != null) center.RequestRefresh();
             dirty = true;
-            if (shownFile != null && Path.GetFileNameWithoutExtension(shownFile) == id)
+            if (shownFile != null && ids.Contains(Path.GetFileNameWithoutExtension(shownFile)))
             {
                 shownFile = null;
                 Dismiss();

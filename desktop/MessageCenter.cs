@@ -247,7 +247,10 @@ namespace XiaobaDesktop
         private void ShowDetail(HistoryEntry e)
         {
             if (e == null || viewed == null || e.Id != viewed.Id)
+            {
                 ((ScrollViewer)layout.FindName("Reading")).ScrollToTop();
+                ((System.Windows.Controls.Primitives.ToggleButton)layout.FindName("ExpandTitle")).IsChecked = false;
+            }
             viewed = e;
             ((Grid)layout.FindName("Detail")).Visibility = e == null ? Visibility.Collapsed : Visibility.Visible;
             var empty = (TextBlock)layout.FindName("Empty");

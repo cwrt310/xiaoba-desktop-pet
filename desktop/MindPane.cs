@@ -79,7 +79,7 @@ namespace XiaobaDesktop
             if (query.Length > 0) { finder.Focus(); finder.SelectAll(); }
         }
 
-        private void ShowOptions()
+        internal void ShowOptions()
         {
             settingOptions = true;
             var options = context.Options;

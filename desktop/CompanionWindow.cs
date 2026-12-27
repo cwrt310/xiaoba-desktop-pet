@@ -39,6 +39,7 @@ namespace XiaobaDesktop
             model = state; changed = notify; open = messages;
             using (var file = Assembly.GetExecutingAssembly().GetManifestResourceStream("CompanionWindow.xaml"))
                 view = (Grid)XamlReader.Load(file);
+            view.Resources[typeof(ScrollBar)] = RecentBubble.VerticalScrollStyle;
             Content = view;
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
             Part<Image>("Pet").Source = image;

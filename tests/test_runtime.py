@@ -92,6 +92,9 @@ class RuntimeTests(unittest.TestCase):
     def test_memory_panel_controls(self):
         self.check_runtime("mind")
 
+    def test_quick_menu_notifications_and_placement(self):
+        self.check_runtime("quick")
+
     def test_focus_clock(self):
         self.check_runtime("focus")
 

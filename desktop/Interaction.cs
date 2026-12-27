@@ -102,7 +102,22 @@ namespace XiaobaDesktop
         {
             double y = pet.Top - height - 5;
             if (y < area.Top) y = pet.Bottom + 5;
+            if (y + height > area.Bottom) return Beside(area, pet, width, height);
             return Fit(area, width, height, pet.Left + (pet.Width - width) / 2, y);
+        }
+
+        internal static Point Beside(Rect area, Rect anchor, double width, double height)
+        {
+            double left = anchor.Left - area.Left, right = area.Right - anchor.Right;
+            if (Math.Max(left,right) < width)
+            {
+                double above = anchor.Top - area.Top, below = area.Bottom - anchor.Bottom;
+                if (Math.Max(above,below) >= height)
+                    return Fit(area,width,height,anchor.Left + (anchor.Width-width)/2,
+                        above > below ? anchor.Top - height : anchor.Bottom);
+            }
+            return Fit(area, width, height, right>=left ? anchor.Right : anchor.Left-width,
+                anchor.Top + (anchor.Height-height)/2);
         }
     }
 

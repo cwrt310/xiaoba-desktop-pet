@@ -44,6 +44,7 @@ internal static class RuntimeChecks
             else if (args[0] == "memory") MemoryChecks.Run();
             else if (args[0] == "context") ContextChecks.Run();
             else if (args[0] == "mind") CheckMind(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "quick") CheckQuick(args.Length == 2 ? args[1] : null);
             else if (args[0] == "focus") FocusChecks.Run();
             else if (args[0] == "companion") CompanionChecks.Run();
             else if (args[0] == "panel") CheckPanel(args.Length == 2 ? args[1] : null);
@@ -276,6 +277,136 @@ internal static class RuntimeChecks
                 Render(g,700,455,output,"center");
             }
         }
+    }
+
+    private static int CardHeight(FrameworkElement view,int width)
+    {
+        view.Measure(new Size(width,double.PositiveInfinity));
+        return (int)Math.Ceiling(view.DesiredSize.Height);
+    }
+
+    private static void CheckQuick(string output)
+    {
+        var options=new PetOptions();
+        var idle=Animation.Load()["idle"].Frames[0];
+        string chosen="";
+        var quick=new QuickPanel(options,idle,2,s=>chosen=s);
+        var root=(Grid)quick.Content;
+        Action<string> click = name => ((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        int width=(int)QuickPanel.PanelWidth;
+        Action<string> shot= name=>{
+            int h=CardHeight(root,width);
+            Render(root,width,h,output,name);
+            Require(h<418 && h>210,"compact menu "+name+" "+h);
+        };
+        quick.Refresh("悠闲",true,DateTime.MinValue);
+        shot("quick-menu");
+        foreach(var key in new[]{"Tools","Shortcuts"})
+        {
+            var grid=(System.Windows.Controls.Primitives.UniformGrid)root.FindName(key);
+            foreach(Button button in grid.Children)
+            {
+                Require(button.ActualHeight>=44 && button.ActualWidth>=48,"touchable "+button.Tag);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(chosen==(string)button.Tag,"trigger "+chosen);
+            }
+        }
+        click("More"); shot("quick-actions");
+        var all=(System.Windows.Controls.Primitives.UniformGrid)root.FindName("Activities");
+        Require(all.Children.Count==Program.Actions.Count,"every action remains accessible");
+        foreach(Button action in all.Children)
+        {
+            action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(chosen==(string)action.Tag && Program.Actions.ContainsKey(chosen),"action "+chosen);
+        }
+        click("Back"); click("Options"); shot("quick-settings");
+        Require(((StackPanel)root.FindName("Preferences")).Visibility==Visibility.Visible,"preferences page");
+        click("Back"); click("Quiet"); Require(chosen=="quiet","quiet from first page");
+        options.Percent=200;
+        quick.Refresh("专注 120:00",false,DateTime.UtcNow.AddHours(1));
+        shot("quick-quiet");
+        Require(!((Button)root.FindName("Bigger")).IsEnabled,"disable upper size boundary");
+        options.Percent=100;
+        quick.Refresh("开心",false,DateTime.MinValue);
+        Require(!((Button)root.FindName("Smaller")).IsEnabled,"disable lower size boundary");
+        click("Size"); Require(chosen=="resetSize","one-click reset");
+        foreach(Rect screen in new[]{new Rect(0,0,1280,720),new Rect(-1920,-360,1920,1080),new Rect(60,0,760,1024)})
+        foreach(double x in new[]{screen.Left,screen.Right-125,screen.Left+(screen.Width-125)/2})
+        foreach(double y in new[]{screen.Top,screen.Bottom-135,screen.Top+(screen.Height-135)/2})
+        {
+            var pet=new Rect(x,y,125,135);
+            var point=PetLayout.Beside(screen,pet,width,349);
+            var bounds=new Rect(point,new Size(width,349));
+            var overlap=Rect.Intersect(pet,bounds);
+            if(!screen.Contains(bounds) || overlap.Width>0 && overlap.Height>0)
+                throw new InvalidOperationException("menu placement "+bounds+" pet "+pet);
+        }
+        if(output!=null)
+        {
+            options.Percent=150;
+            quick.Refresh("悠闲",true,DateTime.MinValue);
+            quick.Content=null;
+            var scene=new Canvas {Background=new SolidColorBrush(Color.FromRgb(24,24,27))};
+            var box=new Grid {Width=100,Height=108};
+            var picture=new Image {Source=idle,RenderTransform=new MatrixTransform(Animation.Rest)};
+            RenderOptions.SetBitmapScalingMode(picture,BitmapScalingMode.HighQuality);
+            box.Children.Add(picture);
+            var tile=new Grid {Width=150,Height=162};
+            tile.Children.Add(new Viewbox {Child=box});
+            var envelope=RecentBubble.ActionButton("",delegate{});
+            envelope.Background=new SolidColorBrush(Color.FromRgb(56,89,217));
+            envelope.Content=QuickPanel.Icon("mail",Brushes.White,16);
+            envelope.HorizontalAlignment=HorizontalAlignment.Right; envelope.VerticalAlignment=VerticalAlignment.Top;
+            envelope.Width=27; envelope.Height=25; envelope.Padding=new Thickness(0);
+            tile.Children.Add(envelope); scene.Children.Add(tile);
+            int h=CardHeight(root,width);
+            var actor=new Rect(14,(h+24-162)/2,150,162);
+            var pos=PetLayout.Beside(new Rect(0,0,496,h+24),actor,width,h);
+            Canvas.SetLeft(tile,actor.Left); Canvas.SetTop(tile,actor.Top);
+            Canvas.SetLeft(root,pos.X); Canvas.SetTop(root,pos.Y);
+            root.Width=width; scene.Children.Add(root);
+            Render(scene,496,h+24,output,"quick-desktop");
+        }
+        quick.Close();
+        // Exercise WPF's actual popup lifetime without activating a desktop window or using the live profile.
+        bool closed=false;
+        var popup=new QuickPanel(options,idle,0,s=>chosen=s) {
+            ShowActivated=false, Opacity=0, Topmost=false, Left=0, Top=0
+        };
+        popup.Closed += delegate { closed=true; };
+        var surface=(Grid)popup.Content;
+        popup.Show();
+        popup.UpdateLayout();
+        Require(popup.ActualHeight>250 && popup.ActualHeight<400,"quick window measures after opening");
+        ((Button)surface.FindName("Options")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ((Button)((StackPanel)surface.FindName("Flags")).Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(chosen=="auto" && !closed,"changing an option keeps the menu open");
+        ((Button)surface.FindName("Back")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ((Button)surface.FindName("Bigger")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(chosen=="bigger" && !closed,"resize without reopening");
+        ((Button)((System.Windows.Controls.Primitives.UniformGrid)surface.FindName("Tools")).Children[1])
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(closed && chosen=="messages","dismiss the menu before opening a new panel");
+        var entries=new[]{"构建未通过","实验报告已整理好","需要确认下一步","上周的记录"}.Select((title,i)=>
+            new HistoryEntry{Id=i.ToString(), ReceivedUtc=DateTime.UtcNow.AddMinutes(-2-7*i),
+                Notice=new Notice {title=title,source=new[]{"GitHub","Codex","小巴","GitHub"}[i],
+                    text="任务已结束，请查看运行日志。",state=new[]{"failed","review","waiting","review"}[i]}}).ToList();
+        foreach (var count in new[]{0,1,4})
+        {
+            var view=RecentBubble.Preview(entries.Take(count));
+            int h=CardHeight(view,(int)RecentBubble.CardWidth);
+            Render(view,(int)RecentBubble.CardWidth,h,output,"recent-"+count);
+            Require(h>60 && h<440,"compact unread "+count+" "+h);
+        }
+        var example=entries[1].Notice;
+        example.threadId="11111111-1111-1111-1111-111111111111";
+        example.text="测试结果和修改记录已整理好，可以回到原对话查看。";
+        var notice=RecentBubble.NoticeCard(example,false,delegate{},delegate{},delegate{});
+        int w=(int)RecentBubble.CardWidth;
+        Render(notice,w,CardHeight(notice,w),output,"notice");
+        example.text=new string('长',1500);
+        var longCard=RecentBubble.NoticeCard(example,false,delegate{},delegate{},delegate{});
+        Require(CardHeight(longCard,w)<425,"long notification scrolls without covering screen");
     }
 
     private static void CheckMind(string output)

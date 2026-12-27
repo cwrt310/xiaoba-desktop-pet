@@ -43,7 +43,9 @@ namespace XiaobaDesktop
         private long nextTick;
         private long nextRestore;
         private bool ticking;
-        private readonly MenuItem companionItem = new MenuItem { Header = "陪伴面板" };
+        private QuickPanel quick;
+        private Rect? trayAnchor, trayArea;
+        private bool hasUnread;
         private RecentBubble recent;
         private readonly EventWaitHandle showCenter;
         private readonly EventWaitHandle recall;
@@ -54,7 +56,6 @@ namespace XiaobaDesktop
         private readonly FileSystemWatcher inbox = new FileSystemWatcher(Messages.Inbox, "*.json");
         private readonly Button envelope;
         private readonly Button countdown;
-        private readonly MenuItem fishMenu = new MenuItem { Header = Program.Actions["fishing"] };
         private int catches;
         private readonly Random random = new Random();
         private readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
@@ -66,7 +67,6 @@ namespace XiaobaDesktop
         private bool reading, closed;
         private volatile bool dirty = true;
         private DateTime quietUntil = Messages.QuietUntil();
-        private readonly MenuItem quiet = new MenuItem();
         private readonly HashSet<string> deferred = new HashSet<string>();
         private Point pointerStart, windowStart;
         private bool pressed;
@@ -100,12 +100,11 @@ namespace XiaobaDesktop
             RenderOptions.SetBitmapScalingMode(activity, BitmapScalingMode.HighQuality);
             actor.Children.Add(character);
             actor.Children.Add(activity);
-            envelope = RecentBubble.ActionButton("✉", ToggleRecent);
+            envelope = RecentBubble.ActionButton("", ToggleRecent);
             AutomationProperties.SetName(envelope, "未读消息");
             envelope.ToolTip = "未读消息";
-            envelope.Width = 25; envelope.Height = 22; envelope.Padding = new Thickness(0);
-            envelope.Foreground = Brushes.MidnightBlue; envelope.Background = Brushes.AliceBlue;
-            envelope.BorderBrush = Brushes.LightSteelBlue; envelope.BorderThickness = new Thickness(1);
+            envelope.Width = 27; envelope.Height = 25; envelope.Padding = new Thickness(0);
+            RenderEnvelope(false);
             envelope.HorizontalAlignment = HorizontalAlignment.Right;
             envelope.VerticalAlignment = VerticalAlignment.Top;
             surface.Children.Add(envelope);
@@ -124,7 +123,7 @@ namespace XiaobaDesktop
             MouseMove += MovePet;
             MouseLeftButtonUp += EndDrag;
             LostMouseCapture += delegate { if (pressed && !IsMouseCaptured) FinishDrag(true); };
-            LocationChanged += delegate { PlaceBubble(); };
+            LocationChanged += delegate { PlaceBubble(); PlaceQuick(); };
             // One dirty flag per burst, even if Windows reports several events per move.
             inbox.Created += delegate { dirty = true; };
             inbox.Renamed += delegate { dirty = true; };
@@ -154,83 +153,24 @@ namespace XiaobaDesktop
                 if (!closed && motion == "idle") RenderMotion(this, EventArgs.Empty);
             };
 
-            var menu = new ContextMenu();
-            var history = new MenuItem { Header = "消息中心" };
-            history.Click += delegate { OpenCenter(null); };
-            menu.Items.Add(history);
-            var recentItem = new MenuItem { Header = "未读消息" };
-            recentItem.Click += delegate { ToggleRecent(); };
-            menu.Items.Insert(0, recentItem);
-            companionItem.Click += delegate { OpenCompanion(); };
-            menu.Items.Insert(0, companionItem);
-            var memory = new MenuItem { Header = "感知与记忆" };
-            memory.Click += delegate { OpenCompanion(); desk.OpenMind(); };
-            menu.Items.Insert(1, memory);
-            var actions = new MenuItem { Header = "更多动作" };
-            foreach (var action in Program.Actions)
-            {
-                string key = action.Key;
-                var item = key == "fishing" ? fishMenu : new MenuItem { Header = action.Value };
-                if (key == "fishing") item.ToolTip = "看到金色提示时，点一下小巴试试";
-                item.Click += delegate { Play(key); };
-                if (key == "fishing" || key == "nap" || key == "waving" || key == "pat") menu.Items.Add(item);
-                else actions.Items.Add(item);
-            }
-            menu.Items.Add(actions);
-            var sizes = new MenuItem { Header = "小巴大小" };
-            foreach (int size in PetOptions.Sizes)
-            {
-                int percent = size;
-                var item = new MenuItem { Header = size + "%" + (size == 125 ? "  默认" : ""),
-                    IsCheckable = true, IsChecked = options.Percent == size };
-                item.Click += delegate {
-                    foreach (MenuItem other in sizes.Items) other.IsChecked = other == item;
-                    var resized = PetLayout.Resize(WorkArea(), new Rect(Left, Top, Width, Height), percent);
-                    options.Percent = percent;
-                    Width = resized.Width; Height = resized.Height;
-                    Left = resized.X; Top = resized.Y;
-                    PlaceBubble();
-                    SavePosition();
-                    SaveOptions();
-                };
-                sizes.Items.Add(item);
-            }
-            menu.Items.Add(sizes);
-            var automatic = new MenuItem { Header = "空闲时自己玩", IsCheckable = true, IsChecked = options.Automatic };
-            automatic.Click += delegate { options.Automatic = automatic.IsChecked; SaveOptions(); Play("idle"); };
-            menu.Items.Add(automatic);
-            var priority = new MenuItem { Header = "优先提醒失败和待处理任务", IsCheckable = true, IsChecked = options.Prioritize };
-            priority.Click += delegate { options.Prioritize = priority.IsChecked; attentionStreak = 0; SaveOptions(); };
-            menu.Items.Add(priority);
-            quiet.Click += delegate {
-                try
-                {
-                    DateTime until = Quiet ? DateTime.MinValue : DateTime.UtcNow.AddHours(1);
-                    Messages.SetQuiet(until);
-                    quietUntil = until;
-                    if (Quiet) Dismiss();
-                    dirty = true;
-                    UpdateQuietLabel();
-                }
-                catch (IOException) { MessageBox.Show("无法保存免打扰设置。", Title); }
-                catch (UnauthorizedAccessException) { MessageBox.Show("无法写入免打扰设置。", Title); }
+            MouseRightButtonUp += delegate(object sender,MouseButtonEventArgs e) {
+                if (!pressed) OpenQuick(false);
+                e.Handled = true;
             };
-            menu.Items.Add(quiet);
-            menu.Opened += delegate { UpdateQuietLabel(); };
-            var exit = new MenuItem { Header = "退出小巴" };
-            exit.Click += delegate { Close(); };
-            menu.Items.Add(exit);
-            ContextMenu = menu;
+            MouseDown += delegate(object sender,MouseButtonEventArgs e) {
+                if (!pressed && e.ChangedButton == MouseButton.Middle) { e.Handled = true; OpenCompanion(); }
+            };
+            PreviewMouseWheel += delegate(object sender,MouseWheelEventArgs e) {
+                if (!pressed && Keyboard.Modifiers == ModifierKeys.Control && e.Delta != 0)
+                { e.Handled = true; ResizePet(e.Delta > 0 ? 1 : -1); }
+            };
 
             tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(
                 System.Reflection.Assembly.GetExecutingAssembly().Location);
             tray.Text = "小巴桌宠";
-            tray.ContextMenuStrip = new Forms.ContextMenuStrip();
-            tray.ContextMenuStrip.Items.Add("陪伴面板", null, delegate { OpenCompanion(); });
-            tray.ContextMenuStrip.Items.Add("感知与记忆", null, delegate { OpenCompanion(); desk.OpenMind(); });
-            tray.ContextMenuStrip.Items.Add("消息中心", null, delegate { OpenCenter(null); });
-            tray.ContextMenuStrip.Items.Add("找回小巴", null, delegate { RecallPet(); });
-            tray.ContextMenuStrip.Items.Add("退出小巴", null, delegate { Close(); });
+            tray.MouseUp += delegate(object sender, Forms.MouseEventArgs e) {
+                if (e.Button == Forms.MouseButtons.Right) OpenQuick(true);
+            };
             tray.DoubleClick += delegate { RecallPet(); };
             tray.Visible = true;
         }
@@ -309,7 +249,6 @@ namespace XiaobaDesktop
                 }
                 string status = c.Active ? (c.Paused ? "已暂停" : c.IsBreak ? "休息" : "专注") + " " +
                     CompanionWindow.Time(c.RemainingSeconds(utc)) : null;
-                companionItem.Header = status == null ? "陪伴面板" : "陪伴面板  ·  " + status;
                 countdown.Visibility = c.Active ? Visibility.Visible : Visibility.Collapsed;
                 if (c.Active)
                 {
@@ -326,6 +265,7 @@ namespace XiaobaDesktop
                     stage.ToolTip = tray.Text + "　点头顶摸摸，点身体挥手，双击跳跃，右键打开菜单";
                 }
                 if (desk != null) desk.Refresh(utc);
+                RefreshQuick();
             }
             catch (IOException) { RetryCompanion(); }
             catch (UnauthorizedAccessException) { RetryCompanion(); }
@@ -338,9 +278,113 @@ namespace XiaobaDesktop
             if (desk != null) desk.ShowFailure();
         }
 
-        private void UpdateQuietLabel()
+        private void RenderEnvelope(bool unread)
         {
-            quiet.Header = Quiet ? "恢复提醒（已暂停至 " + quietUntil.ToLocalTime().ToString("HH:mm") + "）" : "免打扰 1 小时";
+            if (hasUnread==unread && envelope.Content is Viewbox) return;
+            hasUnread=unread;
+            envelope.Background = unread ? new SolidColorBrush(Color.FromRgb(56,89,217)) : Brushes.White;
+            envelope.BorderBrush = unread ? Brushes.Lavender : Brushes.LightSteelBlue;
+            envelope.Content = QuickPanel.Icon("mail",unread?Brushes.White:Brushes.SlateBlue,16);
+            AutomationProperties.SetName(envelope,unread?"打开未读消息":"暂无未读消息，打开消息列表");
+            RefreshQuick();
+        }
+
+        private void RefreshQuick()
+        {
+            if (quick!=null) quick.Refresh(currentMood,hasUnread,quietUntil);
+        }
+
+        private void OpenQuick(bool fromTray)
+        {
+            if (closed) return;
+            if (quick != null) { quick.Close(); return; }
+            if (recent != null) recent.Close();
+            Dismiss();
+            trayAnchor = trayArea = null;
+            if (fromTray)
+            {
+                var cursor = Forms.Cursor.Position;
+                var area = Forms.Screen.FromPoint(cursor).WorkingArea;
+                var transform = PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
+                trayArea = new Rect(transform.Transform(new Point(area.Left,area.Top)),transform.Transform(new Point(area.Right,area.Bottom)));
+                trayAnchor = new Rect(transform.Transform(new Point(cursor.X,cursor.Y)),new Size(1,1));
+            }
+            var panel = new QuickPanel(options,motions["idle"].Frames[0],catches,QuickAction) { Owner=this };
+            quick = panel;
+            panel.Closed += delegate { quick = null; dirty = true; };
+            panel.SizeChanged += delegate { PlaceQuick(); };
+            RefreshQuick();
+            var limits = trayArea ?? WorkArea();
+            panel.MaxHeight = limits.Height;
+            panel.MaxWidth = limits.Width;
+            ((Grid)panel.Content).Measure(new Size(Math.Min(limits.Width,QuickPanel.PanelWidth),limits.Height));
+            PlaceQuick();
+            panel.Show();
+            panel.Activate();
+            PlaceQuick();
+        }
+
+        private void PlaceQuick()
+        {
+            if (quick==null) return;
+            var anchor = trayAnchor ?? new Rect(Left,Top,Width,Height);
+            var desired = ((Grid)quick.Content).DesiredSize;
+            double height = quick.ActualHeight>0 ? quick.ActualHeight : desired.Height;
+            var p = PetLayout.Beside(trayArea ?? WorkArea(),anchor,Math.Min(quick.Width,quick.MaxWidth),height);
+            quick.Left=p.X; quick.Top=p.Y;
+        }
+
+        private void ResizePet(int step)
+        {
+            int index = Array.IndexOf(PetOptions.Sizes,options.Percent);
+            int percent=step==0 ? 125 : PetOptions.Sizes[Math.Min(PetOptions.Sizes.Length-1,Math.Max(0,index+step))];
+            if (options.Percent==percent) return;
+            var resized = PetLayout.Resize(WorkArea(),new Rect(Left,Top,Width,Height),percent);
+            options.Percent=percent;
+            Width=resized.Width; Height=resized.Height; Left=resized.X; Top=resized.Y;
+            PlaceBubble(); PlaceQuick();
+            SavePosition(); SaveOptions();
+        }
+
+        private void QuickAction(string key)
+        {
+            switch(key)
+            {
+                case "companion": OpenCompanion(); return;
+                case "messages": OpenCenter(null); return;
+                case "mind": OpenCompanion(); desk.OpenMind(); return;
+                case "unread": ToggleRecent(); return;
+                case "exit": Close(); return;
+                case "recall": RecallPet(); return;
+                case "smaller": ResizePet(-1); break;
+                case "bigger": ResizePet(1); break;
+                case "resetSize": ResizePet(0); break;
+                case "auto": options.Automatic=!options.Automatic; SaveOptions(); Play("idle"); break;
+                case "priority": options.Prioritize=!options.Prioritize; attentionStreak=0; SaveOptions(); break;
+                case "sense":
+                case "quiet":
+                    try
+                    {
+                        if(key=="sense")
+                        {
+                            context.Configure(!options.Aware,options.AwayMinutes,options.ReturnBrief);
+                            if(desk!=null) desk.ShowOptions();
+                        }
+                        else
+                        {
+                            var until=Quiet ? DateTime.MinValue : DateTime.UtcNow.AddHours(1);
+                            Messages.SetQuiet(until);
+                            quietUntil=until;
+                            if (Quiet) { Dismiss(); Play("idle"); }
+                        }
+                        CompanionChanged(null);
+                    }
+                    catch(IOException) { MessageBox.Show("暂时无法保存设置。",Title); }
+                    catch(UnauthorizedAccessException) { MessageBox.Show("无法写入设置目录。",Title); }
+                    break;
+                default: if(Program.Actions.ContainsKey(key)) Play(key); return;
+            }
+            RefreshQuick();
         }
 
         private void OpenCenter(string id) { OpenCenter(id, false); }
@@ -384,6 +428,7 @@ namespace XiaobaDesktop
         {
             Dispatcher.BeginInvoke(new Action(delegate {
                 if (closed || pressed) return;
+                if (quick != null) quick.Close();
                 FitToScreen();
                 PlaceBubble();
             }));
@@ -529,7 +574,7 @@ namespace XiaobaDesktop
             double elapsed = (clock.ElapsedMilliseconds - started) / 1000.0;
             if (!drag.Moving && motion == "fishing" && PetActivity.CanCatch(elapsed))
             {
-                if (activity.TryCatch(elapsed)) fishMenu.Header = Program.Actions["fishing"] + "  ·  本次钓到 " + (++catches) + " 条金鱼";
+                if (activity.TryCatch(elapsed)) catches++;
                 return;
             }
             Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : touchedHead ? "pat" : "waving");
@@ -570,7 +615,7 @@ namespace XiaobaDesktop
                 return;
             }
             if (motion == "idle" && options.Automatic && !Quiet && !Focusing && !context.Suppress && !pressed && bubble == null && recent == null &&
-                !ContextMenu.IsOpen && now >= nextGesture)
+                quick == null && now >= nextGesture)
             {
                 string suggestion = mood.Suggest(now);
                 if (suggestion != null) { Play(suggestion); return; }
@@ -604,7 +649,7 @@ namespace XiaobaDesktop
             reading = true;
             dirty = false;
             nextPoll = clock.ElapsedMilliseconds + 5000;
-            bool ready = bubble == null && recent == null;
+            bool ready = bubble == null && recent == null && quick == null;
             bool silent = Quiet || Focusing || context.Suppress;
             bool archive = Quiet;
             var batch = heldMail;
@@ -649,11 +694,10 @@ namespace XiaobaDesktop
                 }
                 if (ready) deferred.IntersectWith(pending);
                 deferred.UnionWith(pending);
-                envelope.Background = unread ? Brushes.RoyalBlue : Brushes.AliceBlue;
-                envelope.Foreground = unread ? Brushes.White : Brushes.MidnightBlue;
+                RenderEnvelope(unread);
                 envelope.ToolTip = (Quiet ? "免打扰中 · " : Focusing ? "专注中 · " : context.Suppress ? "静默收件 · " : "") +
                     (unread ? "你有未读消息" : "暂无未读消息");
-                if (Quiet || Focusing || context.Suppress || bubble != null || recent != null || generation != context.Generation) return;
+                if (Quiet || Focusing || context.Suppress || bubble != null || recent != null || quick != null || generation != context.Generation) return;
                 if (returned != null)
                 {
                     dirty = true;
@@ -675,39 +719,15 @@ namespace XiaobaDesktop
 
         private void ShowNotice(Notice n, bool summary = false)
         {
-            var stack = new StackPanel();
-            stack.Children.Add(new TextBlock { Text = n.Status + "  ·  " + n.source, FontSize = 11,
-                Foreground = n.state == "failed" ? Brushes.Firebrick : Brushes.RoyalBlue,
-                TextTrimming = TextTrimming.CharacterEllipsis });
-            stack.Children.Add(new TextBlock { Text = n.title, FontSize = 14, FontWeight = FontWeights.SemiBold,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 2) });
-            if (n.text.Length > 0) stack.Children.Add(new TextBlock { Text = n.text, TextWrapping = TextWrapping.Wrap });
-            var actions = new WrapPanel { Margin = new Thickness(0,5,0,0) };
-            if (summary) actions.Children.Add(RecentBubble.ActionButton("收起", Dismiss));
-            else actions.Children.Add(RecentBubble.ActionButton("已读", MarkShownRead));
-            actions.Children.Add(RecentBubble.ActionButton("未读消息", ToggleRecent));
-            if (n.SourceLink() != null)
-            {
-                var link = n.SourceLink();
-                var back = RecentBubble.ActionButton("", delegate { if (n.OpenSource()) MarkShownRead(); });
-                back.Content = new TextBlock { Text = n.SourceCaption(link), MaxWidth = 186, TextTrimming = TextTrimming.CharacterEllipsis };
-                back.ToolTip = n.SourceCaption(link);
-                AutomationProperties.SetName(back, n.SourceCaption(link));
-                actions.Children.Add(back);
-            }
-            var panel = new DockPanel();
-            DockPanel.SetDock(actions, Dock.Bottom);
-            panel.Children.Add(actions);
-            panel.Children.Add(new ScrollViewer { MaxHeight = n.SourceLink() == null ? 155 : 128,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = stack });
-            var card = new Border { CornerRadius = new CornerRadius(12), Background = Brushes.White,
-                BorderBrush = Brushes.LightSteelBlue, BorderThickness = new Thickness(1), Padding = new Thickness(12),
-                Child = panel };
-            bubble = new Window { Title = "小巴消息 · " + n.source, Owner = this, Width = 236,
+            var card = RecentBubble.NoticeCard(n, summary, delegate {
+                if (summary) Dismiss(); else MarkShownRead();
+            }, ToggleRecent, delegate { if (n.OpenSource()) MarkShownRead(); });
+            bubble = new Window { Title = "小巴消息 · " + n.source, Owner = this, Width = RecentBubble.CardWidth,
                 SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
                 AllowsTransparency = true, Background = Brushes.Transparent, ShowActivated = false, ShowInTaskbar = false,
                 Topmost = true, Content = card, Left = Left, Top = Top };
             bubble.MouseRightButtonUp += delegate { Dismiss(); };
+            bubble.PreviewKeyDown += delegate(object sender,KeyEventArgs e) { if(e.Key==Key.Escape) { e.Handled=true; Dismiss(); } };
             bubble.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) {
                 if (e.OriginalSource is TextBlock && shownFile != null)
                     OpenCenter(Path.GetFileNameWithoutExtension(shownFile));

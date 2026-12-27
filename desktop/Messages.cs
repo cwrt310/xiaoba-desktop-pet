@@ -222,33 +222,39 @@ namespace XiaobaDesktop
             return false;
         }
 
+        // The UI, background archive and bulk reader share one GUI process.
+        // Two concurrent renames can otherwise move an already-read file back to History.
+        private static readonly object MailMove = new object();
+
         internal static void MarkAsRead(string id)
         {
             string name = id + ".json";
             Directory.CreateDirectory(ReadHistory);
             var dest = Path.Combine(ReadHistory, name);
-            if (File.Exists(dest)) return;
             var queued = Path.Combine(Inbox, name);
-            try
+            lock (MailMove)
             {
-                if (File.Exists(queued))
+                if (File.Exists(dest)) return;
+                try
                 {
-                    try { File.Move(queued, dest); return; }
-                    catch (FileNotFoundException) { } // Archived between the existence check and the move.
+                    if (File.Exists(queued))
+                    {
+                        try { File.Move(queued, dest); return; }
+                        catch (FileNotFoundException) { } // Another session archived this message.
+                    }
+                    File.Move(Path.Combine(History, name), dest);
                 }
-                File.Move(Path.Combine(History, name), dest);
-            }
-            catch (IOException)
-            {
-                // Another reader may already have completed this exact transition.
-                if (!File.Exists(dest)) throw;
+                catch (IOException)
+                {
+                    if (!File.Exists(dest)) throw;
+                }
             }
         }
 
         internal static void Archive(string file)
         {
             Directory.CreateDirectory(History);
-            File.Move(file, Path.Combine(History, Path.GetFileName(file)));
+            lock (MailMove) File.Move(file, Path.Combine(History, Path.GetFileName(file)));
         }
 
         internal static void SilencePending()

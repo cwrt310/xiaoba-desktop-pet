@@ -1,6 +1,6 @@
 # 小巴桌宠 · Xiaoba Desktop Pet
 
-**[⬇ 直接下载 Windows 版 v1.4.3（ZIP，约 16.8 MB）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v1.4.3/Xiaoba-v1.4.3-Windows-Codex.zip)** · [最新版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+**[⬇ 直接下载 Windows 最新版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [最新版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
 完整解压后，双击 `Windows/XiaobaDesktop.exe` 即可启动，无需安装 Codex。
 
@@ -16,7 +16,7 @@ Xiaoba is an open-source Windows desktop pet with interactive animations, contex
 
 Windows 独立版与 Codex 外观可以分开用。摸头、拖动松手、探头、犯困和消息中心均由 Windows 独立版提供。仅需 Codex 外观时，阅读包内 `README.txt` 后运行 `Codex/安装小巴.ps1`。
 
-**Windows v1.4.3** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
+**Windows 快捷操作** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
 
 ![小巴旁边的快捷菜单](docs/quick-desktop.png)
 
@@ -69,7 +69,7 @@ python work/release.py
 
 以 [Program.cs](desktop/Program.cs) 的 AssemblyVersion 为版本来源，AssemblyFileVersion 与之保持一致。两处均填写四段版本号，末段为 0。在 [CHANGELOG.md](CHANGELOG.md) 顶部填写相同版本的三段式标题，例如 `## v1.1.0`。更换原生图集时，先校验动作图，再同步更新安装脚本中的 SHA-256。
 
-[GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。只有向远端推送与版本一致的 `vX.Y.Z` 标签才会触发正式发布。发布任务下载当次已通过测试的包，复核 SHA-256 后创建 Release。检查发布页的 ZIP、校验文件和更新说明，再同步更新本页顶部的下载直链、版本号和文件大小。普通分支推送不公开发布。
+[GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。只有向远端推送与版本一致的 `vX.Y.Z` 标签才会触发正式发布。发布任务复核 SHA-256 后，将同一个安装包分别以带版本号的文件名和固定文件名 `Xiaoba-Windows-Codex.zip` 上传，并为两者附上各自的校验文件。GitHub 将新版本标记为 Latest 后，本页顶部的下载和校验链接会自动指向该版本。
 
 安装脚本支持带注释或引号的 `[desktop]` 表、缩进和带引号的设置项，以及没有末尾换行的配置。其他设置和多行字符串会保留；重复安装不会重写相同配置。配置通过同目录临时文件替换，首次备份仍保留。如果配置使用根级 `desktop.xxx` 或内联表写法，脚本会在复制宠物前提示改为 `[desktop]` 表；重复表、重复设置项及不支持的多行目标值也会停止安装。
 

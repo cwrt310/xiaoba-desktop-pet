@@ -5,9 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using System.Collections.Generic;
 using XiaobaDesktop;
 
@@ -45,6 +45,7 @@ internal static class RuntimeChecks
             else if (args[0] == "context") ContextChecks.Run();
             else if (args[0] == "mind") CheckMind(args.Length == 2 ? args[1] : null);
             else if (args[0] == "quick") CheckQuick(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "navigation") CheckNavigation(args.Length == 2 ? args[1] : null);
             else if (args[0] == "focus") FocusChecks.Run();
             else if (args[0] == "companion") CompanionChecks.Run();
             else if (args[0] == "panel") CheckPanel(args.Length == 2 ? args[1] : null);
@@ -238,9 +239,7 @@ internal static class RuntimeChecks
     {
         foreach (int n in new[] {46,120})
         {
-            Grid g;
-            using (var s = typeof(Program).Assembly.GetManifestResourceStream("MessageCenter.xaml"))
-                g = (Grid)XamlReader.Load(s);
+            Grid g = PanelTheme.Load("MessageCenter.xaml");
             System.Windows.Documents.TextElement.SetFontFamily(g,new FontFamily("Segoe UI, Microsoft YaHei UI"));
             System.Windows.Documents.TextElement.SetFontSize(g,14);
             var back=(Button)g.FindName("BackToSource");
@@ -249,13 +248,20 @@ internal static class RuntimeChecks
             var sources=(ComboBox)g.FindName("Sources");
             sources.Items.Add("全部来源"); sources.SelectedIndex=0;
             var results=(ListBox)g.FindName("Results");
+            var noon = new DateTime(2026,12,28,12,0,0,DateTimeKind.Local).ToUniversalTime();
+            Func<string,string,string,int,bool,HistoryEntry> sample = (source,state,title,minute,unread) =>
+                new HistoryEntry { Notice = new Notice { source=source, state=state, title=title },
+                    ReceivedUtc=noon.AddMinutes(minute), Unread=unread };
             results.ItemsSource = new[] {
-                new {Source="编译器", Badge="● 未读 · 失败",Failed=true,Title="构建需要检查",Received="12:12"},
-                new {Source="Codex",Badge="已完成",Failed=false,Title="Codex 已回答",Received="11:30"} };
+                sample("GitHub","failed","Windows 构建需要检查",12,false),
+                sample("项目提醒","waiting","确认本周演示时间",5,true),
+                sample("小巴","review","专注结束 · 写实验报告",-12,false),
+                sample("项目脚本","running","正在打包 Windows 安装文件",-21,false),
+                sample("Codex","review","消息搜索支持组合筛选",-30,false) };
             results.SelectedIndex=0;
-            ((TextBlock)g.FindName("Count")).Text="显示 2   ·   未读 1   ·   共 2";
+            ((TextBlock)g.FindName("Count")).Text="显示 5 条   ·   其中未读 1 条   ·   共 5 条";
             ((Button)g.FindName("MarkResults")).IsEnabled=true;
-            ((TextBlock)g.FindName("Metadata")).Text="编译器  ·  失败  ·  12:12";
+            ((TextBlock)g.FindName("Metadata")).Text="GitHub  ·  失败  ·  2026-12-28 12:12";
             ((TextBlock)g.FindName("Headline")).Text=String.Concat(Enumerable.Repeat("自动构建测试记录",16)).Substring(0,n);
             body.Text="任务中止，请查看日志。"+new string('文',1400);
             back.Visibility=Visibility.Visible;
@@ -270,11 +276,11 @@ internal static class RuntimeChecks
                 "fixed link while scrolling at "+n);
             if (n==46)
             {
-                ((TextBlock)g.FindName("Headline")).Text="构建需要检查";
+                ((TextBlock)g.FindName("Headline")).Text="Windows 构建需要检查";
                 ((TextBlock)g.FindName("Destination")).Text="打开 github.com";
                 body.Text="Windows 构建未通过。请检查最近一次提交中的动画目录。\n\n自动测试记录已保存，可返回项目查看详细日志。";
                 reading.ScrollToTop();
-                Render(g,700,455,output,"center");
+                Render(g,740,528,output,"center");
             }
         }
     }
@@ -409,6 +415,99 @@ internal static class RuntimeChecks
         Require(CardHeight(longCard,w)<425,"long notification scrolls without covering screen");
     }
 
+    // Pump the same dispatcher used by the reader's typing debounce and async file reloads.
+    private static void WaitForView(Func<bool> ready, string label)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+        var start = System.Diagnostics.Stopwatch.StartNew();
+        timer.Tick += delegate { if (ready() || start.ElapsedMilliseconds > 7000) frame.Continue = false; };
+        timer.Start();
+        try { Dispatcher.PushFrame(frame); }
+        finally { timer.Stop(); }
+        Require(ready(), label);
+    }
+
+    private static void CheckNavigation(string output)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        Directory.CreateDirectory(Messages.History);
+        Directory.CreateDirectory(Messages.Inbox);
+        File.WriteAllText(Path.Combine(Messages.History, "001.json"),
+            @"{""source"":""Build"",""state"":""failed"",""title"":""测试失败"",""text"":""检查编译日志""}");
+        File.WriteAllText(Path.Combine(Messages.History, "002.json"),
+            @"{""source"":""Codex"",""state"":""review"",""title"":""测试通过"",""text"":""完成""}");
+        int reads = 0;
+        var state = new Companion();
+        MessageCenter center = null;
+        var panel = new CompanionWindow(state, Animation.Load()["idle"].Frames[0], a=>{},
+            (search,unread,attention,id) => center.SelectView(id,unread,search,attention));
+        center = new MessageCenter(id=>reads++, ids=>{}, title=>panel.Draft(title),
+            mind=>{ if (mind) panel.OpenMind(); else panel.Home(); });
+        var desk = (Grid)panel.Content;
+        var grid = (Grid)center.Content;
+        Action<Button> press = button=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Action<string> click = name=>press((Button)desk.FindName(name));
+        Action<string> inbox = name=>press((Button)grid.FindName(name));
+        var input = (TextBox)desk.FindName("Input");
+        var editor = (TextBox)desk.FindName("NewFact");
+        var query = (TextBox)grid.FindName("Query");
+        var source = (ComboBox)grid.FindName("Sources");
+        var mode = (ComboBox)grid.FindName("Mode");
+        var results = (ListBox)grid.FindName("Results");
+        var heading = (TextBlock)grid.FindName("Headline");
+        Render(desk,366,400,output,"navigation-small");
+        foreach (string name in new[] { "BackHome", "MessagesTab", "Mind" })
+        {
+            var link = (Button)desk.FindName(name);
+            Require(link.ActualWidth>=100 && link.ActualHeight>=32 && grid.FindName(name) is Button,
+                "shared keyboard-accessible navigation " + name);
+        }
+        input.Text="专注25分钟";
+        click("Standard");
+        Require(input.Text=="专注25分钟" && state.Clock.Active, "preset cannot consume a matching draft");
+        click("End"); input.Clear();
+        click("Help");
+        Render(desk,366,600,output,"examples");
+        var examples = (System.Windows.Controls.Primitives.UniformGrid)desk.FindName("Examples");
+        press((Button)examples.Children[0]);
+        Require(input.Text.Contains("提醒") && !state.Items.Any() && panel.HasDraft, "example fills a draft only");
+        click("Mind"); editor.Text="保留的记忆草稿";
+        click("BackHome"); input.Clear();
+        Require(panel.HasDraft, "hidden memory draft participates in close confirmation");
+        click("MessagesTab"); center.RequestRefresh();
+        WaitForView(()=>results.Items.Count==2 && source.Items.Count==3 && results.IsEnabled, "async inbox navigation");
+        source.SelectedItem="Build"; mode.SelectedIndex=2; query.Text="日志";
+        Require(!results.IsEnabled, "stale results disabled while typing");
+        WaitForView(()=>results.IsEnabled && results.Items.Count==1, "source, keyword and status in reader");
+        Require(reads==0, "navigation and filtering do not mark messages");
+        results.SelectedIndex=0;
+        inbox("Mind");
+        Require(editor.Text=="保留的记忆草稿" && ((ScrollViewer)desk.FindName("MindView")).Visibility==Visibility.Visible,
+            "reader switches to memory without overwriting text");
+        click("MessagesTab");
+        Require(query.Text=="日志" && (string)source.SelectedItem=="Build" && mode.SelectedIndex==2 &&
+            heading.Text=="测试失败" && reads==1, "reader resumes filters and detail without a second read");
+        inbox("BackHome"); inbox("ToMemo");
+        Require(input.Text=="待办 测试失败" && !state.Items.Any(), "draft from reader remains editable");
+        inbox("ClearQuery");
+        Require(query.Text=="" && source.SelectedIndex>0 && mode.SelectedIndex==2, "clear keyword keeps filters");
+        query.Text="没有这个结果";
+        WaitForView(()=>results.IsEnabled && results.Items.Count==0, "no-match state");
+        Render(grid,474,300,output,"center-empty");
+        var showAll = (Button)grid.FindName("ShowAll");
+        Require(showAll.Visibility==Visibility.Visible && showAll.TranslatePoint(new Point(),grid).Y+showAll.ActualHeight<300,
+            "reset reachable at minimum size");
+        inbox("ShowAll");
+        WaitForView(()=>results.IsEnabled && results.Items.Count==2, "restore messages in one click");
+        Require(query.Text=="" && source.SelectedIndex==0 && mode.SelectedIndex==0, "full reset clears three filters");
+        click("Priority");
+        Require(mode.SelectedIndex==3, "explicit attention request replaces previous view");
+        input.Clear(); editor.Clear();
+        Require(!panel.HasDraft,"empty editors do not block exit");
+        center.Close(); panel.Close();
+    }
+
     private static void CheckMind(string output)
     {
         var state = new Companion();
@@ -437,7 +536,10 @@ internal static class RuntimeChecks
         var row=(DockPanel)facts.Children[0];
         var edit=(Button)((StackPanel)row.Children[0]).Children[0];
         edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        editor.Text="默认专注35分钟"; click("Store");
+        editor.Text="默认专注35分钟";
+        ((Button)((StackPanel)((DockPanel)facts.Children[0]).Children[0]).Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(editor.Text=="默认专注35分钟" && panel.HasDraft,"repeat edit preserves memory draft");
+        click("Store");
         Require(new MemoryBook().Items.Count()==3 && MemoryPreferences.From(new MemoryBook()).Focus==35,"persist preference edit");
         editor.Text="默认专注0分钟"; click("Store");
         Require(editor.Text!="" && new MemoryBook().Items.Count()==3,"invalid preset does not overwrite");
@@ -479,7 +581,11 @@ internal static class RuntimeChecks
         click("Mind"); click("AllFacts");
         Require(facts.Children.Count==6,"paginate a long memory list");
         click("PageNext"); Require(facts.Children.Count==3,"last page retains other entries");
+        click("BackHome"); click("Mind");
+        Require(facts.Children.Count==3 && editor.Text=="默认专注0分钟","switch back to memory page two with draft");
         finder.Text="实验室投影"; Require(facts.Children.Count==1,"search from page two resets pagination");
+        click("BackHome"); click("Mind");
+        Require(facts.Children.Count==1 && finder.Text=="实验室投影","memory search retained across tabs");
         panel.Close();
     }
 

@@ -2,14 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Windows.Controls.Primitives;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Markup;
 using System.Windows.Media;
 
 namespace XiaobaDesktop
@@ -26,30 +24,56 @@ namespace XiaobaDesktop
         private DateTime nextBrief;
         private DateTime inboxStamp, archiveStamp;
         private string lastStats;
+        private string lastPhase;
         private bool suggest;
+        private bool exiting;
         private Action takeAdvice;
 
         internal CompanionWindow(Companion state, ImageSource image, Action<string> notify,
             Action<string, bool, bool, string> messages, DesktopContext desktop = null)
         {
             Title = "小巴 · 陪伴面板";
-            Width = 460; Height = Math.Min(692, SystemParameters.WorkArea.Height);
+            Width = 460; Height = Math.Min(710, SystemParameters.WorkArea.Height);
             MinWidth = 382; MinHeight = 350; MaxWidth = 680;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             model = state; changed = notify; open = messages;
-            using (var file = Assembly.GetExecutingAssembly().GetManifestResourceStream("CompanionWindow.xaml"))
-                view = (Grid)XamlReader.Load(file);
-            view.Resources[typeof(ScrollBar)] = RecentBubble.VerticalScrollStyle;
+            view = PanelTheme.Load("CompanionWindow.xaml");
             Content = view;
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
+            PanelTheme.Connect(this, view, Home, OpenMessages, delegate { OpenMind(); });
             Part<Image>("Pet").Source = image;
+            Part<Border>("CommandIcon").Child = QuickPanel.Icon("invite", PanelTheme.Paint("#3859D9"), 18);
+            Part<Border>("DigestIcon").Child = QuickPanel.Icon("mail", PanelTheme.Paint("#087D77"), 18);
+            Part<Border>("ListIcon").Child = QuickPanel.Icon("review", PanelTheme.Paint("#714BCB"), 18);
             input = Part<TextBox>("Input");
-            input.TextChanged += delegate { ShowPart("Placeholder", input.Text.Length == 0); };
+            input.TextChanged += delegate {
+                ShowPart("Placeholder", input.Text.Length == 0);
+                Part<Button>("Send").IsEnabled = !String.IsNullOrWhiteSpace(input.Text);
+            };
+            Part<Button>("Send").IsEnabled = false;
             input.KeyDown += delegate(object sender, KeyEventArgs e) {
-                if (e.Key == Key.Enter) { e.Handled = true; Submit(input.Text); }
+                if (e.Key == Key.Enter) { e.Handled = true; SendInput(); }
             };
             PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
-                if (e.Key == Key.Escape) { e.Handled = true; Close(); }
+                bool mind = Part<ScrollViewer>("MindView").Visibility == Visibility.Visible;
+                if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    e.Handled = true;
+                    if (mind) { finder.Focus(); finder.SelectAll(); finder.BringIntoView(); }
+                    else OpenMessages();
+                }
+                if (e.Key == Key.Escape)
+                {
+                    var combo = Part<ComboBox>("IdleMinutes");
+                    if (combo.IsDropDownOpen) return;
+                    e.Handled = true;
+                    if (e.IsRepeat) return;
+                    if (!mind && Part<UniformGrid>("Examples").Visibility == Visibility.Visible) ShowExamples(false);
+                    else Close();
+                }
+            };
+            Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
+                if (!exiting && !e.Cancel && IsVisible) e.Cancel = !ConfirmDiscard();
             };
             ClickOn("Short", delegate { Submit(preferences.Focus == 15 ? "专注25分钟" : "专注15分钟"); });
             ClickOn("Standard", delegate { Submit("专注" + preferences.Focus + "分钟"); });
@@ -57,8 +81,8 @@ namespace XiaobaDesktop
             ClickOn("Break", delegate { Submit("休息" + preferences.Break + "分钟"); });
             ClickOn("Pause", delegate { Submit(model.Clock.Paused ? "继续" : "暂停"); });
             ClickOn("End", delegate { Submit("结束计时"); });
-            ClickOn("Send", delegate { Submit(input.Text); });
-            ClickOn("Help", Examples);
+            ClickOn("Send", SendInput);
+            InitExamples();
             ClickOn("Suggest", delegate { Submit("下一步"); });
             ClickOn("TakeAdvice", delegate { if (takeAdvice != null) takeAdvice(); });
             ClickOn("NewMemo", delegate {
@@ -77,17 +101,50 @@ namespace XiaobaDesktop
             });
             ShowPart("Pick", false);
             Label("Digest", "正在查看本机未读消息…");
-            Reply("试试「待办 明天交图」或「长期记住 默认专注40分钟」");
+            Reply("可以记待办、定提醒，也可以搜消息。");
             RenderList();
             Refresh(DateTime.UtcNow);
             Activated += delegate { RequestBrief(); };
             Closed += delegate { closed = true; };
         }
 
-        internal void Present()
+        private void SelectTab(bool mind)
+        {
+            PanelTheme.Select(view, mind ? 2 : 0);
+            Title = mind ? "小巴 · 感知与记忆" : "小巴 · 陪伴面板";
+        }
+
+        private void OpenMessages()
+        {
+            // A null search resumes a reader. An explicit search or filter starts a new one.
+            open(null, false, false, null);
+        }
+
+        internal bool HasDraft
+        {
+            get { return !String.IsNullOrWhiteSpace(input.Text) || HasMemoryDraft; }
+        }
+
+        private bool ConfirmDiscard()
+        {
+            if (!HasDraft) return true;
+            return MessageBox.Show(this, "还有未发送的指令或未保存的记忆。要放弃草稿并关闭吗？",
+                "小巴 · 保留草稿", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+
+        internal bool PrepareExit()
+        {
+            exiting = ConfirmDiscard();
+            return exiting;
+        }
+
+        internal void Present(bool mind = false)
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Show(); Activate(); Home();
+            if (mind) OpenMind(); else Home();
+            Show(); Activate();
+            if (!mind) input.Focus();
         }
 
         internal void Draft(string title)
@@ -126,6 +183,11 @@ namespace XiaobaDesktop
             Label("Time", Time(seconds));
             string phase = !c.Active ? "陪你专注" : c.Paused ? "已暂停" : c.IsBreak ? "休息中" : "专注中";
             var title = Part<TextBlock>("Phase");
+            if (phase != lastPhase)
+            {
+                title.Foreground = PanelTheme.Paint(c.Paused ? "#97550D" : c.IsBreak && c.Active ? "#08736D" : "#2E4AAC");
+                lastPhase = phase;
+            }
             title.Text = phase + (String.IsNullOrEmpty(c.Label) ? "" : "  ·  " + c.Label);
             title.ToolTip = title.Text;
             Label("Hint", c.Unavailable ? "计时文件被占用，正在重试…" : !c.Active ? "点选时长，开始一轮专注" : c.Paused ? "继续后接着计时" :
@@ -206,12 +268,44 @@ namespace XiaobaDesktop
             takeAdvice = null;
             ShowPart("TakeAdvice", false);
             Label("Reply", text);
-            Part<TextBlock>("Reply").Foreground = error ? Brushes.Firebrick : Brushes.DarkSlateBlue;
+            Part<TextBlock>("Reply").Foreground = PanelTheme.Paint(error ? "#AD2946" : "#50638A");
         }
 
-        private void Examples()
+        private void InitExamples()
         {
-            Reply("专注25分钟 写报告　·　休息5分钟\n明天上午9点提醒我开会　·　待办 整理笔记\n搜 昨天未读的消息　·　我错过了什么\n长期记住 项目名是小巴　·　回忆 项目名\n「记住」只加待办。退出时的到期提醒下次启动补送。");
+            var list = Part<UniformGrid>("Examples");
+            ClickOn("Help", delegate { ShowExamples(list.Visibility != Visibility.Visible); });
+            foreach (string example in new[] { "10分钟后提醒我喝水", "待办 整理笔记", "专注25分钟 写报告",
+                "搜 昨天未读的消息", "长期记住 项目名是小巴", "回忆 项目名" })
+            {
+                var button = new Button { Content = example, Margin = new Thickness(3), FontSize = 12,
+                    Padding = new Thickness(2,6,2,6), Background = PanelTheme.Paint("#F1F5FF"),
+                    ToolTip = "填入输入框，发送前可以修改" };
+                button.Click += delegate {
+                    if (!String.IsNullOrWhiteSpace(input.Text) && input.Text != example &&
+                        MessageBox.Show(this,"用示例替换输入框中还没发送的内容？","填入示例",
+                        MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    input.Text = example;
+                    ShowExamples(false);
+                    input.Focus(); input.CaretIndex = input.Text.Length;
+                    Reply("已填入示例。编辑好后按回车或点「发送」。");
+                };
+                list.Children.Add(button);
+            }
+        }
+
+        private void ShowExamples(bool visible)
+        {
+            ShowPart("Examples", visible);
+            Part<Button>("Help").Content = visible ? "收起示例" : "指令示例";
+            if (visible) Part<UniformGrid>("Examples").BringIntoView();
+        }
+
+        private void SendInput()
+        {
+            if (String.IsNullOrWhiteSpace(input.Text)) return;
+            ShowExamples(false);
+            Submit(input.Text, true);
         }
 
         internal void ShowFailure() { Reply("暂时无法保存，请检查本机目录权限或磁盘空间。", true); }
@@ -223,18 +317,17 @@ namespace XiaobaDesktop
             catch (UnauthorizedAccessException) { ShowFailure(); }
         }
 
-        private void Submit(string text)
+        private void Submit(string text, bool fromInput = false)
         {
             suggest = false;
             var now = DateTime.UtcNow;
             var cmd = CompanionCommand.Parse(preferences.Expand(text), now.ToLocalTime());
-            bool typed = text == input.Text;
             Save(delegate {
                 string error;
                 switch (cmd.Kind)
                 {
                     case "invalid": case "unknown": Reply(cmd.Error, true); return;
-                    case "help": Examples(); break;
+                    case "help": ShowExamples(true); Reply("点示例填入输入框，发送前可以修改。"); break;
                     case "context": Reply(context.Description + "。"+ Decision() + "。"); break;
                     case "next":
                         Reply("正在核对计时、消息和待办…");
@@ -274,7 +367,7 @@ namespace XiaobaDesktop
                         Related();
                         break;
                 }
-                if (typed) input.Clear();
+                if (fromInput && input.Text == text) input.Clear();
             });
         }
 
@@ -282,13 +375,16 @@ namespace XiaobaDesktop
         {
             var panel = Part<StackPanel>("Items");
             panel.Children.Clear();
+            Label("Checklist", model.Items.Any() ? "我的清单 · " + model.Items.Count() : "我的清单");
             ShowPart("Empty", !model.Items.Any());
             Label("Empty", model.Unavailable ? "无法读取清单，已保留原文件。请检查 companion.json。" :
                 "记一件事，或给它定个提醒时间。");
             foreach (var memo in model.Items)
             {
                 var row = new DockPanel { Margin = new Thickness(0, 9, 0, 0) };
-                var remove = new Button { Content = memo.Timed ? "取消" : "完成", VerticalAlignment = VerticalAlignment.Center };
+                var remove = new Button { Content = memo.Timed ? "取消" : "完成", VerticalAlignment = VerticalAlignment.Center,
+                    Padding = new Thickness(8,4,8,4), Foreground = PanelTheme.Paint(memo.Timed ? "#53678D" : "#086F6A"),
+                    Background = PanelTheme.Paint(memo.Timed ? "#F2F5FB" : "#E3F8F5") };
                 AutomationProperties.SetName(remove, remove.Content + " " + memo.Text);
                 remove.Click += delegate {
                     Save(delegate {
@@ -302,15 +398,22 @@ namespace XiaobaDesktop
                 if (!memo.Timed)
                 {
                     var focus = new Button { Content = "专注", ToolTip = "为这条待办专注 " + preferences.Focus + " 分钟，完成后仍保留待办",
-                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,5,0),
+                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,5,0), Padding = new Thickness(8,4,8,4),
                         Visibility = model.Clock.Active ? Visibility.Collapsed : Visibility.Visible };
                     focus.Click += delegate { Submit("专注" + preferences.Focus + "分钟 " + memo.Text); };
                     AutomationProperties.SetName(focus, "专注 " + preferences.Focus + " 分钟 " + memo.Text);
                     DockPanel.SetDock(focus, Dock.Right);
                     row.Children.Add(focus);
                 }
-                row.Children.Add(new TextBlock { Text = memo.When + "   " + memo.Text, TextWrapping = TextWrapping.Wrap,
-                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(1, 0, 8, 0) });
+                var content = new DockPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2,0,8,0) };
+                var icon = QuickPanel.Icon(memo.Timed ? "bell" : "study", PanelTheme.Paint(memo.Timed ? "#AF641F" : "#714BCB"), 16);
+                icon.Margin = new Thickness(0,0,7,0);
+                content.Children.Add(icon);
+                var lines = new StackPanel();
+                lines.Children.Add(new TextBlock { Text = memo.Text, TextWrapping = TextWrapping.Wrap, FontSize = 13 });
+                if (memo.Timed) lines.Children.Add(new TextBlock { Text = memo.When, FontSize = 12, Foreground = PanelTheme.Paint("#586C92") });
+                content.Children.Add(lines);
+                row.Children.Add(content);
                 panel.Children.Add(row);
             }
         }

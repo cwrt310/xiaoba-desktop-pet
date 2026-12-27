@@ -136,6 +136,9 @@ namespace XiaobaDesktop
                 timer.Start();
                 SystemEvents.DisplaySettingsChanged += DisplayChanged;
             };
+            Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
+                if (!e.Cancel && desk != null) e.Cancel = !desk.PrepareExit();
+            };
             Closed += delegate {
                 closed = true;
                 SystemEvents.DisplaySettingsChanged -= DisplayChanged;
@@ -178,7 +181,9 @@ namespace XiaobaDesktop
         private bool Quiet { get { return DateTime.UtcNow < quietUntil; } }
         private bool Focusing { get { return companion.SilentAt(DateTime.UtcNow); } }
 
-        private void OpenCompanion()
+        private void OpenCompanion() { OpenPanel(false); }
+
+        private void OpenPanel(bool mind)
         {
             if (desk == null)
             {
@@ -186,7 +191,7 @@ namespace XiaobaDesktop
                     delegate(string query, bool unread, bool attention, string id) { OpenCenter(id, unread, query, attention); }, context);
                 desk.Closed += delegate { desk = null; };
             }
-            desk.Present();
+            desk.Present(mind);
         }
 
         private void CompanionChanged(string action)
@@ -352,7 +357,7 @@ namespace XiaobaDesktop
             {
                 case "companion": OpenCompanion(); return;
                 case "messages": OpenCenter(null); return;
-                case "mind": OpenCompanion(); desk.OpenMind(); return;
+                case "mind": OpenPanel(true); return;
                 case "unread": ToggleRecent(); return;
                 case "exit": Close(); return;
                 case "recall": RecallPet(); return;
@@ -387,7 +392,7 @@ namespace XiaobaDesktop
             RefreshQuick();
         }
 
-        private void OpenCenter(string id) { OpenCenter(id, false); }
+        private void OpenCenter(string id) { OpenCenter(id, false, id == null ? null : ""); }
 
         private void OpenCenter(string id, bool onlyUnread, string query = "", bool attention = false)
         {
@@ -396,7 +401,7 @@ namespace XiaobaDesktop
             {
                 center = new MessageCenter(MarkRead, AfterRead, delegate(string title) {
                     OpenCompanion(); desk.Draft(title);
-                });
+                }, OpenPanel);
                 center.Closed += delegate { center = null; };
             }
             center.Present(id, onlyUnread, query, attention);

@@ -15,11 +15,16 @@ namespace XiaobaDesktop
         private MemoryBook book;
         private MemoryPreferences preferences;
         private TextBox editor, finder;
-        private string editing;
+        private MemoryItem editing;
         private bool settingOptions;
         private string lastTopic;
         private const int PageSize = 6;
         private int page;
+
+        private bool HasMemoryDraft
+        {
+            get { return editor != null && editor.Text != (editing == null ? "" : editing.Text); }
+        }
 
         private void InitMind(DesktopContext desktop)
         {
@@ -34,49 +39,74 @@ namespace XiaobaDesktop
             threshold.SelectionChanged += delegate { SaveOptions(); };
             Part<CheckBox>("Sense").Click += delegate { SaveOptions(); };
             Part<CheckBox>("ReturnSummary").Click += delegate { SaveOptions(); };
-            ClickOn("Mind", delegate { OpenMind(); });
-            ClickOn("BackHome", Home);
             ClickOn("Relevant", delegate { OpenMind(model.Clock.Label); });
-            ClickOn("AllFacts", delegate { page = 0; finder.Clear(); RenderFacts(); finder.Focus(); });
+            ClickOn("AllFacts", delegate { ShowFacts(""); finder.Focus(); });
             ClickOn("PageNext", delegate { page++; RenderFacts(); });
             ClickOn("PagePrev", delegate { page--; RenderFacts(); });
             ClickOn("Store", SaveEditor);
-            ClickOn("UndoEdit", ResetEditor);
+            ClickOn("UndoEdit", delegate {
+                ResetEditor();
+                Explain(PreferenceHint());
+                RenderFacts();
+                editor.Focus();
+            });
             ClickOn("ForgetAll", delegate {
                 if (MessageBox.Show(this, "清空全部长期记忆？自定义时长会复原，当前计时、待办和消息不受影响。",
                     "清空长期记忆", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
                     ChangeMemory(delegate {
-                        book.Clear(); finder.Clear(); ResetEditor(); AfterMemoryChange("长期记忆已清空。");
+                        book.Clear();
+                        ResetEditor(HasMemoryDraft);
+                        AfterMemoryChange("长期记忆已清空。", true);
                     });
             });
-            editor.TextChanged += delegate { ShowPart("NewHint", editor.Text.Length == 0); };
+            editor.TextChanged += delegate { SyncEditor(); };
             editor.KeyDown += delegate(object sender, KeyEventArgs e) {
                 if (e.Key == Key.Enter) { e.Handled = true; SaveEditor(); }
             };
             finder.TextChanged += delegate { page = 0; ShowPart("FindHint", finder.Text.Length == 0); RenderFacts(); };
         }
 
-        private void Home()
+        internal void Home()
         {
             ShowPart("MindView", false);
             ShowPart("HomeView", true);
+            SelectTab(false);
             Refresh(DateTime.UtcNow);
             input.Focus();
         }
 
-        internal void OpenMind(string query = "")
+        internal void OpenMind(string query = null)
         {
             ShowPart("HomeView", false);
             ShowPart("MindView", true);
-            if (book.Unavailable) { book = new MemoryBook(); LoadPreferences(); }
+            SelectTab(true);
+            if (book.Unavailable)
+            {
+                book = new MemoryBook();
+                LoadPreferences();
+                Related();
+                if (!book.Unavailable && editing != null && !book.Items.Any(i => i.Id == editing.Id && i.Text == editing.Text))
+                    ResetEditor(HasMemoryDraft);
+            }
             ShowOptions();
-            page = 0;
-            finder.Text = query;
-            RenderFacts();
+            ShowFacts(query);
             Explain(book.Unavailable ? "记忆文件暂时无法读取，已保留原文件。" :
-                editing != null ? "正在编辑，保存后才会替换原文。" : PreferenceHint(), book.Unavailable);
-            Part<ScrollViewer>("MindView").ScrollToTop();
-            if (query.Length > 0) { finder.Focus(); finder.SelectAll(); }
+                editing != null ? "正在修改，点击「更新」替换原文。" : PreferenceHint(), book.Unavailable);
+            if (query == "") Part<ScrollViewer>("MindView").ScrollToTop();
+            if (!String.IsNullOrEmpty(query))
+            {
+                finder.Focus();
+                finder.SelectAll();
+                finder.BringIntoView();
+            }
+        }
+
+        // Tab changes keep the current results. Explicit searches always start on page one.
+        private void ShowFacts(string query)
+        {
+            if (query != null) page = 0;
+            if (query != null && query != finder.Text) finder.Text = query;
+            else RenderFacts();
         }
 
         internal void ShowOptions()
@@ -88,6 +118,7 @@ namespace XiaobaDesktop
             Part<CheckBox>("ReturnSummary").IsEnabled = options.Aware;
             Part<ComboBox>("IdleMinutes").SelectedIndex = Array.IndexOf(PetOptions.Thresholds, options.AwayMinutes);
             Part<ComboBox>("IdleMinutes").IsEnabled = options.Aware;
+            Part<TextBlock>("IdleLabel").Opacity = options.Aware ? 1 : .55;
             settingOptions = false;
             UpdateEnvironment();
         }
@@ -96,14 +127,17 @@ namespace XiaobaDesktop
         {
             int i = Part<ComboBox>("IdleMinutes").SelectedIndex;
             if (settingOptions || i < 0) return;
+            string error = null;
             try
             {
                 context.Configure(Part<CheckBox>("Sense").IsChecked == true, PetOptions.Thresholds[i],
                     Part<CheckBox>("ReturnSummary").IsChecked == true);
                 changed(null);
             }
-            catch (IOException) { Explain("无法保存环境设置，已保留原设置。", true); }
-            catch (UnauthorizedAccessException) { Explain("无法写入环境设置，已保留原设置。", true); }
+            catch (IOException) { error = "无法保存环境设置，已保留原设置。"; }
+            catch (UnauthorizedAccessException) { error = "无法写入环境设置，已保留原设置。"; }
+            Label("SenseError", error);
+            ShowPart("SenseError", error != null);
             ShowOptions();
         }
 
@@ -182,8 +216,9 @@ namespace XiaobaDesktop
         private void LoadPreferences()
         {
             preferences = MemoryPreferences.From(book);
-            Part<Button>("Standard").Content = preferences.Focus >= 100 ? "专注" + preferences.Focus : "专注" + preferences.Focus + "分";
-            Part<Button>("Break").Content = preferences.Break >= 100 ? "休息" + preferences.Break : "休息" + preferences.Break + "分";
+            Part<Button>("Standard").Content = preferences.Focus + " 分钟";
+            Part<Button>("Break").Content = "休息 " + preferences.Break + " 分";
+            Part<Button>("Break").FontSize = preferences.Break >= 100 ? 12 : 13;
             Part<Button>("Short").Content = (preferences.Focus == 15 ? 25 : 15) + " 分钟";
             Part<Button>("Long").Content = (preferences.Focus == 45 ? 25 : 45) + " 分钟";
             Part<Button>("Standard").ToolTip = preferences.HasFocus ? "来自长期记忆，修改或删除可调整时长" : "开始 25 分钟专注";
@@ -192,7 +227,7 @@ namespace XiaobaDesktop
 
         private string PreferenceHint()
         {
-            return "默认专注 " + preferences.Focus + " 分钟，休息 " + preferences.Break + " 分钟。同类设置以最新一条为准。";
+            return "默认专注 " + preferences.Focus + " 分钟，休息 " + preferences.Break + " 分钟。同类取最新一条。";
         }
 
         private void Related()
@@ -205,52 +240,114 @@ namespace XiaobaDesktop
             if (matches != 0) Part<Button>("Relevant").Content = "查看与这轮专注相关的 " + matches + " 条记忆";
         }
 
-        private string StoreFact(string text, string id)
+        private string StoreFact(string text, string id, bool fromEditor = false)
         {
             string error = MemoryPreferences.Check(text);
             if (error != null) return error;
             error = id == null ? book.Save(text, DateTime.UtcNow) : book.Update(id, text, DateTime.UtcNow);
-            if (error == null) AfterMemoryChange(id == null ? "已保存。" : "已替换原文。");
-            return error;
+            if (error != null) return error;
+            if (fromEditor) ResetEditor();
+            AfterMemoryChange(id == null ? "已保存。" : "已更新。", fromEditor);
+            return null;
         }
 
         private void SaveEditor()
         {
-            string error = StoreFact(editor.Text, editing);
-            if (error != null) { Explain(error, true); return; }
-            ResetEditor(); finder.Clear(); changed("study");
+            if (!Part<Button>("Store").IsEnabled) return;
+            string error = StoreFact(editor.Text, editing == null ? null : editing.Id, true);
+            if (error != null)
+            {
+                if (book.Unavailable) RenderFacts();
+                Explain(error, true);
+                editor.Focus();
+                return;
+            }
+            changed("study");
         }
 
-        private void ResetEditor()
+        private void SyncEditor()
+        {
+            ShowPart("NewHint", editor.Text.Length == 0);
+            Part<Button>("Store").IsEnabled = !book.Unavailable && HasMemoryDraft && !String.IsNullOrWhiteSpace(editor.Text);
+        }
+
+        private void ResetEditor(bool keepDraft = false)
         {
             editing = null;
-            editor.Clear();
+            if (!keepDraft) editor.Clear();
             Part<Button>("Store").Content = "保存";
             ShowPart("UndoEdit", false);
         }
 
-        private void AfterMemoryChange(string feedback)
+        private void EditFact(MemoryItem item)
         {
-            page = 0;
+            if (editing == null || editing.Id != item.Id)
+            {
+                if (HasMemoryDraft && MessageBox.Show(this, "放弃当前草稿，修改另一条记忆？", "修改记忆",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                editing = item;
+                editor.Text = item.Text;
+                Part<Button>("Store").Content = "更新";
+                ShowPart("UndoEdit", true);
+                Explain("正在修改，点击「更新」替换原文。");
+                RenderFacts();
+                editor.SelectAll();
+            }
+            editor.Focus();
+            Part<Grid>("FactEditor").BringIntoView();
+        }
+
+        private void AfterMemoryChange(string feedback, bool showAll = false)
+        {
             LoadPreferences();
             Related();
-            RenderFacts();
+            ShowFacts(showAll ? "" : null);
             RenderList();
             Refresh(DateTime.UtcNow);
             Explain(feedback + PreferenceHint());
         }
 
+        private static readonly Brush FactMuted = PanelTheme.Paint("#55698F");
+        private static readonly Brush FactAccent = PanelTheme.Paint("#3859D9");
+        private static readonly Brush FactWarning = PanelTheme.Paint("#A03049");
+
         private void Explain(string text, bool error = false)
         {
-            Label("MemoryFeedback", text);
-            Part<TextBlock>("MemoryFeedback").Foreground = error ? Brushes.Firebrick : Brushes.DarkSlateBlue;
+            var feedback = Part<TextBlock>("MemoryFeedback");
+            feedback.Text = text;
+            feedback.Foreground = error ? FactWarning : FactMuted;
+            if (error && feedback.IsVisible) feedback.BringIntoView();
         }
 
         private void ChangeMemory(Action apply)
         {
             try { apply(); }
-            catch (IOException) { Explain("记忆文件被占用，操作未保存。", true); }
+            catch (IOException)
+            {
+                if (book.Unavailable) RenderFacts();
+                Explain(book.Unavailable ? "记忆文件已更改，请重新打开此页。" : "记忆文件被占用，操作未保存。", true);
+            }
             catch (UnauthorizedAccessException) { Explain("无法写入记忆文件，操作未保存。", true); }
+        }
+
+        private static readonly Geometry EditFactGlyph = Geometry.Parse(
+            "M2,13 L13,2 Q14,1 15,2 L17,4 Q18,5 17,6 L6,17 1,18 Z M11,4 L15,8");
+        private static readonly Geometry RemoveFactGlyph = Geometry.Parse(
+            "M1,5 H17 M6,5 V3 Q6,2 7,2 H11 Q12,2 12,3 V5 M3,5 L4,16 Q4,18 6,18 H12 Q14,18 14,16 L15,5 M7,9 V14 M11,9 V14");
+
+        private static Button FactAction(string label, string text, Geometry glyph, Brush color)
+        {
+            var button = new Button {
+                Width = 32, Height = 32, Padding = new Thickness(0), ToolTip = label + "记忆",
+                Content = new System.Windows.Shapes.Path {
+                    Data = glyph, Width = 16, Height = 16, Stretch = Stretch.Uniform, Stroke = color,
+                    StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round,
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
+                }
+            };
+            button.SetResourceReference(StyleProperty, "QuietButton");
+            AutomationProperties.SetName(button, label + " " + text);
+            return button;
         }
 
         private void RenderFacts()
@@ -259,44 +356,37 @@ namespace XiaobaDesktop
             panel.Children.Clear();
             string query = finder.Text.Trim();
             int count = book.Items.Count();
-            var rows = query.Length == 0 ? book.Items.ToList() : book.Recall(query, DateTime.UtcNow);
-            Label("MemoryHeading", "长期记忆  ·  " + count + " / 64");
-            Part<Button>("ForgetAll").IsEnabled = count > 0;
-            Part<Button>("Store").IsEnabled = !book.Unavailable;
-            ShowPart("MemoryEmpty", rows.Count == 0);
-            Label("MemoryEmpty", book.Unavailable ? "请检查 memory.json 后重新打开。" :
-                count == 0 ? "还没有记忆。在上方保存一条，或说「长期记住 项目名是小巴」。" : "没有匹配的记忆。试试更短的关键词。");
-            int pages = (rows.Count + PageSize - 1) / PageSize;
+            var rows = query.Length == 0 && !book.Unavailable ? book.Items.ToList() : book.Recall(query, DateTime.UtcNow);
+            Label("MemoryCount", book.Unavailable ? "暂不可用" :
+                query.Length == 0 ? count + " / 64" : "找到 " + rows.Count + " 条");
+            Part<Button>("ForgetAll").IsEnabled = count > 0 && !book.Unavailable;
+            SyncEditor();
+            ShowPart("EmptyFacts", rows.Count == 0);
+            Label("MemoryEmpty", book.Unavailable ? "暂时读不到记忆" : count == 0 ? "还没有长期记忆" : "没有匹配的记忆");
+            Label("MemoryEmptyHint", book.Unavailable ? "请检查 memory.json 后重新打开此页。" :
+                count == 0 ? "试试在上方保存「项目名称是小巴」。" : "试试更短的关键词，或点击「全部」。");
+            int pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize);
             page = Math.Max(0, Math.Min(page, pages - 1));
+            ShowPart("AllFacts", finder.Text.Length > 0 || page > 0);
             ShowPart("Paging", pages > 1);
             Label("PageNumber", (page+1) + " / " + pages + " 页  ·  " + rows.Count + " 条");
             Part<Button>("PagePrev").IsEnabled = page > 0;
             Part<Button>("PageNext").IsEnabled = page+1 < pages;
             foreach (var item in rows.Skip(page * PageSize).Take(PageSize))
             {
-                var row = new DockPanel { Margin = new Thickness(0,12,0,1) };
+                bool current = editing != null && item.Id == editing.Id;
+                var row = new DockPanel { Margin = new Thickness(1,10,0,1) };
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-                var edit = new Button { Content = "修改", Padding = new Thickness(8,5,8,5) };
-                var remove = new Button { Content = "删除", Background = Brushes.Transparent, Foreground = Brushes.Maroon,
-                    Padding = new Thickness(8,5,4,5) };
-                AutomationProperties.SetName(edit, "修改 " + item.Text);
-                AutomationProperties.SetName(remove, "删除 " + item.Text);
-                edit.Click += delegate {
-                    if (editor.Text.Length > 0 && editing != item.Id && MessageBox.Show(this, "放下当前草稿，编辑另一条记忆？",
-                        "修改记忆", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                    editing = item.Id;
-                    editor.Text = item.Text;
-                    Part<Button>("Store").Content = "更新";
-                    ShowPart("UndoEdit", true);
-                    Explain("正在修改这条记忆，更新后才会替换原文。");
-                    editor.Focus(); editor.SelectAll(); editor.BringIntoView();
-                };
+                var edit = FactAction("修改", item.Text, EditFactGlyph, FactAccent);
+                var remove = FactAction("删除", item.Text, RemoveFactGlyph, FactWarning);
+                remove.Margin = new Thickness(3,0,0,0);
+                edit.Click += delegate { EditFact(item); };
                 remove.Click += delegate {
                     if (MessageBox.Show(this, "确定删除这条长期记忆？\n" + item.Text, "删除记忆",
                         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                     ChangeMemory(delegate {
                         book.Remove(item.Id);
-                        if (editing == item.Id) ResetEditor();
+                        if (editing != null && editing.Id == item.Id) ResetEditor(HasMemoryDraft);
                         AfterMemoryChange("已删除。");
                     });
                 };
@@ -304,9 +394,11 @@ namespace XiaobaDesktop
                 DockPanel.SetDock(actions, Dock.Right);
                 row.Children.Add(actions);
                 var body = new StackPanel { Margin = new Thickness(0,0,6,0) };
-                body.Children.Add(new TextBlock { Text = item.Text, TextWrapping = TextWrapping.Wrap });
-                body.Children.Add(new TextBlock { Text = item.CreatedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm"),
-                    FontSize=11, Foreground=Brushes.SlateGray });
+                body.Children.Add(new TextBlock { Text = item.Text, FontSize = 14, TextWrapping = TextWrapping.Wrap });
+                body.Children.Add(new TextBlock {
+                    Text = (current ? "修改中  ·  " : "") + item.CreatedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm"),
+                    FontSize = 12, Foreground = current ? FactAccent : FactMuted, Margin = new Thickness(0,2,0,0)
+                });
                 row.Children.Add(body);
                 panel.Children.Add(row);
             }

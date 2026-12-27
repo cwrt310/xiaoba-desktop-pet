@@ -95,6 +95,9 @@ class RuntimeTests(unittest.TestCase):
     def test_quick_menu_notifications_and_placement(self):
         self.check_runtime("quick")
 
+    def test_panel_navigation_search_and_drafts(self):
+        self.check_runtime("navigation")
+
     def test_focus_clock(self):
         self.check_runtime("focus")
 

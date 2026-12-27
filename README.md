@@ -14,11 +14,15 @@ Xiaoba is an open-source Windows desktop pet with interactive animations, contex
 
 解压发行包后，双击 `Windows/XiaobaDesktop.exe`。摸头、拖动松手、探头、犯困和消息中心均由 Windows 独立版提供。仅需 Codex 外观时，阅读包内 README.txt 后运行 `Codex/安装小巴.ps1`。
 
-**Windows v1.4.1** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
+**Windows v1.4.2** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
 
 ![小巴旁边的快捷菜单](docs/quick-desktop.png)
 
 [未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
+
+打开面板后，点顶部导航或按 `Ctrl+1`、`Ctrl+2`、`Ctrl+3` 可以切换陪伴面板、消息中心和感知与记忆。消息中心可与陪伴面板并排使用。试试选中一条消息，点「转为待办」，改好标题再发送。返回消息中心时，原来的搜索和筛选条件仍在。
+
+<img src="docs/companion.png" width="320" alt="专注、指令、消息简报和待办清单"> <img src="docs/mind.png" width="320" alt="桌面感知和本机记忆">
 
 进入「感知与记忆」可以查看为什么收起了气泡。Windows 报告不宜打扰或电脑空闲 5 分钟后，小巴停止主动动作，静默收件。可以调整或关闭。恢复时的简报只显示数量。系统无法识别所有共享屏幕场景，重要演示前请开启手动免打扰。
 

@@ -433,11 +433,16 @@ namespace XiaobaDesktop
         // The alarm's identity survives a crash between publishing it and saving the updated clock/list.
         internal static bool SaveNotice(Notice notice, DateTime utc, Guid token, bool muted)
         {
+            return SaveNotice(notice, utc, token, muted, IsCodexReply(notice) ? ".reply" : "");
+        }
+
+        private static bool SaveNotice(Notice notice, DateTime utc, Guid token, bool muted, string suffix)
+        {
             if (!notice.Valid()) throw new ArgumentException("Invalid notification");
             bool silent = muted || QuietUntil() > DateTime.UtcNow;
             var folder = silent ? History : Inbox;
             Directory.CreateDirectory(folder);
-            string key = NoticeKey(utc.Ticks, token) + (IsCodexReply(notice) ? ".reply" : "");
+            string key = NoticeKey(utc.Ticks, token) + suffix;
             if (Published(key)) return false;
             string file = Path.Combine(folder, key);
             try

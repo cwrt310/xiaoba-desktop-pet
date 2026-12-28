@@ -119,7 +119,7 @@
       <Border Style="{DynamicResource Pane}" Padding="14,12">
         <StackPanel>
           <CheckBox x:Name="Sense" AutomationProperties.Name="环境感知"
-                    ToolTip="关闭后立即停止查询桌面状态和空闲时长">
+                    ToolTip="关闭后停止检查系统状态。下方的聊天通知可单独管理。">
             <StackPanel Orientation="Horizontal">
               <Border Width="28" Height="28" CornerRadius="9" Background="#F1EDFF" Margin="0,0,8,0">
                 <Path Stroke="#714BCB" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round"
@@ -141,12 +141,51 @@
                       AutomationProperties.Name="空闲静默阈值" FontSize="13" VerticalContentAlignment="Center"/>
             <TextBlock x:Name="IdleLabel" Text="空闲多久后静默" VerticalAlignment="Center" FontSize="13"/>
           </DockPanel>
-          <CheckBox x:Name="ReturnSummary" Content="恢复后只汇报未读数量" FontSize="13" Margin="0,7,0,0"
-                    ToolTip="返回桌面后汇总静默期间收到的未读消息，不显示消息内容"/>
+          <CheckBox x:Name="ReturnSummary" Content="回来后按来源汇总，优先看需处理项" FontSize="13" Margin="0,9,0,0"
+                    ToolTip="只汇报小巴未读提醒数，隐藏联系人、标题和正文"/>
           <TextBlock Foreground="#55698F" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                     Text="只查通知状态和空闲时长，不记录活动。"/>
+                     Text="锁屏、演示或系统限制通知时静默收件。支持时也跟随 Windows 专注。"/>
+          <DockPanel Margin="0,8,0,0">
+            <Button x:Name="OpenDigest" DockPanel.Dock="Right" Content="查看未读" FontSize="12"
+                    Style="{DynamicResource QuietButton}" Margin="8,0,0,0"/>
+            <TextBlock x:Name="QuietDigest" FontSize="12" Foreground="#43577E"
+                       TextWrapping="Wrap" VerticalAlignment="Center" Text="正在汇总未读…"/>
+          </DockPanel>
           <TextBlock x:Name="SenseError" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#A03049"
                      FontSize="12" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+      </Border>
+      <Border Style="{DynamicResource Pane}" Padding="14,12" Margin="0,12,0,0">
+        <StackPanel>
+          <DockPanel>
+            <Button x:Name="NotificationPrivacy" DockPanel.Dock="Right" Content="通知权限 ↗"
+                    Style="{DynamicResource QuietButton}" FontSize="12" ToolTip="打开 Windows 通知隐私设置"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Border Width="28" Height="28" CornerRadius="9" Background="#E1F8F4" Margin="0,0,8,0">
+                <Path Stroke="#087D77" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Data="M3,1 H15 Q17,1 17,3 V11 Q17,13 15,13 H8 L4,16 V13 H3 Q1,13 1,11 V3 Q1,1 3,1 Z M5,5 H13 M5,9 H10"/>
+              </Border>
+              <TextBlock Text="聊天通知" Style="{DynamicResource Heading}"/>
+            </StackPanel>
+          </DockPanel>
+          <TextBlock Text="Windows 授权覆盖全部系统通知。小巴只提示所选应用，不保存发件人和聊天正文。"
+                     Foreground="#55698F" FontSize="12" Margin="0,8,0,10" TextWrapping="Wrap"/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="26"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <CheckBox x:Name="ChatQQ" Grid.Column="0" Content="QQ" FontWeight="SemiBold" FontSize="14"/>
+            <CheckBox x:Name="ChatWeChat" Grid.Column="2" Content="微信" FontWeight="SemiBold" FontSize="14"/>
+          </Grid>
+          <CheckBox x:Name="ChatPhone" Content="同时接收「手机连接」转发的通知" FontSize="13" Margin="0,10,0,0"
+                    ToolTip="可选。仅将手机连接通知的首行与 QQ、微信等应用名精确匹配。"/>
+          <Border Background="#ECF9F8" CornerRadius="9" Padding="10,7" Margin="0,10,0,0" x:Name="ChatStatusCard">
+            <DockPanel>
+              <Button x:Name="RetryChat" Content="重试" DockPanel.Dock="Right" FontSize="12"
+                      Padding="8,3" Margin="7,0,0,0" Visibility="Collapsed"/>
+              <TextBlock x:Name="ChatStatus" FontSize="12" Foreground="#086B68" TextWrapping="Wrap"
+                         VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+          </Border>
         </StackPanel>
       </Border>
       <Border Style="{DynamicResource Pane}" Padding="14,12" Margin="0,12,0,0">

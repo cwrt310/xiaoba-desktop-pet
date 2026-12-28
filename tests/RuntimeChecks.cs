@@ -39,6 +39,7 @@ internal static class RuntimeChecks
             else if (args[0] == "triage") CheckTriage(args.Length == 2 ? args[1] : null);
             else if (args[0] == "replies") ReplyChecks.Run();
             else if (args[0] == "backlog") ReplyChecks.CheckBacklog();
+            else if (args[0] == "chat") ChatChecks.Run();
             else if (args[0] == "interaction") CheckInteraction();
             else if (args[0] == "priority") CheckPriority();
             else if (args[0] == "query") QueryChecks.Run();
@@ -697,6 +698,22 @@ internal static class RuntimeChecks
         Require(facts.Children.Count==1 && finder.Text=="我的项目叫什么","recall opens original record");
         click("AllFacts");
         Require(facts.Children.Count==3 && ((TextBlock)root.FindName("Decision")).Text.Contains("静默"),"show all and explain quiet");
+        Require(((CheckBox)root.FindName("ChatQQ")).IsChecked==false &&
+            ((CheckBox)root.FindName("ChatWeChat")).IsChecked==false &&
+            !((CheckBox)root.FindName("ChatPhone")).IsEnabled &&
+            !File.Exists(Path.Combine(Profile.Home,"chat-sources.txt")), "chat mirror is opt-in");
+        var digest = new Briefing();
+        foreach (var origin in new[]{"GitHub","微信","QQ","Codex"})
+            digest.Include(new HistoryEntry {Id=origin,Notice=new Notice {
+                source=origin,title="Private",text="Private",state=origin=="GitHub" ? "failed" : "review" }});
+        panel.Display(digest);
+        Require(((TextBlock)root.FindName("QuietDigest")).Text.Contains("微信 1 条") &&
+            !((TextBlock)root.FindName("QuietDigest")).Text.Contains("Private") &&
+            (string)((Button)root.FindName("OpenDigest")).Content=="查看需关注", "anonymous digest points to attention");
+        var returnCard=RecentBubble.NoticeCard(new Notice { source="小巴",state="review",
+            title="回来啦，先看需要处理的消息",text=digest.ReturnSummary() },true,delegate{},delegate{},delegate{},true);
+        int width=(int)RecentBubble.CardWidth;
+        Render(returnCard,width,CardHeight(returnCard,width),output,"return-digest");
         Render(root,620,670,output,"mind");
         Render(root,366,455,output,"mind-small");
         var row=(DockPanel)facts.Children[0];

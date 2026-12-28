@@ -15,14 +15,30 @@ namespace XiaobaDesktop
         internal HistoryEntry First;
         internal int Attention { get { return Waiting + Failed; } }
 
+        // The sender supplies the source string. Only fixed labels may appear on the desktop.
+        private static readonly Dictionary<string, string> KnownSources =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                { "QQ", "QQ" }, { "微信", "微信" }, { "WeChat", "微信" }, { "Weixin", "微信" },
+                { "Codex", "Codex" }, { "GitHub", "GitHub" }, { "小巴", "小巴" }
+            };
+        private sealed class SourceCount { internal int Total, Priority; }
+        private readonly Dictionary<string, SourceCount> bySource = new Dictionary<string, SourceCount>();
+
         internal void Include(HistoryEntry entry)
         {
             if (!entry.Unread) return;
             Unread++;
             if (entry.Failed) Failed++;
             if (entry.Notice.state == "waiting") Waiting++;
-            if (First == null || Rank(entry) > Rank(First) ||
-                (Rank(entry) == Rank(First) && entry.ReceivedUtc > First.ReceivedUtc)) First = entry;
+            int priority = Rank(entry);
+            if (First == null || priority > Rank(First) ||
+                (priority == Rank(First) && entry.ReceivedUtc > First.ReceivedUtc)) First = entry;
+            string label;
+            if (!KnownSources.TryGetValue(entry.Source ?? "", out label)) label = "其他";
+            SourceCount group;
+            if (!bySource.TryGetValue(label, out group)) bySource.Add(label, group = new SourceCount());
+            group.Total++;
+            group.Priority = Math.Max(group.Priority, priority);
         }
 
         private static int Rank(HistoryEntry e)
@@ -37,6 +53,16 @@ namespace XiaobaDesktop
             if (Failed > 0) text += " · " + Failed + " 条失败";
             if (Waiting > 0) text += " · " + Waiting + " 条待处理";
             return text + (Incomplete ? " · 部分消息暂时无法读取" : "");
+        }
+
+        internal string ReturnSummary()
+        {
+            string summary = Summary();
+            if (bySource.Count == 0 || (bySource.Count == 1 && bySource.ContainsKey("其他"))) return summary;
+            var groups = bySource.OrderByDescending(p => p.Value.Priority)
+                .ThenByDescending(p => p.Value.Total).ThenBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => p.Key + " " + p.Value.Total + " 条");
+            return summary + "\n" + String.Join(" · ", groups);
         }
     }
 

@@ -143,6 +143,7 @@ namespace XiaobaDesktop
             if (Part<ScrollViewer>("MindView").Visibility != Visibility.Visible) return;
             Label("EnvironmentState", context.Description);
             Label("Decision", Decision());
+            UpdateChatControls();
         }
 
         private string Decision()

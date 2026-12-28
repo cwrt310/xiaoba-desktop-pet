@@ -28,6 +28,7 @@ namespace XiaobaDesktop
         private readonly Grid stage = new Grid { Width = PetLayout.Width, Height = PetLayout.Height, ClipToBounds = true };
         private readonly PetOptions options = PetOptions.Load();
         private readonly DesktopContext context;
+        private readonly ChatBridge chats = new ChatBridge();
         private long nextSample;
         private Messages.HeldMail heldMail;
         private DateTime? releaseAt;
@@ -198,7 +199,7 @@ namespace XiaobaDesktop
             if (desk == null)
             {
                 desk = new CompanionWindow(companion, motions["idle"].Frames[0], CompanionChanged,
-                    MarkRead, AfterRead, context);
+                    MarkRead, AfterRead, context, chats);
                 desk.Closed += delegate { desk = null; };
             }
             return desk;
@@ -609,6 +610,10 @@ namespace XiaobaDesktop
         {
             long now = clock.ElapsedMilliseconds;
             if (now >= nextSample) ObserveContext();
+            if (chats.Enabled) chats.Poll(now, () => Quiet || Focusing, delegate {
+                dirty = true;
+                if (!closed && desk != null) desk.MessagesChanged();
+            });
             if (!ticking && now >= nextTick) TickCompanion();
             if (!pressed && recall.WaitOne(0)) RecallPet();
             if (showCenter.WaitOne(0)) OpenCenter(null);
@@ -685,7 +690,7 @@ namespace XiaobaDesktop
             bool waitForFocus = Focusing && !Quiet && options.Aware && options.ReturnBrief;
             bool completeBatch = batch != null && cutoff.HasValue && !waitForFocus;
             DateTime captureUntil = cutoff ?? DateTime.UtcNow;
-            bool report = completeBatch && context.TakeReturn().HasValue && !silent && ready;
+            bool report = completeBatch && context.HasReturn && !silent && ready;
             int generation = context.Generation;
             Briefing returned = null;
             bool priority = options.Prioritize && attentionStreak < 2;
@@ -720,22 +725,28 @@ namespace XiaobaDesktop
                     Dismiss();
                 }
                 if (file != null || returned != null) ObserveContext();
-                if (completeBatch && batch == heldMail && !context.Suppress)
+                bool available = !Quiet && !Focusing && !context.Suppress && bubble == null &&
+                    recent == null && quick == null && generation == context.Generation;
+                if (completeBatch && batch == heldMail && !context.Suppress &&
+                    (!context.HasReturn || (returned != null && available)))
                 {
+                    if (!context.TakeReturn().HasValue) returned = null;
                     heldMail = null; releaseAt = null; dirty = true;
                 }
+                else returned = null;
                 if (ready) deferred.IntersectWith(pending);
                 deferred.UnionWith(pending);
                 RenderEnvelope(unread);
                 envelope.ToolTip = (Quiet ? "免打扰中 · " : Focusing ? "专注中 · " : context.Suppress ? "静默收件 · " : "") +
                     (unread ? "你有未读消息" : "暂无未读消息");
-                if (Quiet || Focusing || context.Suppress || bubble != null || recent != null || quick != null || generation != context.Generation) return;
+                if (!available) return;
                 if (returned != null)
                 {
                     dirty = true;
                     if ((returned.Unread > 0 || returned.Incomplete) && context.Options.ReturnBrief)
-                        ShowNotice(new Notice { source = "小巴", state = "review", title = "静默期间的消息",
-                            text = returned.Summary() }, true);
+                        ShowNotice(new Notice { source = "小巴", state = "review",
+                            title = returned.Attention > 0 ? "回来啦，先看需要处理的消息" : "静默期间的消息",
+                            text = returned.ReturnSummary() }, true, returned.Attention > 0);
                 }
                 else if (file != null && File.Exists(file))
                 {
@@ -749,11 +760,17 @@ namespace XiaobaDesktop
             finally { reading = false; }
         }
 
-        private void ShowNotice(Notice n, bool summary = false)
+        private void ShowNotice(Notice n, bool summary = false, bool attention = false)
         {
             var card = RecentBubble.NoticeCard(n, summary, delegate {
                 if (summary) Dismiss(); else MarkShownRead();
-            }, ToggleRecent, delegate { if (n.OpenSource()) MarkShownRead(); });
+            }, delegate {
+                if (!summary) { ToggleRecent(); return; }
+                Dismiss();
+                var panel = GetPanel();
+                panel.OpenMessages("", true, attention);
+                panel.Present();
+            }, delegate { if (n.OpenSource()) MarkShownRead(); }, attention);
             ShowCard(card, "小巴消息 · " + n.source, Math.Max(7000, Math.Min(25000, n.text.Length * 130)));
             if (!pressed && motion != "settle") Play(n.source == "小巴" && n.state == "review" ? "tea" : n.state);
         }

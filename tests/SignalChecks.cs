@@ -8,7 +8,26 @@ internal static class SignalChecks
         if (!ok) throw new InvalidOperationException("Desktop signals: " + label);
     }
 
+    private enum Mode { AlarmsOnly = 2 }
+    private sealed class Policy
+    {
+        public static bool IsSupported { get; set; }
+        public static int Calls;
+        public static Policy GetDefault() { Calls++; return new Policy(); }
+        public bool IsFocusActive { get { return true; } }
+        public Mode NotificationMode { get { return Mode.AlarmsOnly; } }
+        public int Unavailable { get { throw new UnauthorizedAccessException(); } }
+    }
+
     internal static void Run()
+    {
+        CheckSyntheticReadings();
+        // Exercise native marshalling without assuming an interactive test session.
+        var live = DesktopSignals.Sample();
+        Check(live.IdleSeconds >= 0 && !String.IsNullOrEmpty(live.Description), "native sample");
+    }
+
+    internal static void CheckSyntheticReadings()
     {
         var ready = DesktopSignals.FromReadings(5000, 50999, 5);
         Check(ready.IdleKnown && ready.IdleSeconds == 45 && ready.CanNotify &&
@@ -41,8 +60,29 @@ internal static class SignalChecks
                 sample.IdleKnown && sample.IdleSeconds == 30, "unavailable shell or unknown state");
         }
 
-        // Exercise native marshalling without assuming an interactive test session.
-        var live = DesktopSignals.Sample();
-        Check(live.IdleSeconds >= 0 && !String.IsNullOrEmpty(live.Description), "native sample");
+        var type = new Lazy<Type>(() => typeof(Policy));
+        Policy.IsSupported = false;
+        Policy.Calls = 0;
+        Check(DesktopSignals.ReadPolicy(new Lazy<Type>(() => null), "IsFocusActive") == null &&
+            DesktopSignals.ReadPolicy(type, "MissingProperty") == null &&
+            DesktopSignals.ReadPolicy(type, "IsFocusActive") == null && Policy.Calls == 0,
+            "missing and unsupported APIs never open a manager");
+        Policy.IsSupported = true;
+        Check(DesktopSignals.ReadPolicy(type, "IsFocusActive") == 1 &&
+            DesktopSignals.ReadPolicy(type, "Unavailable") == null &&
+            DesktopSignals.ReadPolicy(type, "NotificationMode") == 2, "independent WinRT readings");
+        var focus = DesktopSignals.FromReadings(0, 1000, 5, true, 0);
+        Check(!focus.CanNotify && focus.Description.Contains("Windows 专注"), "focus with unrestricted toasts");
+        foreach (int mode in new[] { 1, 2, 3 })
+        {
+            var restricted = DesktopSignals.FromReadings(null, 0, 5, false, mode);
+            Check(!restricted.CanNotify && !restricted.WindowsFocus &&
+                restricted.Description.Contains(mode == 1 ? "优先" : mode == 2 ? "闹钟" : "限制"),
+                "toast mode independent of focus " + mode);
+        }
+        Check(DesktopSignals.FromReadings(0, 1, 5, false, 0).CanNotify &&
+            !DesktopSignals.FromReadings(0, 1, 0, false, 0).CanNotify &&
+            !DesktopSignals.FromReadings(0, 1, 4, false, 0).CanNotify,
+            "unrestricted toast mode never overrides the shell");
     }
 }

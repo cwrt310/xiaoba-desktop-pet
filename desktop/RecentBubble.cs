@@ -240,7 +240,7 @@ namespace XiaobaDesktop
         }
 
         internal static FrameworkElement NoticeCard(Notice notice, bool summary, Action markOrDismiss,
-            Action unread, Action openSource)
+            Action unread, Action openSource, bool attention = false)
         {
             var text = new StackPanel { Margin = new Thickness(3,1,3,1) };
             if (!summary) text.Cursor = Cursors.Hand;
@@ -263,7 +263,7 @@ namespace XiaobaDesktop
             var link = notice.SourceLink();
             var actions = new Grid { Margin = new Thickness(0,12,0,0) };
             actions.ColumnDefinitions.Add(new ColumnDefinition());
-            var more = link == null ? Primary("未读消息", unread) : ActionButton("未读消息", unread);
+            var more = link == null ? Primary(attention ? "查看需关注" : "未读消息", unread) : ActionButton("未读消息", unread);
             if (link != null)
             {
                 string caption = notice.SourceCaption(link);

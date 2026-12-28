@@ -6,6 +6,10 @@ New-Item -ItemType Directory -Force -Path $output | Out-Null
 $binary = Join-Path $output 'XiaobaDesktop.exe'
 $compilerArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
     '/codepage:65001', "/out:$binary", "/win32icon:$PSScriptRoot/art/xiaoba.ico")
+$compilerArgs += "/reference:$framework/System.Runtime.dll"
+foreach ($name in 'Foundation','ApplicationModel','UI') {
+    $compilerArgs += "/reference:$env:windir/System32/WinMetadata/Windows.$name.winmd"
+}
 foreach ($name in 'WindowsBase','PresentationCore','PresentationFramework') {
     $compilerArgs += "/reference:$framework/WPF/$name.dll"
 }
@@ -46,11 +50,12 @@ $sources += 'CompanionCommand','CompanionWindow','Companion','FocusClock'
 $sources += 'DesktopSignals','DesktopContext','MemoryBook','MindPane','QuickPanel','PanelTheme'
 $sources += 'UpdateFeed','UpdateSwap','PetUpdates'
 $sources += 'SourceRead','MessageMaintenance'
+$sources += 'WindowsToasts','ChatNotifications','ChatPane'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
     $sources += 'SignalChecks','MemoryChecks','ContextChecks'
-    $sources += 'FeedChecks','UpdateChecks','ReplyChecks'
+    $sources += 'FeedChecks','UpdateChecks','ReplyChecks','ChatChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

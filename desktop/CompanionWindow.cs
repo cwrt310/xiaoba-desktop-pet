@@ -32,7 +32,8 @@ namespace XiaobaDesktop
         private Action takeAdvice;
 
         internal CompanionWindow(Companion state, ImageSource image, Action<string> notify,
-            Action<string> markRead, Action<ICollection<string>> afterRead, DesktopContext desktop = null)
+            Action<string> markRead, Action<ICollection<string>> afterRead, DesktopContext desktop = null,
+            ChatBridge chatBridge = null)
         {
             Title = "小巴 · 陪伴面板";
             Width = Math.Min(636, SystemParameters.WorkArea.Width);
@@ -43,6 +44,7 @@ namespace XiaobaDesktop
             view = PanelTheme.Load();
             Content = view;
             reader = new MessageCenter(this, (Grid)Part<Border>("MessageHost").Child, markRead, afterRead, Draft);
+            InitChat(chatBridge ?? new ChatBridge());
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
             PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); });
             Part<Image>("Pet").Source = image;
@@ -258,6 +260,7 @@ namespace XiaobaDesktop
 
         internal void Display(Briefing b)
         {
+            ShowUnreadDigest(b);
             if (suggest && !again) Recommend(b, DateTime.UtcNow);
             Label("Digest", b.Unread == 0 && !b.Incomplete ? "未读已清空，可以安心做自己的事。" : b.Summary());
             if (b.Incomplete) nextBrief = DateTime.UtcNow.AddSeconds(3);

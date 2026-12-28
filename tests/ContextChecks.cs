@@ -27,7 +27,8 @@ internal static class ContextChecks
         tick(2,false); Check(context.Suppress && context.Away,"at threshold");
         current.IdleSeconds = 0;
         tick(3,false); tick(6,false);
-        Check(context.Suppress && context.TakeReturn()==null,"do not announce on first keystroke");
+        Check(context.Suppress && !context.HasReturn && context.Reason.Contains("1 秒") &&
+            context.TakeReturn()==null,"do not announce on first keystroke");
         current.Presenting=true;
         tick(7,false);
         current.Presenting=false; current.NotificationKnown=false;
@@ -36,14 +37,26 @@ internal static class ContextChecks
         current.NotificationKnown=true;
         tick(17,false); tick(21,false);
         Check(!context.Suppress && context.TakeReturn()==utc.AddSeconds(2) && !context.TakeReturn().HasValue,"one stable return");
+        current.WindowsFocus=true;
+        tick(22,false);
+        Check(context.Suppress && context.Description.Contains("Windows 专注"),"Windows focus blocks notifications");
+        current.WindowsFocus=false;
+        current.ToastMode=1;
+        tick(23,false); tick(27,false);
+        Check(context.Suppress && !context.HasReturn && context.Description.Contains("优先"),
+            "toast restriction remains after focus ends");
+        current.ToastMode=0;
+        tick(28,false); tick(32,false); tick(33,false);
+        Check(!context.Suppress && context.HasReturn && context.TakeReturn()==utc.AddSeconds(22) && !context.HasReturn,
+            "pending report survives a deferred display and is consumed once");
         foreach (string mode in new[]{"busy","locked","game","presenting"})
         {
             current.Busy=mode=="busy"; current.Locked=mode=="locked";
             current.Fullscreen=mode=="game"; current.Presenting=mode=="presenting";
-            tick(30,false);
+            tick(34,false);
             Check(context.Suppress,mode);
             current.Busy=current.Presenting=current.Locked=current.Fullscreen=false;
-            tick(31,true); tick(36,false);
+            tick(35,true); tick(39,false);
             Check(!context.Suppress && context.TakeReturn()==null,"manual quiet wins");
         }
         current.Busy = true;
@@ -78,7 +91,9 @@ internal static class ContextChecks
         var start=context.TakeReturn().Value;
         var brief=Messages.Brief(start,utc.AddSeconds(130));
         Check(brief.Unread==1 && brief.Failed==1 && !brief.Summary().Contains("Private") &&
-            !brief.Summary().Contains("quote") && !Directory.GetFiles(Messages.Inbox,"*.json").Any(),"anonymous counts without replay");
+            !brief.Summary().Contains("quote") && brief.ReturnSummary()==brief.Summary() &&
+            !Directory.GetFiles(Messages.Inbox,"*.json").Any(),"anonymous counts without replay");
+        CheckReturnSummary();
         Messages.MarkAsRead(brief.First.Id);
         Check(Messages.Brief(start).Unread==0,"already read is excluded");
         var held = new Messages.HeldMail();
@@ -117,5 +132,24 @@ internal static class ContextChecks
         book.Clear();
         prefs=MemoryPreferences.From(new MemoryBook());
         Check(prefs.Focus==25 && !prefs.HasFocus && prefs.Break==5 && prefs.Expand("专注")=="专注","reset after clear");
+    }
+
+    private static void CheckReturnSummary()
+    {
+        var brief = new Briefing();
+        Action<string,string,bool> include = (source,state,unread) => brief.Include(new HistoryEntry {
+            Unread = unread, Notice = new Notice { source=source, state=state, title="Sensitive", text="Private" }
+        });
+        include("微信","review",true);
+        include("WeChat","review",true);
+        include("QQ","waiting",true);
+        include("qq","failed",false);
+        include("Codex","failed",true);
+        include("QQ · Private","review",true);
+        Check(brief.ReturnSummary()=="5 条未读 · 1 条失败 · 1 条待处理\nCodex 1 条 · QQ 1 条 · 微信 2 条 · 其他 1 条" &&
+            !brief.Summary().Contains("QQ") && brief.First.Source=="Codex",
+            "fixed labels, aliases, action-first order, read excluded, no titles or body");
+        brief.Incomplete = true;
+        Check(brief.ReturnSummary().Contains("暂时无法读取"),"partial source totals are labeled");
     }
 }

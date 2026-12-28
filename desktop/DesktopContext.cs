@@ -18,6 +18,7 @@ namespace XiaobaDesktop
         private DateTime? reportStart;
         private int generation;
         internal int Generation { get { return generation; } }
+        internal bool HasReturn { get { return reportStart.HasValue; } }
 
         internal DesktopContext(PetOptions options, Func<DesktopSignals> sample)
         {
@@ -73,8 +74,9 @@ namespace XiaobaDesktop
                 Suppress = true;
                 if (signal.IdleKnown) Away = idle;
                 clearSince = -1;
-                Reason = busy ? "系统不宜打扰，消息静默收取" :
-                    idle ? "长时间无操作，消息静默收取" : "等待系统确认恢复，继续静默";
+                Reason = busy ? "静默收件，等系统允许后再提醒" :
+                    idle ? "已空闲 " + Options.AwayMinutes + " 分钟以上，静默收件" :
+                    "等待系统确认恢复，继续静默";
             }
             if (manualQuiet || !Options.ReturnBrief)
             {
@@ -84,8 +86,12 @@ namespace XiaobaDesktop
             if (!Suppress) { Reason = "按平常设置提醒"; return; }
             if (busy || idle || uncertain) return;
             if (clearSince < 0) clearSince = milliseconds;
-            Reason = "检测到恢复，稍等片刻再提醒";
-            if (milliseconds - clearSince < 4000) return;
+            long remaining = 4000 - (milliseconds - clearSince);
+            if (remaining > 0)
+            {
+                Reason = "桌面已恢复，再等 " + (remaining + 999) / 1000 + " 秒确认";
+                return;
+            }
             Suppress = Away = false;
             clearSince = -1;
             Reason = "桌面可用，按平常设置提醒";

@@ -126,6 +126,7 @@ namespace XiaobaDesktop
             // One dirty flag per burst, even if Windows reports several events per move.
             inbox.Created += delegate { dirty = true; };
             inbox.Renamed += delegate { dirty = true; };
+            inbox.Deleted += delegate { dirty = true; };
             inbox.Error += delegate { dirty = true; };
             Loaded += delegate {
                 RestorePosition();
@@ -695,6 +696,7 @@ namespace XiaobaDesktop
             {
                 bool unread = await Task.Run(delegate
                 {
+                    Messages.CompactReplies();
                     foreach (string path in new List<string>(pending))
                     {
                         try { Messages.Archive(path); pending.Remove(path); }
@@ -712,6 +714,11 @@ namespace XiaobaDesktop
                     return file != null || Messages.HasUnread();
                 });
                 if (closed) return;
+                if (shownFile != null && !File.Exists(shownFile))
+                {
+                    shownFile = null;
+                    Dismiss();
+                }
                 if (file != null || returned != null) ObserveContext();
                 if (completeBatch && batch == heldMail && !context.Suppress)
                 {

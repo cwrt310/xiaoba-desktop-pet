@@ -18,6 +18,7 @@ namespace XiaobaDesktop
         private readonly List<Predicate<HistoryEntry>> filters = new List<Predicate<HistoryEntry>>();
         private string[] terms;
         internal string Description { get; private set; }
+        internal bool HasTerms { get { return terms.Length > 0 || Description.Length > 0; } }
         internal bool UnreadOnly { get; private set; }
 
         internal static MessageQuery Parse(string text, DateTime nowLocal)

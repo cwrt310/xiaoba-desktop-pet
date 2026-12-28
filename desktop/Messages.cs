@@ -71,8 +71,9 @@ namespace XiaobaDesktop
         }
     }
 
-    internal static class Messages
+    internal static partial class Messages
     {
+        internal const int RecentDays = 7;
         internal static readonly string Home = Profile.Home;
         internal static readonly string Inbox = Path.Combine(Home, "inbox");
         internal static readonly string History = Path.Combine(Home, "history");
@@ -139,29 +140,32 @@ namespace XiaobaDesktop
 
         internal static Notice FromInput(Stream input, bool codex)
         {
-            // Stop may include long replies. Drain the pipe but bound memory and never log it.
-            int limit = codex ? 1024 * 1024 : 32768;
+            bool oversized;
+            var fields = ReadFields(input, codex ? 1024 * 1024 : 32768, out oversized);
+            if (fields == null) return oversized && codex ? Completion(null) : null;
+            if (!codex) return Decode(fields, false);
+            object value;
+            if (fields.TryGetValue("hook_event_name", out value) && value as string != "Stop") return null;
+            return Completion(fields.TryGetValue("session_id", out value) ? value as string : null);
+        }
+
+        internal static Dictionary<string, object> ReadFields(Stream input, int limit, out bool oversized)
+        {
+            // Hook payloads may include long prompts or replies. Drain the pipe but never log it.
             byte[] data = new byte[limit + 1];
             int size = 0, n;
             while (size < data.Length && (n = input.Read(data, size, data.Length - size)) > 0) size += n;
-            if (size > limit)
+            oversized = size > limit;
+            if (oversized)
             {
                 input.CopyTo(Stream.Null);
-                return codex ? Completion(null) : null;
+                return null;
             }
             try
             {
                 var json = new UTF8Encoding(false, true).GetString(data, 0, size).TrimStart('\uFEFF');
-                var fields = new JavaScriptSerializer { RecursionLimit = 24 }.DeserializeObject(json)
+                return new JavaScriptSerializer { RecursionLimit = 24 }.DeserializeObject(json)
                     as Dictionary<string, object>;
-                if (fields == null) return null;
-                object value;
-                if (codex)
-                {
-                    if (fields.TryGetValue("hook_event_name", out value) && value as string != "Stop") return null;
-                    return Completion(fields.TryGetValue("session_id", out value) ? value as string : null);
-                }
-                return Decode(fields, false);
             }
             catch (ArgumentException) { return null; }
             catch (InvalidOperationException) { return null; }
@@ -178,6 +182,14 @@ namespace XiaobaDesktop
             return new Notice { source = "Codex", title = "Codex 已回答", state = "review",
                 text = valid ? "点击下方按钮继续这段对话。" : "可以回到 Codex 查看这次回复。",
                 threadId = valid ? id.ToString("D") : null };
+        }
+
+        internal static bool IsCodexReply(Notice n)
+        {
+            Guid id;
+            return n != null && n.source == "Codex" && n.state == "review" && n.url == null &&
+                n.title == "Codex 已回答" && n.text == "点击下方按钮继续这段对话。" &&
+                Guid.TryParseExact(n.threadId, "D", out id) && id != Guid.Empty;
         }
 
         internal static string Next(out Notice notice, ISet<string> deferred = null, bool prioritize = false)
@@ -226,7 +238,7 @@ namespace XiaobaDesktop
         // Two concurrent renames can otherwise move an already-read file back to History.
         private static readonly object MailMove = new object();
 
-        internal static void MarkAsRead(string id)
+        internal static bool MarkAsRead(string id)
         {
             string name = id + ".json";
             Directory.CreateDirectory(ReadHistory);
@@ -234,20 +246,36 @@ namespace XiaobaDesktop
             var queued = Path.Combine(Inbox, name);
             lock (MailMove)
             {
-                if (File.Exists(dest)) return;
+                if (File.Exists(dest)) return false;
                 try
                 {
                     if (File.Exists(queued))
                     {
-                        try { File.Move(queued, dest); return; }
+                        try { File.Move(queued, dest); return true; }
                         catch (FileNotFoundException) { } // Another session archived this message.
                     }
                     File.Move(Path.Combine(History, name), dest);
+                    return true;
                 }
                 catch (IOException)
                 {
                     if (!File.Exists(dest)) throw;
+                    return false;
                 }
+            }
+        }
+
+        internal static bool RestoreUnread(string id)
+        {
+            string name = id + ".json";
+            Directory.CreateDirectory(History);
+            lock (MailMove)
+            {
+                var file = Path.Combine(ReadHistory, name);
+                if (!File.Exists(file) || File.Exists(Path.Combine(Inbox, name))) return false;
+                // Undo restores the unread badge without replaying hundreds of bubbles.
+                File.Move(file, Path.Combine(History, name));
+                return true;
             }
         }
 
@@ -409,7 +437,7 @@ namespace XiaobaDesktop
             bool silent = muted || QuietUntil() > DateTime.UtcNow;
             var folder = silent ? History : Inbox;
             Directory.CreateDirectory(folder);
-            string key = NoticeKey(utc.Ticks, token);
+            string key = NoticeKey(utc.Ticks, token) + (IsCodexReply(notice) ? ".reply" : "");
             if (Published(key)) return false;
             string file = Path.Combine(folder, key);
             try
@@ -459,7 +487,7 @@ namespace XiaobaDesktop
             return brief;
         }
 
-        internal static Notice Read(string file)
+        internal static Notice Read(string file, bool quarantine = true)
         {
             Notice n = null;
             try
@@ -478,7 +506,7 @@ namespace XiaobaDesktop
             catch (OverflowException) { }
             catch (InvalidCastException) { }
             catch (MissingMethodException) { }
-            if (n != null) return n;
+            if (n != null || !quarantine) return n;
             // Only a completed read with invalid data is quarantined. Transient IO errors propagate.
             try { File.Move(file, file + "." + Guid.NewGuid().ToString("N") + ".invalid"); }
             catch (IOException) { }

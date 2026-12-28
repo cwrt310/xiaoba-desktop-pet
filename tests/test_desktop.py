@@ -51,14 +51,86 @@ class DesktopTests(unittest.TestCase):
         before = set(inbox.glob("*.json"))
         result = subprocess.run([str(self.exe), *args], input=data, capture_output=True, timeout=8)
         self.assertEqual(result.returncode, code, result.stderr)
-        if args[0] == "--codex-stop":
+        if args[0] in ("--codex-stop", "--codex-continue"):
             self.assertEqual(result.stdout.strip(), b"{}" if code == 0 else b"")
             self.assertEqual(result.stderr, b"")
+        if args[0] == "--github-read":
+            self.assertEqual((result.stdout, result.stderr), (b"", b""))
         after = set(inbox.glob("*.json")) - before
         self.assertFalse(list(inbox.glob("*.tmp")))
-        self.assertEqual(len(after), int(code == 0 and args[0] != "--play"))
+        self.assertEqual(len(after), int(code == 0 and args[0] in ("--notify", "--notify-json", "--codex-stop")))
         if after:
             return json.loads(after.pop().read_text(encoding="utf-8"))
+
+    def pending(self, notice, folder="history", ticks=638396640000000000):
+        path = self.home / folder / f"{ticks:019d}-{uuid.uuid4().hex}.json"
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(json.dumps(notice), encoding="utf-8")
+        return path
+
+    def test_codex_continue(self):
+        session = str(uuid.uuid4())
+        before = set((self.home / "inbox").glob("*.json"))
+        reply = self.invoke("--codex-stop", data=json.dumps(dict(session_id=session)).encode())
+        queued, = set((self.home / "inbox").glob("*.json")) - before
+        old = self.pending(reply)
+        kept = [self.pending(dict(reply, threadId=str(uuid.uuid4()))),
+                self.pending(dict(reply, threadId=None)), self.pending(dict(reply, title="Other")),
+                self.pending(dict(reply, state="waiting")), self.pending(reply, ticks=3155378975999999999)]
+        hook = dict(hook_event_name="UserPromptSubmit", session_id=session.upper(), prompt="PRIVATE_PROMPT")
+        data = json.dumps(hook).encode()
+        for invalid in [b"{", b"\xff", data.ljust(1024 * 1024 + 1),
+                        json.dumps(dict(hook, hook_event_name="Stop")).encode(),
+                        json.dumps(dict(hook, session_id="../bad")).encode()]:
+            self.invoke("--codex-continue", data=invalid)
+        self.assertTrue(old.exists() and queued.exists())
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            list(workers.map(lambda body: self.invoke("--codex-continue", data=body), [data, data]))
+        for path in [old, queued]:
+            self.assertFalse(path.exists())
+            self.assertEqual(json.loads((self.home / "read" / path.name).read_text(encoding="utf-8")), reply)
+        self.assertTrue(all(path.exists() for path in kept))
+        self.assertFalse(any(b"PRIVATE_PROMPT" in p.read_bytes() for p in self.home.rglob("*") if p.is_file()))
+
+    def test_github_read(self):
+        cutoff = 638396640000000000  # 2024-01-01T00:00:00Z, as UTC .NET ticks
+        url = "https://github.com/Octo/Repo/issues/42"
+        note = dict(source="GitHub", title="Issue", url=url)
+        old = self.pending(note, "inbox", cutoff - 1)
+        comment = self.pending(dict(note, url=url + "#issuecomment-123"), ticks=cutoff - 2)
+        pull = self.pending(dict(note, url=url.replace("/issues/", "/pull/")), ticks=cutoff - 1)
+        corrupt = self.pending(None, ticks=cutoff - 1)
+        kept = [corrupt, self.pending(note, ticks=cutoff), self.pending(note, ticks=cutoff + 1)]
+        for change in [dict(source="Other"), dict(state="failed"), dict(state="waiting"),
+                       dict(url=url + "0"), dict(url=url.replace("github.com", "github.com.example")),
+                       dict(url=url.replace("Repo", "Other")), dict(url=url.replace("https:", "http:"))]:
+            kept.append(self.pending(dict(note, **change), ticks=cutoff - 1))
+        api = "https://api.github.com/repos/octo/repo/"
+        signal = dict(unread=False, last_read_at="2024-01-01T00:00:00Z",
+                      subject=dict(url=api + "issues/42", type="Issue"))
+        self.invoke("--github-read", data=json.dumps(dict(signal, unread=True)).encode())
+        self.assertTrue(old.exists() and comment.exists())
+        self.invoke("--github-read", data=json.dumps(signal).encode())
+        self.assertTrue(pull.exists())
+        signal["subject"] = dict(url=api + "pulls/42", type="PullRequest")
+        self.invoke("--github-read", data=json.dumps(signal).encode())
+        self.assertTrue(all((self.home / "read" / p.name).exists() and not p.exists() for p in (old, comment, pull)))
+        self.assertTrue(all(p.exists() for p in kept))
+
+    def test_github_read_rejects_invalid(self):
+        old = self.pending(dict(source="GitHub", title="Issue", url="https://github.com/acme/tool/issues/1"))
+        api = "https://api.github.com/repos/acme/tool/issues/1"
+        signal = dict(unread=False, last_read_at="2024-02-01T00:00:00Z", subject=dict(url=api))
+        for change in [dict(unread="false"), dict(unread=0), dict(last_read_at=None),
+                       dict(last_read_at="2024-02-01T00:00:00.Z"),
+                       dict(last_read_at="2024-02-01"), dict(last_read_at="9999-12-31T00:00:00Z"),
+                       dict(subject=dict(url=api, type="PullRequest")), dict(subject=None),
+                       dict(subject=dict(url=api + "/comments")), dict(subject=dict(url=api + "?x")),
+                       dict(subject=dict(url=api.replace("api.", "me@api."))),
+                       dict(subject=dict(url=api.replace("acme", "org/../acme")))]:
+            self.invoke("--github-read", data=json.dumps(dict(signal, **change)).encode(), code=2)
+        self.invoke("--github-read", data=json.dumps(signal).encode().ljust(32769), code=2)
+        self.assertTrue(old.exists())
 
     def test_completion_minimal_data(self):
         session = str(uuid.uuid4())

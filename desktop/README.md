@@ -38,7 +38,9 @@
 | `Ctrl+F` | 在感知与记忆中搜索记忆，在其余两页搜索消息 |
 | `Ctrl+Shift+F` | 在消息中心重置关键词、来源和状态 |
 
-消息搜索框内的 × 只清空关键词。找不到结果时点「查看全部消息」可清除三个条件。底部的未读数和批量已读操作都只针对当前筛选结果。
+消息搜索框内的 × 只清空关键词。「近期消息」默认显示最近 7 个自然日的消息和全部未读、失败、待处理项。想查看更早的已读记录，可以选择「全部历史」、指定来源或直接搜索。
+
+右下角「全部已读」一次标记所有来源已加载的未读消息，即使当前筛选结果为空也能用。筛选时，旁边还有一个只处理匹配结果的按钮。操作后点「撤销」能恢复本次实际变更的未读状态，不重播气泡。仅保留当前窗口中上一次批量操作的撤销记录。点击后新收到的消息和加载失败的消息不会被批量标记。
 
 ## 陪伴面板
 
@@ -101,7 +103,7 @@
 | 只看指定来源 | `来自 Codex 的未读消息` |
 | 原文里的“失败”两个字 | `"失败"` |
 
-所有检索均由本地规则处理。时间按电脑的本地日期计算，本周从周一开始，最近 7 天含今天。列表底部显示识别出的条件。选择「需关注」只列出未读的失败和待处理任务。「将当前结果标为已读」会先确认数量。确认时收到的新消息仍未读，原有记录可以继续搜索。
+所有检索均由本地规则处理。时间按电脑的本地日期计算，本周从周一开始，最近 7 天含今天。列表底部显示识别出的条件。选择「需关注」只列出未读的失败和待处理任务。标为已读后仍可搜索记录。
 
 消息记录只保存在当前用户的 `%LOCALAPPDATA%\XiaobaDesktop`。等待展示的消息也可立即检索。升级前已经被旧版移除的消息无法补回。
 
@@ -163,6 +165,24 @@ subprocess.run([str(pet), "--notify-json"], input=json.dumps(message, ensure_asc
     }
   ]
 }
+```
+
+同一会话的标准「Codex 已回答」提醒只保留最新一条。如果最新一条已经读过，旧提醒也不会再计入未读。缺少有效会话编号、带自定义正文、失败和待处理的消息都不会合并。原对话保留在 Codex。首次整理将旧版重复文件按来源目录移到 `%LOCALAPPDATA%\XiaobaDesktop\superseded`，以后新生成的重复提醒在 `superseded\previous` 中每个会话只留一份备份。
+
+## 联动来源的已读状态
+
+默认只更新小巴本机的已读记录。仅在浏览器打开 GitHub 或切回 Codex 不代表读过某条消息。小巴不监视浏览器或扫描对话记录。下面的入口均可选，且不会回写 GitHub 或 Codex。
+
+**Codex**　在同一会话继续提问时，可将上次的普通回复提醒自动标为已读。按上面的配置方法，在 `hooks.UserPromptSubmit` 数组另加一项，把命令参数换为 `--codex-continue`，保留原来的 `Stop` 项。检查命令和路径后，在 `/hooks` 中启用。钩子输入可能包含提问，小巴只用事件名和会话编号做匹配，不保存输入。只看回复、没有继续提问时不会触发。
+
+**GitHub**　已接入通知的程序可以将一条 [GitHub 通知](https://docs.github.com/en/rest/activity/notifications) JSON 通过标准输入交给 `XiaobaDesktop.exe --github-read`。要求 `unread` 为 `false`，`last_read_at` 为有效的 UTC 已读时间，`subject.url` 指向具体 Issue 或 PR。只标记小巴里来源为 GitHub、链接对应同一条目、早于此时间且状态为 `review` 的通知。缺失或不确定的记录保持原样。
+
+例如，已安装 GitHub CLI 且已授权读取通知的用户可以在 PowerShell 中手动同步最近一页通知。按实际安装路径修改首行。这个示例仅读取 GitHub，向小巴传入匹配需要的字段。
+
+```powershell
+$pet = Join-Path $env:LOCALAPPDATA 'XiaobaDesktop\XiaobaDesktop.exe'
+gh api --hostname github.com --method GET 'notifications?all=true&per_page=100' --jq '.[] | select(.unread == false and .last_read_at != null) | {unread, last_read_at, subject: (.subject | {type, url})}' |
+    ForEach-Object { $_ | & $pet --github-read }
 ```
 
 ## 从源码构建

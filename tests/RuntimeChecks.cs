@@ -36,6 +36,9 @@ internal static class RuntimeChecks
             }
             if (args[0] == "mail") CheckMail();
             else if (args[0] == "inbox") CheckInbox();
+            else if (args[0] == "triage") CheckTriage(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "replies") ReplyChecks.Run();
+            else if (args[0] == "backlog") ReplyChecks.CheckBacklog();
             else if (args[0] == "interaction") CheckInteraction();
             else if (args[0] == "priority") CheckPriority();
             else if (args[0] == "query") QueryChecks.Run();
@@ -262,8 +265,8 @@ internal static class RuntimeChecks
                 sample("项目脚本","running","正在打包 Windows 安装文件",-21,false),
                 sample("Codex","review","消息搜索支持组合筛选",-30,false) };
             results.SelectedIndex=0;
-            ((TextBlock)g.FindName("Count")).Text="显示 5 条   ·   其中未读 1 条   ·   共 5 条";
-            ((Button)g.FindName("MarkResults")).IsEnabled=true;
+            ((TextBlock)g.FindName("Count")).Text="全部未读 1  ·  显示 5/5 条";
+            ((Button)g.FindName("MarkAll")).IsEnabled=true;
             ((TextBlock)g.FindName("Metadata")).Text="GitHub  ·  失败  ·  2026-12-28 12:12";
             ((TextBlock)g.FindName("Headline")).Text=String.Concat(Enumerable.Repeat("自动构建测试记录",16)).Substring(0,n);
             body.Text="任务中止，请查看日志。"+new string('文',1400);
@@ -524,6 +527,104 @@ internal static class RuntimeChecks
         Require(input.Text=="待办 测试失败" && editor.Text=="保留的记忆草稿","both drafts survive round trip");
         input.Clear(); editor.Clear();
         Require(!panel.HasDraft,"empty editors do not block exit");
+        panel.Close();
+    }
+
+    private static string TriageNotice(int daysAgo, string source, string title, string state, bool read)
+    {
+        var time = daysAgo == 0 ? DateTime.UtcNow : DateTime.Today.AddDays(-daysAgo).ToUniversalTime();
+        var token = Guid.NewGuid();
+        var id = Messages.NoticeKey(time.Ticks, token);
+        Messages.SaveNotice(new Notice { source=source, title=title, state=state, text="" }, time, token, daysAgo>0);
+        if (read) Messages.MarkAsRead(id);
+        return id;
+    }
+
+    private static void CheckTriage(string output)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        string recent = TriageNotice(6,"小巴","专注结束","review",true);
+        string older = TriageNotice(7,"构建","归档报告","review",true);
+        string failed = TriageNotice(8,"构建","检查编译日志","failed",true);
+        string waiting = TriageNotice(9,"项目提醒","确认演示时间","waiting",true);
+        string archived = TriageNotice(10,"构建","安装包已生成","review",false);
+        string queued = TriageNotice(0,"Codex","检查完成","review",false);
+        int opened = 0;
+        var batches = new List<HashSet<string>>();
+        var panel = new CompanionWindow(new Companion(), Animation.Load()["idle"].Frames[0],
+            a=>{}, id=>opened++, ids=>batches.Add(new HashSet<string>(ids)));
+        var desk = (Grid)panel.Content;
+        var grid = (Grid)((Border)desk.FindName("MessageHost")).Child;
+        var query = (TextBox)grid.FindName("Query");
+        var source = (ComboBox)grid.FindName("Sources");
+        var mode = (ComboBox)grid.FindName("Mode");
+        var results = (ListBox)grid.FindName("Results");
+        var count = (TextBlock)grid.FindName("Count");
+        var all = (Button)grid.FindName("MarkAll");
+        var filtered = (Button)grid.FindName("MarkResults");
+        var undo = (Button)grid.FindName("UndoRead");
+        Action<Button> click = button => {
+            Require(button.IsEnabled && button.Visibility==Visibility.Visible, "available action " + button.Name);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+        Func<IEnumerable<HistoryEntry>> rows = ()=>results.Items.Cast<HistoryEntry>();
+        Func<HashSet<string>> unread = ()=>new HashSet<string>(Messages.LoadHistory(new Dictionary<string,HistoryEntry>())
+            .Where(e=>e.Unread).Select(e=>e.Id));
+
+        panel.OpenMessages();
+        WaitForView(()=>results.IsEnabled && results.Items.Count==5, "recent reader loaded");
+        Require(mode.SelectedIndex==0 && !filtered.IsEnabled && !undo.IsEnabled &&
+            new HashSet<string>(rows().Select(e=>e.Id)).SetEquals(new[]{recent,failed,waiting,archived,queued}),
+            "seven local dates include older unread, failed and waiting messages");
+        click((Button)grid.FindName("ShowAll"));
+        WaitForView(()=>results.IsEnabled && mode.SelectedIndex==4 && results.Items.Count==6 &&
+            rows().Any(e=>e.Id==older), "all history includes older read messages");
+        click((Button)grid.FindName("ResetFilters"));
+        query.Text="归档报告";
+        WaitForView(()=>results.IsEnabled && mode.SelectedIndex==0 && results.Items.Count==1 &&
+            rows().Single().Id==older, "search reaches older read messages from recent mode");
+
+        query.Clear();
+        source.SelectedItem="构建";
+        WaitForView(()=>results.IsEnabled && filtered.IsEnabled && results.Items.Count==3,
+            "source filter includes older matches");
+        click(filtered);
+        WaitForView(()=>undo.IsEnabled && all.IsEnabled && !filtered.IsEnabled && rows().All(e=>!e.Unread),
+            "filtered batch leaves other sources actionable");
+        Require(batches.Count==1 && batches[0].SetEquals(new[]{archived}) && unread().SetEquals(new[]{queued}),
+            "filtered read skips previous reads and other sources");
+        source.SelectedItem="Codex";
+        WaitForView(()=>filtered.IsEnabled && undo.IsEnabled && all.IsEnabled, "undo survives source changes");
+        Render(desk,474,300,output,"center-triage-small");
+        foreach (var action in new[] {undo,filtered,all})
+        {
+            var p = action.TranslatePoint(new Point(),desk);
+            Require(action.ActualWidth>0 && action.ActualHeight>=30 && p.X>=0 && p.X+action.ActualWidth<=474 &&
+                p.Y>=0 && p.Y+action.ActualHeight<=300, "batch action fits narrow reader " + action.Name);
+        }
+        click(undo);
+        WaitForView(()=>all.IsEnabled && undo.Visibility==Visibility.Collapsed && batches.Count==2,
+            "filtered undo completes once");
+        Require(batches[1].Count==0 && unread().SetEquals(new[]{archived,queued}),
+            "filtered undo restores only the changed message");
+
+        query.Text="没有匹配项";
+        WaitForView(()=>results.IsEnabled && results.Items.Count==0 && all.IsEnabled, "global read works with zero matches");
+        Require(!filtered.IsEnabled && count.Text.Contains("全部未读 2") && count.Text.Contains("当前未读 0"),
+            "zero matches distinguish global and filtered unread counts");
+        click(all);
+        string arrival = TriageNotice(0,"Codex","新的检查报告","review",false);
+        WaitForView(()=>undo.IsEnabled && all.IsEnabled && count.Text.Contains("全部未读 1"),
+            "post-click arrival stays unread");
+        Require(batches.Count==3 && batches[2].SetEquals(new[]{archived,queued}) && unread().SetEquals(new[]{arrival}),
+            "global batch captures all loaded unread IDs across sources");
+        Render(desk,474,300,output,"center-triage-undo");
+        click(undo);
+        WaitForView(()=>all.IsEnabled && !undo.IsEnabled && count.Text.Contains("全部未读 3"), "global undo refreshes counts");
+        Require(opened==0 && batches.Count==4 && batches[3].Count==0 &&
+            unread().SetEquals(new[]{archived,queued,arrival}), "undo leaves old reads intact without opening messages");
+        Require(Directory.GetFiles(Messages.Inbox,"*.json").Select(Path.GetFileNameWithoutExtension)
+            .SequenceEqual(new[]{arrival}), "only the new arrival is queued for a bubble");
         panel.Close();
     }
 

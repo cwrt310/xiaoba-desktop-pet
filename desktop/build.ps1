@@ -45,11 +45,12 @@ $sources = 'Animation','Interaction','MessageCenter','MessageQuery','Messages','
 $sources += 'CompanionCommand','CompanionWindow','Companion','FocusClock'
 $sources += 'DesktopSignals','DesktopContext','MemoryBook','MindPane','QuickPanel','PanelTheme'
 $sources += 'UpdateFeed','UpdateSwap','PetUpdates'
+$sources += 'SourceRead','MessageMaintenance'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
     $sources += 'SignalChecks','MemoryChecks','ContextChecks'
-    $sources += 'FeedChecks','UpdateChecks'
+    $sources += 'FeedChecks','UpdateChecks','ReplyChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

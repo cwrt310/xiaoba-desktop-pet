@@ -46,10 +46,11 @@
     </Grid>
     <ComboBox Grid.Column="1" x:Name="Sources" AutomationProperties.Name="按来源筛选" Margin="8,0,0,0"/>
     <ComboBox Grid.Column="2" x:Name="Mode" AutomationProperties.Name="按状态筛选" Margin="8,0,0,0" SelectedIndex="0">
-      <ComboBoxItem Content="全部消息"/>
+      <ComboBoxItem Content="近期消息"/>
       <ComboBoxItem Content="只看未读"/>
       <ComboBoxItem Content="任务失败"/>
       <ComboBoxItem Content="需关注" ToolTip="未读且失败或待处理的消息"/>
+      <ComboBoxItem Content="全部历史"/>
     </ComboBox>
     <Button x:Name="ResetFilters" Grid.Column="3" Margin="8,0,0,0" Padding="8,4" IsEnabled="False"
             AutomationProperties.Name="重置搜索和筛选" AutomationProperties.AcceleratorKey="Ctrl+Shift+F"
@@ -66,6 +67,7 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="42*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="58*"/></Grid.ColumnDefinitions>
     <Border Style="{DynamicResource Pane}" Padding="4">
       <ListBox x:Name="Results" AutomationProperties.Name="消息列表" Background="Transparent" BorderThickness="0" Padding="0"
+               IsSynchronizedWithCurrentItem="False"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
                VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
         <ListBox.ItemContainerStyle>
@@ -236,26 +238,38 @@
         </DockPanel>
       </Grid>
       <StackPanel x:Name="EmptyState" Margin="12,0" VerticalAlignment="Center" Visibility="Collapsed">
-        <Border Width="44" Height="44" CornerRadius="15" Background="#E3F8F5" Margin="0,0,0,7">
+        <Border Width="40" Height="40" CornerRadius="14" Background="#E3F8F5" Margin="0,0,0,5">
           <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#087D77" StrokeThickness="1.7" StrokeLineJoin="Round"
                 Data="M4 2 H20 Q23 2 23 5 V15 Q23 18 20 18 H4 Q1 18 1 15 V5 Q1 2 4 2 Z M2 4 L12 11 L22 4"/>
         </Border>
         <TextBlock x:Name="EmptyTitle" Style="{DynamicResource Heading}" TextAlignment="Center"/>
         <TextBlock x:Name="Empty" TextAlignment="Center" TextWrapping="Wrap" Foreground="#55698F" FontSize="13" Margin="0,4,0,0"/>
-        <Button x:Name="ShowAll" Content="查看全部消息" HorizontalAlignment="Center" Margin="0,7,0,0" Visibility="Collapsed"/>
+        <Button x:Name="ShowAll" Content="查看全部历史" HorizontalAlignment="Center" Margin="0,5,0,0" Visibility="Collapsed"/>
       </StackPanel>
     </Grid>
   </Grid>
 
   <DockPanel Grid.Row="2" Margin="15,5,12,6" TextElement.FontSize="12">
-    <Button x:Name="MarkResults" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" FontSize="12" Padding="8,4"
-            MinHeight="30" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Margin="8,0,0,0" AutomationProperties.Name="将当前结果标为已读">
+    <Button x:Name="MarkAll" DockPanel.Dock="Right" Style="{DynamicResource Primary}" Padding="10,4"
+            Height="32" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Margin="6,0,0,0"
+            AutomationProperties.Name="全部已读" ToolTip="将所有来源的未读消息标为已读，不受当前筛选影响">
       <StackPanel Orientation="Horizontal">
-        <Path Stroke="#3859D9" StrokeThickness="1.4" VerticalAlignment="Center" StrokeLineJoin="Round" Margin="0,0,6,0"
+        <Path Stroke="White" StrokeThickness="1.5" VerticalAlignment="Center" StrokeLineJoin="Round" Margin="0,0,6,0"
+              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
               Data="M1 5 L4 8 L10 1 M7 6 L9 8 L15 1"/>
-        <TextBlock Text="将当前结果标为已读"/>
+        <TextBlock Text="全部已读"/>
       </StackPanel>
     </Button>
-    <TextBlock x:Name="Count" TextTrimming="CharacterEllipsis" Foreground="#55698F" VerticalAlignment="Center"/>
+    <Button x:Name="MarkResults" DockPanel.Dock="Right" FontSize="12" Padding="6,4" Height="32"
+            Content="仅标记结果" IsEnabled="False" Margin="5,0,0,0" Visibility="Collapsed"
+            AutomationProperties.Name="仅将当前筛选结果标为已读"/>
+    <Button x:Name="UndoRead" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Height="32"
+            Content="撤销" IsEnabled="False" Margin="5,0,0,0" Visibility="Collapsed"
+            AutomationProperties.Name="撤销上次批量已读"/>
+    <StackPanel VerticalAlignment="Center">
+      <TextBlock x:Name="Count" TextTrimming="CharacterEllipsis" Foreground="#55698F"/>
+      <TextBlock x:Name="BatchStatus" TextTrimming="CharacterEllipsis" Foreground="#087D77"
+                 FontWeight="SemiBold" Visibility="Collapsed" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </StackPanel>
   </DockPanel>
 </Grid>

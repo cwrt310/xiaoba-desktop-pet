@@ -8,8 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyFileVersion("1.5.1.0")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -78,6 +78,8 @@ namespace XiaobaDesktop
                     return 0;
                 }
                 if (args.Length == 1 && args[0] == "--apply-update") return UpdateSwap.Apply();
+                if (args.Length == 1 && (args[0] == "--codex-continue" || args[0] == "--github-read"))
+                    using (var input = Console.OpenStandardInput()) return SourceRead.Run(args[0], input);
                 if (args.Length == 2 && UpdateSwap.IsRestart(args)) {
                     UpdateSwap.Restart = args;
                     args = new string[0];

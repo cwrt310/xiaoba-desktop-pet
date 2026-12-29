@@ -47,6 +47,7 @@ class RuntimeTests(unittest.TestCase):
         for checks in ("Runtime", "Motion", "Query", "Command", "Focus", "Activity", "Companion",
                        "Signal", "Memory", "Context", "Feed", "Update", "Reply", "Chat", "LakeBook", "LakeRules", "Shoal",
                        "RoomJournal", "RoomPlacement", "RoomRoutine", "RoomStarScore", "RoomPostcard", "RoomAlbum",
+                       "RoomWardrobe", "RoomFurniture", "PetLife", "RoomLife", "RoomDesign",
                        "Assistant", "AssistantModel", "BuildNotice", "TodayBrief"):
             shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
@@ -60,7 +61,8 @@ class RuntimeTests(unittest.TestCase):
             dest.mkdir(exist_ok=True, parents=True)
             args.append(str(dest))
         env = dict(os.environ, XIAOBA_TEST_PROFILE=str(self.home/name))
-        run = subprocess.run(args, capture_output=True, timeout=100, env=env)
+        recording = name == "room-life" and env.get("XIAOBA_ROUTINE_FRAMES")
+        run = subprocess.run(args, capture_output=True, timeout=300 if recording else 100, env=env)
         self.assertEqual(run.returncode, 0, (run.stdout,run.stderr))
         print(run.stdout.decode(errors="replace"))
 
@@ -90,6 +92,21 @@ class RuntimeTests(unittest.TestCase):
 
     def test_room_album(self):
         self.check_runtime("room-album")
+
+    def test_room_wardrobe(self):
+        self.check_runtime("room-wardrobe")
+
+    def test_room_furniture(self):
+        self.check_runtime("room-furniture")
+
+    def test_pet_life(self):
+        self.check_runtime("pet-life")
+
+    def test_room_life(self):
+        self.check_runtime("room-life")
+
+    def test_room_design(self):
+        self.check_runtime("room-design")
 
     def test_room_scene(self):
         self.check_runtime("room")

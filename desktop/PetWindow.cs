@@ -21,6 +21,11 @@ namespace XiaobaDesktop
     internal sealed partial class PetWindow : Window
     {
         private readonly Dictionary<string, Animation> motions = Animation.Load();
+        private PetWardrobe clothes;
+        private readonly DayRoutine desktopLife=new DayRoutine();
+        private bool waitingForUnlock;
+        private Animation IdleLook { get { return clothes==null ? motions["idle"] : clothes.DressedIdle(); } }
+        private BitmapSource Dress(BitmapSource frame) { return clothes==null ? frame : clothes.Dressed(frame); }
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Image character = new Image();
         private BitmapSource[] waveEntry;
@@ -65,7 +70,7 @@ namespace XiaobaDesktop
         private readonly Random random = new Random();
         private readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
         private readonly string position = Path.Combine(Messages.Home, "position.txt");
-        private readonly string[] idleGestures = { "fishing", "waving", "nap", "running", "jumping", "waiting", "review", "study", "tea" };
+        private readonly string[] idleGestures = { "fishing", "waving", "nap", "write", "stretch", "groom", "study", "tea" };
         private string motion = "waving";
         private long started, nextPoll, nextGesture, dismissAt;
         private int gesture = -1;
@@ -85,6 +90,8 @@ namespace XiaobaDesktop
         {
             context = new DesktopContext(options, DesktopSignals.Sample);
             companion.Assistant.ApplyTo(context);
+            int look=new RoomStyle().Saved.Outfit;
+            if (look!=0) clothes=new PetWardrobe(look,motions);
             signals = playSignals;
             recall = recallEvent;
             showCenter = centerEvent;
@@ -208,7 +215,7 @@ namespace XiaobaDesktop
             if (recent != null) recent.Close();
             if (desk == null)
             {
-                desk = new CompanionWindow(companion, motions["idle"].Frames[0], CompanionChanged,
+                desk = new CompanionWindow(companion, Dress(motions["idle"].Frames[0]), CompanionChanged,
                     MarkRead, AfterRead, context, chats, motions);
                 desk.Closed += delegate { desk = null; };
             }
@@ -238,6 +245,15 @@ namespace XiaobaDesktop
 
         private void CompanionChanged(string action)
         {
+            if (action=="wardrobe")
+            {
+                int look=desk.SavedOutfit;
+                clothes=look==0 ? null : new PetWardrobe(look,motions);
+                if (motion=="idle") Play("idle");
+                else RenderMotion(this,EventArgs.Empty);
+                return;
+            }
+            if (Focusing) desktopLife.Cancel();
             ObserveContext();
             dirty = true;
             nextTick = 0;
@@ -252,6 +268,17 @@ namespace XiaobaDesktop
             bool muted = heldMail != null && !releaseAt.HasValue;
             var utc = DateTime.UtcNow;
             context.Observe(utc, now, Quiet);
+            if (context.Locked)
+            {
+                waitingForUnlock=true;
+                idleWake.Stop();
+                SetRendering(false);
+            }
+            else if (waitingForUnlock)
+            {
+                waitingForUnlock=false;
+                Play("idle");
+            }
             if (muted == context.Suppress) return;
             dirty = true;
             if (context.Suppress)
@@ -365,7 +392,7 @@ namespace XiaobaDesktop
                 trayArea = new Rect(transform.Transform(new Point(area.Left,area.Top)),transform.Transform(new Point(area.Right,area.Bottom)));
                 trayAnchor = new Rect(transform.Transform(new Point(cursor.X,cursor.Y)),new Size(1,1));
             }
-            var panel = new QuickPanel(options,motions["idle"].Frames[0],catches,QuickAction,
+            var panel = new QuickPanel(options,Dress(motions["idle"].Frames[0]),catches,QuickAction,
                 desk == null ? new RoomJournal().Nickname : desk.PetName) { Owner=this };
             quick = panel;
             panel.Closed += delegate { quick = null; dirty = true; };
@@ -560,7 +587,10 @@ namespace XiaobaDesktop
 
         private void ScheduleIdleFrame(long elapsed)
         {
+            if (waitingForUnlock) return;
             int delay = IdlePlayback.Delay(motions["idle"], elapsed);
+            if (desktopLife.Pending && nextGesture>started+elapsed)
+                delay=(int)Math.Min(delay,nextGesture-started-elapsed);
             // Dense sequences such as the blink stay synchronized to display refresh.
             // Held poses need no per-refresh callbacks.
             if (delay <= 24) { SetRendering(true); return; }
@@ -569,25 +599,28 @@ namespace XiaobaDesktop
             idleWake.Start();
         }
 
-        private void Play(string name)
+        private void Play(string name,bool scheduled=false)
         {
             if (closed) return;
+            if (!scheduled) desktopLife.Cancel();
             idleWake.Stop();
-            waveEntry = name == "waving" && motion == "idle" && character.Source != motions["idle"].Frames[0]
-                ? motions[name].WaveEntry((BitmapSource)character.Source) : null;
+            var previous=name=="waving" && motion=="idle" ? character.Source as BitmapSource : null;
+            if (previous!=null && clothes!=null) previous=clothes.Undressed(previous);
+            waveEntry=previous!=null && previous!=motions["idle"].Frames[0] ? motions[name].WaveEntry(previous) : null;
             motion = name;
             started = clock.ElapsedMilliseconds;
-            if (name == "idle") nextGesture = started + random.Next(16000, 31001);
+            if (name == "idle") nextGesture = started + (scheduled && desktopLife.Pending ?
+                (long)(desktopLife.Pause*1000) : random.Next(16000, 31001));
             bool scene = PetActivity.Duration(name) > 0;
             placement.Matrix = Animation.Rest;
             if (name == "pat") mood.Touch(started);
             activity.Visibility = scene ? Visibility.Visible : Visibility.Collapsed;
             character.Visibility = scene ? Visibility.Hidden : Visibility.Visible;
             AutomationProperties.SetItemStatus(character, name == "settle" ? "站稳" : Program.Actions[name]);
-            if (scene) activity.SetFrame(name, 0, motions["idle"], dragDirection);
-            else character.Source = waveEntry == null ? motions[name].Frames[0] : waveEntry[0];
+            if (scene) activity.SetFrame(name, 0, IdleLook, dragDirection);
+            else character.Source = Dress(waveEntry == null ? motions[name].Frames[0] : waveEntry[0]);
             if (name == "idle") ScheduleIdleFrame(0);
-            else SetRendering(true);
+            else SetRendering(!waitingForUnlock);
         }
 
         private Point ScreenPointer(MouseEventArgs e)
@@ -673,8 +706,12 @@ namespace XiaobaDesktop
             if (PetActivity.Duration(motion) > 0)
             {
                 double t = elapsed / 1000.0;
-                if (t >= PetActivity.Duration(motion)) Play("idle");
-                else activity.SetFrame(motion, t, motions["idle"], dragDirection);
+                if (t >= PetActivity.Duration(motion))
+                {
+                    bool follow=desktopLife.Pending && options.Automatic && !Quiet && !Focusing && !context.Suppress;
+                    Play("idle",follow);
+                }
+                else activity.SetFrame(motion, t, IdleLook, dragDirection);
                 return;
             }
             var animation = motions[motion];
@@ -688,8 +725,11 @@ namespace XiaobaDesktop
             if (motion == "idle" && options.Automatic && !Quiet && !Focusing && !context.Suppress && !pressed && bubble == null && recent == null &&
                 quick == null && now >= nextGesture)
             {
+                if (desktopLife.Pending) { Play(desktopLife.Continue(),true); return; }
+                int hour=DateTime.Now.Hour;
+                int period=hour<6 || hour>=19 ? 3 : hour<11 ? 0 : hour<17 ? 1 : 2;
                 string suggestion = mood.Suggest(now);
-                if (suggestion != null) { Play(suggestion); return; }
+                if (suggestion != null && (period!=3 || suggestion=="nap")) { Play(suggestion); return; }
                 // Visit the whole repertoire in a shuffled order, avoiding back-to-back repeats.
                 if (gesture < 0 || gesture == idleGestures.Length)
                 {
@@ -703,15 +743,15 @@ namespace XiaobaDesktop
                     gesture = 0;
                 }
                 var choice = idleGestures[gesture++];
-                if (currentMood == "困了" && (choice == "jumping" || choice == "running"))
-                    choice = "waiting";
-                Play(choice);
+                if (period==3 && (choice=="waving" || choice=="fishing")) choice="nap";
+                Play(desktopLife.Choose(period,false,false,false,choice),true);
                 return;
             }
             int index = (int)(frame % (dragging ? animation.LoopLength : animation.Frames.Length));
             if (waveEntry != null && index >= waveEntry.Length) waveEntry = null;
             var next = waveEntry == null ? animation.Frames[index] : waveEntry[index];
             if (motion == "jumping") placement.Matrix = animation.Placement(index);
+            next=Dress(next);
             if (character.Source != next) character.Source = next;
             if (motion == "idle") ScheduleIdleFrame(elapsed);
         }

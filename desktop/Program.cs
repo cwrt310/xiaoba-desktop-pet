@@ -10,7 +10,7 @@ using System.Windows;
 
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-preview.5")]
+[assembly: AssemblyInformationalVersion("2.0.0-preview.6")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -30,7 +30,9 @@ namespace XiaobaDesktop
         internal static readonly Dictionary<string, string> Actions = new Dictionary<string, string> {
             { "waving", "挥挥手" }, { "jumping", "跳一跳" }, { "fishing", "钓鱼" }, { "nap", "打个盹" },
             { "pat", "摸摸头" }, { "invite", "探头打招呼" },
-            { "study", "陪你写笔记" }, { "tea", "喝口热茶" },
+            { "study", "读一会儿书" }, { "tea", "喝口热茶" },
+            { "stretch", "伸懒腰" }, { "groom", "整理头发" }, { "write", "写笔记" },
+            { "rain", "听雨" }, { "catch", "展示小鱼" },
             { "running", "专心工作" }, { "waiting", "等一等" }, { "review", "检查成果" },
             { "failed", "有点委屈" }, { "running-left", "向左跑" }, { "running-right", "向右跑" }, { "idle", "休息" }
         };

@@ -29,11 +29,15 @@ def encode(data):
 
 FILES = {"room.json": encode(ROOM), "fishing.json": encode(FISH), "shoal.json": encode(SHOAL),
          "room-star-best.txt": b"99", "room-ribbon.txt": b"1"}
+STYLE = "room-style.txt"
+LOOK = b"1|32221"
+PWSH = shutil.which("pwsh.exe") or "powershell.exe"
 
 
-def package(files, suffix=b""):
-    raw = b"XIAOBA01"
-    for name in FILES:
+def package(files, suffix=b"", version=None):
+    styled = STYLE in files
+    raw = version or (b"XIAOBA02" if styled else b"XIAOBA01")
+    for name in [*FILES, STYLE] if styled else FILES:
         data = files.get(name, b"")
         raw += struct.pack("<i", len(data)) + data
     raw += suffix
@@ -110,7 +114,7 @@ class TransferTests(unittest.TestCase):
             (self.home / name).unlink()
         local = self.home / "room-star-best.txt"
         local.write_bytes(b"5")
-        self.transfer("Import", shell=shutil.which("pwsh.exe") or "powershell.exe")
+        self.transfer("Import", shell=PWSH)
         self.assertEqual({name: (self.home / name).read_bytes() for name in FILES}, FILES)
         before, = self.home.glob("before-import-*.xiaoba")
         self.assertEqual(before.read_bytes(), package({local.name: b"5"}))
@@ -118,6 +122,55 @@ class TransferTests(unittest.TestCase):
         self.assertEqual(local.read_bytes(), b"5")
         self.assertEqual((self.home / "shoal.json").read_bytes(), FILES["shoal.json"])
         self.assertEqual(private.read_bytes(), b"not for transfer")
+
+    def test_style_roundtrip_and_legacy_restore(self):
+        contents = {**FILES, STYLE: LOOK}
+        for name, data in contents.items():
+            (self.home / name).write_bytes(data)
+        self.transfer("Export", shell=PWSH)
+        self.assertEqual(self.pack.read_bytes(), package(contents))
+        for name in contents:
+            (self.home / name).unlink()
+        self.transfer("Import")
+        self.assertEqual({name: (self.home / name).read_bytes() for name in contents}, contents)
+
+        # A five-slot package changes only its populated slots. Back up the
+        # entire local profile, including the style that came from v2.
+        self.pack.write_bytes(package({"room-ribbon.txt": b"0"}))
+        self.transfer("Import", shell=PWSH)
+        before, = self.home.glob("before-import-*.xiaoba")
+        self.assertEqual(before.read_bytes(), package(contents))
+        self.assertEqual((self.home / STYLE).read_bytes(), LOOK)
+        self.assertEqual((self.home / "room-ribbon.txt").read_bytes(), b"0")
+
+        self.pack.write_bytes(package({STYLE: b"1|00000"}))
+        self.transfer("Import")
+        self.assertEqual((self.home / STYLE).read_bytes(), b"1|00000")
+        self.assertEqual((self.home / "room-ribbon.txt").read_bytes(), b"0")
+        self.assertEqual((self.home / "room.json").read_bytes(), FILES["room.json"])
+
+    def test_style_reject_invalid(self):
+        local = self.home / STYLE
+        local.write_bytes(LOOK)
+        # These packages have a valid digest. Reject malformed contents before
+        # making a backup or modifying any earlier slot.
+        bad = [package({"room-ribbon.txt": b"1", STYLE: value}) for value in (
+            b"2|00000", b"1|40000", b"1|03000", b"1|00300", b"1|00030", b"1|00002",
+            b"1|123", b"1|0000\n", b"1|0000\xff", b"\xef\xbb\xbf"+LOOK)]
+        bad.extend([package({STYLE: LOOK}, version=b"XIAOBA01"),
+                    package(FILES, version=b"XIAOBA02"),
+                    package({STYLE: LOOK}, version=b"XIAOBA03"),
+                    package({STYLE: LOOK}, suffix=b"\x00")])
+        for index, raw in enumerate(bad):
+            with self.subTest(index=index):
+                self.pack.write_bytes(raw)
+                self.transfer("Import", False, shell=PWSH if index % 2 else "powershell.exe")
+                self.assertEqual(list(self.home.iterdir()), [local])
+                self.assertEqual(local.read_bytes(), LOOK)
+        self.pack.unlink()
+        local.write_bytes(b"1|00003")
+        self.transfer("Export", False)
+        self.assertFalse(self.pack.exists())
 
     def test_reject_invalid(self):
         local = self.home / "room-ribbon.txt"
@@ -135,16 +188,40 @@ class TransferTests(unittest.TestCase):
             self.assertEqual(local.read_bytes(), b"0")
 
     def test_rollback(self):
-        self.pack.write_bytes(package(FILES))
+        self.pack.write_bytes(package({**FILES, STYLE: LOOK}))
         local = self.home / "room.json"
         original = encode(dict(ROOM, Nickname="旧名"))
         local.write_bytes(original)
+        style = self.home / STYLE
+        style.write_bytes(b"1|10110")
         marker = "$done.Push($key)"
         self.assertEqual(self.src.count(marker), 1)
-        self.script.write_text(self.src.replace(marker, marker + "\nif ($done.Count -eq 2) { throw 'stop' }"),
+        self.script.write_text(self.src.replace(marker, marker + "\nif ($done.Count -eq 6) { throw 'stop' }"),
                                encoding="utf-8-sig")
         self.transfer("Import", False)
         before, = self.home.glob("before-import-*.xiaoba")
-        self.assertEqual(set(self.home.iterdir()), {before, local})
+        self.assertEqual(set(self.home.iterdir()), {before, local, style})
         self.assertEqual(local.read_bytes(), original)
-        self.assertEqual(before.read_bytes(), package({local.name: original}))
+        self.assertEqual(style.read_bytes(), b"1|10110")
+        self.assertEqual(before.read_bytes(), package({local.name: original, STYLE: b"1|10110"}))
+
+    def test_rollback_failure_keeps_recovery_copy(self):
+        style = self.home / STYLE
+        style.write_bytes(b"1|00000")
+        self.pack.write_bytes(package({"room-ribbon.txt": b"1", STYLE: LOOK}))
+        marker = "$done.Push($key)"
+        rollback = '[IO.File]::Replace("$file.$id.old",$file,"$file.$id.tmp")'
+        self.assertEqual(self.src.count(rollback), 1)
+        fault = self.src.replace(marker, marker + "\nif ($done.Count -eq 2) { throw 'stop' }")
+        fault = fault.replace(rollback, "throw 'blocked'")
+        self.script.write_text(fault, encoding="utf-8-sig")
+        self.transfer("Import", False, shell=PWSH)
+        before, = self.home.glob("before-import-*.xiaoba")
+        old, = self.home.glob(STYLE+".*.old")
+        self.assertEqual(set(self.home.iterdir()), {before, style, old})
+        self.assertEqual(before.read_bytes(), package({STYLE: b"1|00000"}))
+        self.assertEqual(old.read_bytes(), b"1|00000")
+        self.assertEqual(style.read_bytes(), LOOK)
+        self.script.write_text(self.src, encoding="utf-8-sig")
+        self.transfer("Import", path=before)
+        self.assertEqual(style.read_bytes(), b"1|00000")

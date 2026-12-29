@@ -10,6 +10,7 @@ namespace XiaobaDesktop
         internal readonly PetOptions Options;
         internal bool Suppress { get; private set; }
         internal bool Away { get; private set; }
+        internal bool Locked { get; private set; }
         internal string Description { get; private set; }
         internal string Reason { get; private set; }
         private bool skipReport;
@@ -31,7 +32,7 @@ namespace XiaobaDesktop
         private void Reset()
         {
             generation++;
-            Suppress = Away = false;
+            Suppress = Away = Locked = false;
             skipReport = false;
             clearSince = -1;
             reportStart = null;
@@ -86,6 +87,7 @@ namespace XiaobaDesktop
                 return;
             }
             var signal = sample();
+            Locked=signal.Locked;
             Description = signal.Description;
             bool busy = signal.NotificationKnown && !signal.CanNotify;
             bool idle = signal.IdleKnown && signal.IdleSeconds >= 60 * Options.AwayMinutes;

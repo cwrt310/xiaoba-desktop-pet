@@ -7,7 +7,7 @@ $interactive = $PSBoundParameters.Count -eq 0
 $profileDir = [IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'XiaobaDesktop')
 $channel = 'Local\XiaobaDesktop-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
-# v1 固定顺序，每项为 Int32 小端字节数（0 表示缺省）和原始内容，末尾为整个正文的 SHA-256。
+# 每项为 Int32 小端字节数（0 表示缺省）和原始内容，末尾为整个正文的 SHA-256。
 # 包里没有路径、压缩数据或需要执行的代码。
 $limits = [ordered]@{
     'room.json' = 2MB
@@ -16,7 +16,10 @@ $limits = [ordered]@{
     'room-star-best.txt' = 3
     'room-ribbon.txt' = 1
 }
-$magic = [Text.Encoding]::ASCII.GetBytes('XIAOBA01')
+# v2 只在末尾新增外观。没有外观的存档仍按旧顺序打包，便于旧版工具读取。
+$v1Keys = @($limits.Keys)
+$limits['room-style.txt'] = 7
+$v2Keys = @($limits.Keys)
 
 function Assert-LocalPath([string]$file) {
     if ($file -notmatch '^[a-z]:\\' -or $file.Substring(2) -match '[:/*?"<>|\x00-\x1f]' -or
@@ -195,6 +198,11 @@ function Assert-Progress($key, [byte[]]$bytes) {
             if ($text -cnotmatch '\A[01]\z') { throw '丝带记录无效' }
             return
         }
+        if ($key -eq 'room-style.txt') {
+            # 与 RoomDesign.Decode 一致。七个 ASCII 字节，不能带 BOM 或换行。
+            if ($bytes.Length -ne 7 -or $text -cnotmatch '\A1\|[0-3][0-2]{3}[01]\z') { throw '小屋外观无效' }
+            return
+        }
         if ($key -ne 'shoal.json') { $text = $text.TrimStart([char]0xfeff) }
         if (!$text.TrimStart().StartsWith('{')) { throw 'JSON 格式无效' }
         $quotas = [Xml.XmlDictionaryReaderQuotas]::new()
@@ -241,8 +249,15 @@ function Save-Package($files, $file) {
     $writer = [IO.BinaryWriter]::new($buffer)
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        $writer.Write($magic)
-        foreach ($key in $limits.Keys) {
+        if ($files.ContainsKey('room-style.txt')) {
+            $version = 'XIAOBA02'
+            $keys = $v2Keys
+        } else {
+            $version = 'XIAOBA01'
+            $keys = $v1Keys
+        }
+        $writer.Write([Text.Encoding]::ASCII.GetBytes($version))
+        foreach ($key in $keys) {
             $writer.Write([int]$files[$key].Length)
             if ($files[$key]) { $writer.Write($files[$key]) }
         }
@@ -261,11 +276,13 @@ function Read-Package($file) {
     } finally { $sha.Dispose() }
     $reader = [IO.BinaryReader]::new([IO.MemoryStream]::new($bytes,0,$size))
     try {
-        if ([BitConverter]::ToString($reader.ReadBytes(8)) -cne [BitConverter]::ToString($magic)) {
-            throw '不支持此迁移包版本。'
+        switch -CaseSensitive ([Text.Encoding]::ASCII.GetString($reader.ReadBytes(8))) {
+            'XIAOBA01' { $keys = $v1Keys }
+            'XIAOBA02' { $keys = $v2Keys }
+            default { throw '不支持此迁移包版本。' }
         }
         $files = @{}
-        foreach ($key in $limits.Keys) {
+        foreach ($key in $keys) {
             $length = $reader.ReadInt32()
             if (!$length) { continue }
             if ($length -lt 0 -or $length -gt $limits[$key]) { throw "长度无效。$key" }
@@ -333,7 +350,7 @@ function Restore-Profile($old, $new) {
 function Invoke-Transfer {
     if ($interactive) {
         $choice = [Windows.Forms.MessageBox]::Show(
-            "请先退出小巴。选择「是」导出进度，选择「否」恢复进度。`n`n包含房间昵称和日记、钓鱼、鱼群、接星星纪录和丝带。请妥善保管迁移包。", '小巴 · 进度迁移','YesNoCancel','Question')
+            "请先退出小巴。选择「是」导出进度，选择「否」恢复进度。`n`n包含小屋昵称和日记、钓鱼、鱼群、接星星纪录、丝带，以及已保存的服装和小屋布置。请妥善保管迁移包。", '小巴 · 进度迁移','YesNoCancel','Question')
         if ($choice -eq 'Cancel') { return }
         if ($choice -eq 'Yes') {
             $Action = 'Export'
@@ -370,7 +387,8 @@ function Invoke-Transfer {
         if ($Action -eq 'Export') {
             if ([IO.File]::Exists($Path)) { throw '不会覆盖已有迁移包，请换一个文件名。' }
             Save-Package $old $Path
-            return "已导出 $($old.Count) 项进度。请将这个文件带到新电脑。`n$Path"
+            $tip = if ($old.ContainsKey('room-style.txt')) { '含小屋外观，请使用新版迁移工具恢复。' } else { '请将这个文件带到新电脑。' }
+            return "已导出 $($old.Count) 项进度。$tip`n$Path"
         }
         $note = Restore-Profile $old $incoming
         return "已恢复 $($incoming.Count) 项进度。可以重新启动小巴了。`n$note"

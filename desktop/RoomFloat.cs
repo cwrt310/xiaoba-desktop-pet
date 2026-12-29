@@ -175,10 +175,11 @@ namespace XiaobaDesktop
             else if (readingDiary) ShowDiary();
             else if (editingRoom)
             {
-                if (!HasRoomDraft || MessageBox.Show(this,"放弃这次昵称和地毯修改吗？","返回小屋",
+                if (!HasRoomDraft || MessageBox.Show(this,"放弃这次昵称和装扮修改吗？","返回小屋",
                     MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
                     EndEdit();
             }
+            else if (dailyOpen) ShowDaily(false);
             else return false;
             return true;
         }

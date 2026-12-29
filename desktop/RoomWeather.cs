@@ -20,8 +20,13 @@ namespace XiaobaDesktop
             new LinearGradientBrush(Colors.White, Color.FromArgb(0, 71, 203, 255), 0),
             "M0,11 L22,0 1,12Z");
         private readonly RectangleGeometry sky = new RectangleGeometry(new Rect(249, 17, 88, 48));
+        private static readonly Geometry Panes = RainClip(false, false);
+        private static readonly Geometry Flags = RainClip(true, false);
+        private static readonly Geometry Crane = RainClip(true, true);
+        private static readonly Pen Mist = RainPen("74C3F1FF", .8), Raindrop = RainPen("CAEFFBFF", 1.05);
         private int period, level;
         private double time;
+        internal bool Rainy { get; set; }
 
         internal RoomWeather()
         {
@@ -58,6 +63,28 @@ namespace XiaobaDesktop
             return image;
         }
 
+        private static Pen RainPen(string color, double width)
+        {
+            var pen = new Pen(Ink(color), width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            pen.Freeze();
+            return pen;
+        }
+
+        // Rain sits behind the mullions, cup, curtains and optional decorations.
+        // Build these clips once, outside the room's animation loop.
+        private static Geometry RainClip(bool flags, bool crane)
+        {
+            Geometry area = Geometry.Parse("M232,17 H241 V115 H200 V90 Q224,60 232,17Z " +
+                "M248,17 H337 V158 H248Z M344,17 H352 Q361,60 384,90 V158 H344Z");
+            if (flags) area = new CombinedGeometry(GeometryCombineMode.Intersect, area,
+                new RectangleGeometry(new Rect(190, 40, 205, 118)));
+            if (crane) area = new CombinedGeometry(GeometryCombineMode.Exclude, area,
+                Geometry.Parse("M330,69 L343,60 352,38 H363 L367,66 384,61 369,90 382,101 " +
+                    "366,99 363,118 H353 V94 H338Z"));
+            area.Freeze();
+            return area;
+        }
+
         private static Drawing MakeBoat()
         {
             // Local origin at the waterline below the mast.
@@ -76,6 +103,12 @@ namespace XiaobaDesktop
 
         protected override void OnRender(DrawingContext d)
         {
+            if (Rainy)
+            {
+                Sailing(d);
+                Drizzle(d);
+                return;
+            }
             if (period == 3) Night(d);
             else Day(d);
 
@@ -90,6 +123,27 @@ namespace XiaobaDesktop
             Glint(d, sun - 3, 141, 3.1, 2 + time * 1.7);
             Glint(d, 358, 136, 2.8, 4 + time * 1.9);
             Sailing(d);
+        }
+
+        private void Drizzle(DrawingContext d)
+        {
+            d.PushClip(level == 0 ? Panes : level >= 3 ? Crane : Flags);
+            for (int i = 0; i < 68; i++)
+            {
+                double y = (time * (56 + i * 29 % 59) + i * 101) % 168;
+                double x = 207 + i * 73 % 198 - .18 * y;
+                double length = 4 + i * 13 % 8;
+                d.DrawLine(i % 3 == 0 ? Raindrop : Mist, new Point(x, y), new Point(x - .18 * length, y + length));
+            }
+            for (int i = 0; i < 9; i++)
+            {
+                double t = (time * .82 + i * .41) % 1;
+                double r = 1 + 6 * t;
+                d.PushOpacity((1 - t) * .9);
+                d.DrawEllipse(null, Raindrop, new Point(252 + i * 53 % 127, 120 + i * 13 % 36), r, r * .29);
+                d.Pop();
+            }
+            d.Pop();
         }
 
         private void Day(DrawingContext d)

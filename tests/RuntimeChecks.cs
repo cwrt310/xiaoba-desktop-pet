@@ -48,6 +48,11 @@ internal static class RuntimeChecks
             else if (args[0] == "room-journal") RoomJournalChecks.Run();
             else if (args[0] == "room-postcard") RoomPostcardChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-album") RoomAlbumChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-wardrobe") RoomWardrobeChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-furniture") RoomFurnitureChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "pet-life") PetLifeChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-life") RoomLifeChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-design") RoomDesignChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-placement") RoomPlacementChecks.Run();
             else if (args[0] == "room-routine") RoomRoutineChecks.Run();
             else if (args[0] == "room-star-score") RoomStarScoreChecks.Run();

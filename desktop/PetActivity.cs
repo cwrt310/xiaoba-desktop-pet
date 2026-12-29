@@ -35,12 +35,13 @@ namespace XiaobaDesktop
     }
 
     // All scenes share the pet's 100 x 108 DIP viewport.
-    internal sealed class PetActivity : FrameworkElement
+    internal sealed partial class PetActivity : FrameworkElement
     {
         private const double FishingSeconds = 8.1, NapSeconds = 7.6;
         private const double StudySeconds = 6.8, TeaSeconds = 5.8;
         private const double BiteStart = 2.8, BiteEnd = 4.35;
         private double? caughtAt;
+        internal bool HideBitePrompt { get; set; }
         private bool asleep;
         private string scene;
         private double releaseDirection;
@@ -70,7 +71,6 @@ namespace XiaobaDesktop
         private static readonly Pen HandEdge = new Pen(Brushes.RosyBrown, .8);
         private static readonly Brush Porcelain = new LinearGradientBrush(Colors.LightSkyBlue, Colors.RoyalBlue, 55);
         private static readonly Brush Cuff = new LinearGradientBrush(Colors.White, Colors.LightSteelBlue, 80);
-        private static readonly Pen Sleeve = new Pen(Cuff, 5.5) { StartLineCap = PenLineCap.Round };
         private static readonly Geometry BodyClip = new RectangleGeometry(new Rect(0, 43, 100, 65));
         private static readonly Brush ShoulderFade = new LinearGradientBrush(Colors.Black, Colors.Transparent,
             new Point(0, 43), new Point(0, 51)) { MappingMode = BrushMappingMode.Absolute };
@@ -79,6 +79,9 @@ namespace XiaobaDesktop
         private static readonly Geometry Paper = Geometry.Parse(
             "M30,54 Q40,52 50,56 Q60,52 70,54 L72,69 Q61,67 50,71 Q39,67 28,69 Z");
         private static readonly Geometry Bookmark = Geometry.Parse("M61,67 L65,67 66,75 63.5,73 62,75 Z");
+        private static readonly Geometry BookLeft = new RectangleGeometry(new Rect(24, 51, 26, 25));
+        private static readonly Geometry BookRight = new RectangleGeometry(new Rect(50, 51, 26, 25));
+        private static readonly Geometry BookBack = Geometry.Parse("M50,56 Q60,52 71,55 L74,71 Q62,69 50,73 Z");
         private static readonly Geometry Pencil = Geometry.Parse("M0,0 L-1.65,-4 V-19 H1.65 V-4 Z");
         private static readonly Geometry Cup = Geometry.Parse("M-8,0 Q-8,14 -4,14 H4 Q8,14 8,0 Z");
         private static readonly Geometry Handle = Geometry.Parse("M7,3 C16,-1 14,10 6,10");
@@ -96,6 +99,11 @@ namespace XiaobaDesktop
                 case "nap": return NapSeconds;
                 case "fishing": return FishingSeconds;
                 case "study": return StudySeconds;
+                case "stretch": return 5.6;
+                case "groom": return 4.8;
+                case "rain": return 6.4;
+                case "catch": return 4.6;
+                case "write": return 6.2;
                 case "tea": return TeaSeconds;
                 case "pat": return 2.35;
                 case "invite": return 3.3;
@@ -129,7 +137,13 @@ namespace XiaobaDesktop
                 : seconds * 1000;
             if (name == "pat") ms = 2200 + 320 * Ease((Math.Min(seconds, Duration(name) - seconds) - .18) / .43);
             if (name == "invite") ms = seconds * 1300;
-            if (name == "study") ms = seconds / StudySeconds * idle.Interval * (idle.Frames.Length - 1);
+            if (name == "study" || name == "write" || name == "rain" || name == "catch" || name == "groom")
+                ms = Math.Min(1, Math.Max(0, seconds / Duration(name))) * idle.Interval * (idle.Frames.Length - 1);
+            if (name == "stretch")
+            {
+                // A long blink over the top of the stretch, then a slower exhale.
+                ms = 2520 * Ease(seconds / 1.8) * Ease((Duration(name) - seconds) / 2.1);
+            }
             if (name == "tea")
             {
                 // Close the eyes just as the rim reaches the lips, then open them on the way down.
@@ -150,6 +164,11 @@ namespace XiaobaDesktop
         {
             if (pose == null) return;
             if (scene == "study") { DrawStudy(dc); return; }
+            if (scene == "stretch" || scene == "groom" || scene == "rain" || scene == "catch" || scene == "write")
+            {
+                DrawLife(dc);
+                return;
+            }
             if (scene == "tea") { DrawTea(dc); return; }
             if (scene == "pat" || scene == "invite" || scene == "settle")
             {
@@ -230,7 +249,8 @@ namespace XiaobaDesktop
 
         private void DrawStudy(DrawingContext dc)
         {
-            double show = Ease(time / .65) * Ease((StudySeconds - time) / .72);
+            double show = Ease(time / .65) * Ease((StudySeconds - time) / .46);
+            double close = Ease((time - 5.86) / .56);
             double first = Ease((time - 1.05) / 2.05), second = Ease((time - 3.93) / 1.65);
             double change = Ease((time - 3.1) / .83);
             double finish = Ease((time - 5.58) / .54);
@@ -240,35 +260,68 @@ namespace XiaobaDesktop
             if (show == 0) return;
 
             dc.PushOpacity(show);
-            dc.PushTransform(new TranslateTransform(0, 6 * (1 - show)));
-            dc.DrawEllipse(Cuff, Outline, new Point(68, 61), 5, 5.5);
+            // The right hand follows the fore-edge all the way over the spine.
+            double spread = Math.Cos(Math.PI * close);
+            double arc = Math.Sin(Math.PI * close);
+            Point hand = new Point(50 + 19.5 * spread, 61 - 5 * arc);
+            Vector offset = new Vector(10 * close, 6 * (1 - show) + 2 * close);
+            Arm(dc, 1, hand + offset + new Vector(2, 1), -155, false);
+            dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
+            // One pass for the open book. Split the pages only during the fold.
+            if (close>0) dc.PushClip(BookLeft);
             dc.DrawGeometry(Porcelain, Outline, Cover);
             dc.DrawGeometry(Brushes.Ivory, Fold, Paper);
-            dc.DrawGeometry(Brushes.LightCoral, null, Bookmark);
-            dc.DrawLine(Fold, new Point(50, 56), new Point(50, 71));
-            for (int i = 0; i < 3; ++i)
+            if (close>0) dc.Pop();
+            Point a = Write(dc, 58, first);
+            Point b = Write(dc, 63, second);
+            if (Math.Abs(spread) > .01)
             {
-                double y = 58 + 3.6 * i;
-                dc.DrawEllipse(Brushes.Coral, null, new Point(54, y + .4), .85, .85);
-                dc.DrawLine(Fold, new Point(56.5, y), new Point(i == 2 ? 62 : 65, y - .7));
+                if (close>0) dc.PushTransform(new ScaleTransform(spread, 1, 50, 56));
+                if (spread > 0)
+                {
+                    if (close>0)
+                    {
+                        dc.PushClip(BookRight);
+                        dc.DrawGeometry(Porcelain, Outline, Cover);
+                        dc.DrawGeometry(Brushes.Ivory, Fold, Paper);
+                    }
+                    dc.DrawGeometry(Brushes.LightCoral, null, Bookmark);
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        double y = 58 + 3.6 * i;
+                        dc.DrawEllipse(Brushes.Coral, null, new Point(54, y + .4), .85, .85);
+                        dc.DrawLine(Fold, new Point(56.5, y), new Point(i == 2 ? 62 : 65, y - .7));
+                    }
+                    if (close>0) dc.Pop();
+                }
+                else
+                {
+                    dc.DrawGeometry(Brushes.LightCoral, null, Bookmark);
+                    dc.DrawGeometry(Porcelain, Outline, BookBack);
+                    dc.DrawRoundedRectangle(null, Gold, new Rect(54, 57, 14, 11), 2, 2);
+                    dc.PushTransform(new TranslateTransform(61, 56));
+                    dc.DrawGeometry(Brushes.LemonChiffon, null, Moon);
+                    dc.Pop();
+                }
+                if (close>0) dc.Pop();
             }
-            dc.DrawEllipse(Brushes.SeaShell, HandEdge, new Point(69.5, 61), 2.5, 3.1);
+            dc.DrawLine(Fold, new Point(50, 56), new Point(50, 71));
+            dc.DrawEllipse(Brushes.SeaShell, HandEdge, hand, 2.5, 3.1);
 
             // The tip follows the same curve as the ink. Lift clear of the page
             // on the return stroke and pause briefly to read the finished line.
-            Point a = Write(dc, 58, first);
-            Point b = Write(dc, 63, second);
-            double x = a.X + (b.X - a.X) * change - 13 * finish;
+            double x = a.X + (b.X - a.X) * change - 13 * finish - 7 * close;
             double yTip = a.Y + (b.Y - a.Y) * change - 4.5 * raise - 4 * finish;
             var tilt = new RotateTransform(-41 - 12 * raise - 5 * Math.Sin(22 * (first + second)));
             Point wrist = tilt.Transform(new Point(-3.7, -7));
-            dc.DrawLine(Sleeve, new Point(32, 60), new Point(x + wrist.X, yTip + wrist.Y));
+            dc.Pop();
+            Arm(dc, -1, new Point(x + wrist.X, yTip + wrist.Y) + offset, -158, false);
+            dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
             dc.PushTransform(new TranslateTransform(x, yTip));
             dc.PushTransform(tilt);
             dc.DrawGeometry(Brushes.Wheat, Outline, Pencil);
             dc.DrawRectangle(Brushes.Orange, null, new Rect(-1.15, -16, 2.3, 12));
             dc.DrawRectangle(Brushes.LightCoral, null, new Rect(-1.15, -18.5, 2.3, 2.6));
-            dc.DrawEllipse(Cuff, Outline, new Point(-3.7, -7), 3.4, 4.4);
             dc.DrawEllipse(Brushes.SeaShell, HandEdge, new Point(-1.2, -7), 2.3, 2.8);
             dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
         }
@@ -342,7 +395,7 @@ namespace XiaobaDesktop
             dc.DrawEllipse(Brushes.WhiteSmoke, null, new Point(floatAt.X, floatAt.Y + 1), 1.8, 1.4);
             double age = caughtAt.HasValue ? time - caughtAt.Value : 0;
             double glow = Ease(age / .2);
-            if (CanCatch(time) && glow < 1)
+            if (!HideBitePrompt && CanCatch(time) && glow < 1)
             {
                 double hint = Ease((time - BiteStart) / .13) * Ease((BiteEnd - time) / .13);
                 dc.PushOpacity(hint * (1 - glow));

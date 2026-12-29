@@ -2,7 +2,7 @@
 
 这是一份自愿填写的试用单。小巴不会自动收集这些答案。可以只写一句最想保留的体验，或一个最想解决的问题。无需提交真实消息、昵称、桌面截图或本地存档。
 
-[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.5/Xiaoba-v2.0.0-preview.5-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.6/Xiaoba-v2.0.0-preview.6-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
 | 什么时候 | 试试看 | 记下一个感受 |
 | --- | --- | --- |
@@ -12,6 +12,9 @@
 | 第七天 | 回看日记和房间里的变化，决定是否继续留下小巴。 | 想留下的一个细节是什么？最想关掉的功能是什么？ |
 
 ## 可选的额外体验
+
+- 点「日常 → 读书小憩」，试着在合书前叫小巴过来。哪一段感觉突然或等得太久？
+- 试穿新衣、移动鱼缸，撤销一步，再保存。重新打开小屋，看看桌面上的衣服和鱼缸位置是否符合预期。
 
 - 点小屋顶部的「相伴 N 天」，看看第一张照片。隔几天回来，还能找到上次的照片吗？如果已经到第 3 天，试试「送心心」。
 - 在「感知与记忆 → 小巴助手」只开今日简报。今天最想先处理的消息在前三条里吗？关掉权限后，页面变化符合预期吗？

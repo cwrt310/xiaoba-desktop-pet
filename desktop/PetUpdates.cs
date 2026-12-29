@@ -38,7 +38,7 @@ namespace XiaobaDesktop
         {
             Busy = false;
             Available = release;
-            Status = release == null ? "已是最新版" : "";
+            Status = release == null ? (Program.DisplayVersion.Contains("-preview.") ? "暂无更高的正式版，保留当前预览版" : "已是最新版") : "";
             Pending = remind && release != null && release.Version != offered;
             nextCheck = now + 24 * 60 * 60 * 1000;
         }

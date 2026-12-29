@@ -113,7 +113,7 @@ namespace XiaobaDesktop
             if (game.Jump>=0)
             {
                 int index=(int)Math.Round((frames.Frames.Length-1)*game.Jump);
-                sprite.Source=frames.Frames[index];
+                sprite.Source=Dressed(frames.Frames[index]);
                 // Remove the margin reserved for the standalone window. Keep
                 // the original jump poses and their registered foot positions.
                 var matrix=frames.Placement(index);
@@ -128,7 +128,7 @@ namespace XiaobaDesktop
             {
                 int index=game.Running ? (int)(Math.Abs(game.Distance)/170*frames.LoopLength) :
                     (int)frames.FrameAt("idle",(long)(game.Clock*1000));
-                sprite.Source=frames.Frames[index%frames.LoopLength];
+                sprite.Source=Dressed(frames.Frames[index%frames.LoopLength]);
                 sprite.RenderTransform=Transform.Identity;
                 shadow.Opacity=1;
             }

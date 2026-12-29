@@ -27,6 +27,11 @@ namespace XiaobaDesktop
         private bool ended;
 
         private static readonly Dictionary<string, string> paths = new Dictionary<string, string> {
+            {"stretch","M3,4 Q12,19 21,4 M12,12 V21 M9,5 A3,3 0 1 0 15,5 A3,3 0 1 0 9,5"},
+            {"write","M4,16 L16,4 Q18,2 20,4 Q22,6 20,8 L8,20 L3,21 Z M14,6 L18,10 M13,21 H21"},
+            {"rain","M5,13 Q0,12 3,7 Q4,5 7,5 C10,-1 18,3 18,6 Q24,7 21,12 L19,13 H5 M8,16 L6,19 M13,16 L10,21 M18,16 L16,19"},
+            {"groom","M3,8 Q3,4 6,4 H20 V8 L12,9 V20 Q9,23 8,20 V10 H3 Z M5,10 V14 M14,13 L17,16 M17,13 L14,16"},
+            {"catch","M7,14 Q14,3 22,14 Q13,25 7,14 L2,10 V18 Z M17,13 V14 M12,3 L13,6 M7,6 L4,4 M18,6 L20,3"},
             {"room","M2,11 L12,3 L22,11 M5,9 V20 H19 V9 M10,20 V14 H14 V20 M16,6 V3 H19 V9"},
             {"tank","M3,5 H21 M5,5 C-1,14 5,20 8,20 H16 C19,20 25,14 19,5 M4,10 Q8,8 12,10 Q16,12 20,10 M11,16 Q12,12 16,13 Q15,17 11,16 Z M8,14 L11,16 9,18"},
             {"lake","M8,5 H16 Q20,5 21,10 L22,16 C23,21 19,21 17,18 L15,15 H9 L7,18 C5,21 1,21 2,16 L3,10 Q4,5 8,5 Z M6,10 H10 M8,8 V12 M15,11 v.4 M18,9 v.4"},
@@ -244,7 +249,8 @@ namespace XiaobaDesktop
             Wire("CheckUpdate",delegate { run("checkUpdate"); });
             Wire("InstallUpdate",delegate { run("installUpdate"); });
             Wire("OverviewUpdate",delegate { run("installUpdate"); });
-            Get<TextBlock>("CurrentVersion").Text="当前版本 "+Program.DisplayVersion;
+            Get<TextBlock>("CurrentVersion").Text=(Program.DisplayVersion.Contains("-preview.") ? "预览版 " : "正式版 ")+Program.DisplayVersion;
+            Get<Button>("CheckUpdate").ToolTip="只检查更新的正式版本，预览版请从 GitHub 发行页下载。";
             Wire("ExitPet",delegate { Choose("exit"); });
             Wire("RecallPet",delegate { Choose("recall"); });
             var tools=Get<UniformGrid>("Tools").Children;
@@ -260,7 +266,8 @@ namespace XiaobaDesktop
             foreach(var item in Program.Actions)
             {
                 var button=Tile(item.Key,item.Value,item.Key,"#4163BF","#F5F8FF",true);
-                button.Height=32;
+                button.Height=29;
+                button.Margin=new Thickness(2,1,2,1);
                 Get<UniformGrid>("Activities").Children.Add(button);
             }
             Toggle("auto","空闲时自己玩");

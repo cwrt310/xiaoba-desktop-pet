@@ -10,21 +10,20 @@ namespace XiaobaDesktop
 {
     internal sealed partial class CompanionWindow
     {
-        private static readonly string[] Rugs={"星夜","薄荷叶","桃花"};
         private static readonly string[] Rewards={"窗边灯串","星星灯","纸鹤"};
         private readonly Stopwatch roomTimer=new Stopwatch();
+        private readonly Stopwatch effectTimer=new Stopwatch();
         private RoomJournal room;
         private RoomScene interior;
         private RoomJournal RoomData { get { return room ?? (room=new RoomJournal()); } }
         internal string PetName { get { return RoomData.Nickname; } }
-        private int rugChoice;
         private bool editingRoom, readingDiary, roomLive, resetRoom;
         private RoomDay lastDay;
         private string roomPhrase, roomFailure;
         private DateTime roomQuiet, nextQuietCheck;
         private bool HasRoomDraft
         {
-            get { return editingRoom && (rugChoice!=room.Rug || Part<TextBox>("RoomName").Text!=PetName); }
+            get { return editingRoom && (!previewDesign.Equals(OriginalDesign()) || Part<TextBox>("RoomName").Text!=PetName); }
         }
 
         private void InitRoom()
@@ -33,6 +32,7 @@ namespace XiaobaDesktop
             InitRoomTimers();
             InitToss();
             InitAlbum();
+            InitDesign();
             RoomButton("RoomPat","pat","摸头");
             RoomButton("RoomWave","waving","挥手");
             RoomButton("RoomTea","tea","喝茶");
@@ -49,11 +49,6 @@ namespace XiaobaDesktop
             ClickOn("RoomCancel",EndEdit);
             ClickOn("RoomSave",SaveRoom);
             ClickOn("RoomClear",ClearRoom);
-            for(int i=0;i<Rugs.Length;i++)
-            {
-                int index=i;
-                ClickOn("Rug"+index,delegate { ChooseRug(index); });
-            }
             Activated+=delegate { SyncRoom(); UpdateRoom(DateTime.UtcNow); };
             Part<TextBox>("RoomName").TextChanged+=delegate {
                 if (editingRoom) Label("RoomEditNote","给她起个昵称，会显示在小屋和右键菜单。");
@@ -96,7 +91,7 @@ namespace XiaobaDesktop
         private void SyncRoom()
         {
             if (closed || current!=PanelPage.Room || !IsVisible || (!IsActive && !floating) ||
-                readingDiary || WindowState==WindowState.Minimized || interior==null ||
+                readingDiary || WindowState==WindowState.Minimized || interior==null || context.Locked ||
                 (!IsActive && (context.Away || interior.Playing)))
             {
                 StopRoom();
@@ -104,9 +99,9 @@ namespace XiaobaDesktop
             }
             if (roomLive) return;
             roomLive=true;
-            // Include time spent offscreen for transient effects only.
-            if (interior.Playing) roomTimer.Restart();
-            else roomTimer.Start();
+            // Keep the original lifetime for water and stars, without skipping poses on resume.
+            if (!effectTimer.IsRunning) effectTimer.Start();
+            roomTimer.Restart();
             CompositionTarget.Rendering+=RoomFrame;
         }
 
@@ -120,10 +115,11 @@ namespace XiaobaDesktop
         private void RoomFrame(object sender, EventArgs e)
         {
             double dt=roomTimer.Elapsed.TotalSeconds;
-            if (!roomLive || dt<(interior.Resting && !interior.Watering ? .065 : IsActive ? .014 : .031)) return;
+            if (!roomLive || dt<(interior.Resting && !interior.Watering ? .047 : IsActive ? .012 : .028)) return;
             roomTimer.Restart();
             if (interior.Playing && timerMenu!=TimerMenu.None) return;
-            interior.Advance(Math.Min(.1,dt),dt);
+            interior.Advance(Math.Min(.1,dt),effectTimer.Elapsed.TotalSeconds);
+            effectTimer.Restart();
             UpdateRoomLine();
         }
 
@@ -135,12 +131,18 @@ namespace XiaobaDesktop
             Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
             ShowPart("RoomFrame",!readingDiary);
             ShowPart("RoomLiving",!floating && !readingDiary && !editingRoom);
+            ShowPart("DailyMenu",!readingDiary && !editingRoom);
+            if (readingDiary || editingRoom) ShowDaily(false);
             ShowPart("RoomFloat",!readingDiary && !editingRoom);
             ShowPart("RoomEditor",editingRoom);
+            FitDesign();
+            ShowPart("DesignPreview",editingRoom);
+            ShowPart("RoomDecor",!editingRoom);
+            ShowPart("RoomLog",!editingRoom);
             ShowPart("RoomDiary",readingDiary);
             Part<Button>("RoomLog").Content=readingDiary ? "回小屋" : "日记";
             Part<Button>("RoomLog").IsEnabled=!editingRoom;
-            Part<Button>("RoomDecor").IsEnabled=!editingRoom && !RoomData.Unavailable;
+            Part<Button>("RoomDecor").IsEnabled=!editingRoom && !RoomData.Unavailable && !roomStyle.Unavailable;
             Part<Viewbox>("RoomFrame").IsHitTestVisible=!editingRoom;
             if (editingRoom)
             {
@@ -170,26 +172,13 @@ namespace XiaobaDesktop
 
         private void EditRoom()
         {
-            if (RoomData.Unavailable) return;
+            if (RoomData.Unavailable || roomStyle.Unavailable) return;
             resetRoom=false;
             readingDiary=false;
             editingRoom=true;
             Part<TextBox>("RoomName").Text=PetName;
-            Label("RoomEditNote","给她起个昵称，会显示在小屋和右键菜单。");
             ChangeRoomPage();
-            ChooseRug(room.Rug);
-        }
-
-        private void ChooseRug(int rug)
-        {
-            rugChoice=rug;
-            for (int i=0;i<Rugs.Length;i++)
-            {
-                var choice=Part<Button>("Rug"+i);
-                choice.Content=(i==rug ? "✓  " : "")+Rugs[i];
-                choice.BorderBrush=i==rug ? choice.Foreground : Brushes.Transparent;
-            }
-            UpdateRoom(DateTime.UtcNow);
+            StartDesign();
         }
 
         private void EndEdit()
@@ -203,20 +192,25 @@ namespace XiaobaDesktop
         {
             string name=Part<TextBox>("RoomName").Text.Trim();
             if (!RoomJournal.ValidName(name)) { Label("RoomEditNote","请填 1 至 12 个有效字符。"); return; }
-            if (!room.Customize(name,rugChoice)) { Label("RoomEditNote","没有保存成功，原文件已保留。"); return; }
+            int prior=SavedOutfit;
+            if (!roomStyle.Save(previewDesign,()=>room.Customize(name,previewDesign.Rug)))
+            { Label("RoomEditNote","保存失败，请检查文件权限或重新打开面板。"); return; }
             roomFailure=null;
             EndEdit();
+            if (prior!=SavedOutfit) RefreshOutfit();
         }
 
         private void ClearRoom()
         {
             if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录和小屋日记。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
                 "重置小屋",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
-            resetRoom=room.Reset();
+            int prior=SavedOutfit;
+            resetRoom=roomStyle.Save(new RoomDesign(),room.Reset,true);
             roomFailure=resetRoom ? null : "重置失败，之前的记录仍在。请稍后重试。";
             if (resetRoom)
             {
                 HideAlbum();
+                if (prior!=SavedOutfit) RefreshOutfit();
                 if (!SaveRibbon(false)) roomFailure="小屋已重置，发带偏好未能清除。";
                 interior.Learn(room.Days);
                 if (!interior.Score.Reset()) roomFailure="小屋已重置，传星纪录未能清除。";
@@ -275,23 +269,29 @@ namespace XiaobaDesktop
                     (action!=null || oldLevel!=data.Level || data.Stars-oldStars>1 || oldDays==data.TotalDays))
                     interior.Celebrate(data.Stars-oldStars,oldLevel!=data.Level ? Rewards[data.Level-1] : null);
             }
-            Part<Button>("RoomDecor").IsEnabled=!editingRoom && !data.Unavailable;
-            Part<Button>("RoomClear").IsEnabled=!data.Unavailable && (data.TotalDays>0 || interior.Score.Best>0);
-            interior.Configure(date.Hour,editingRoom ? rugChoice : data.Rug,data.Level,
-                context.Options.Automatic && !context.Suppress && roomQuiet<=utc,Companion.Focusing(model.Clock),
+            Part<Button>("RoomDecor").IsEnabled=!editingRoom && !data.Unavailable && !roomStyle.Unavailable;
+            Part<Button>("RoomClear").IsEnabled=!data.Unavailable && !roomStyle.Unavailable && (data.TotalDays>0 || interior.Score.Best>0);
+            var design=editingRoom ? previewDesign : roomStyle.Saved;
+            interior.SetOutfit(design.Outfit);
+            interior.SetFurniture(design.Desk,design.Tank,design.Light,design.Rain || interior.ListeningToRain);
+            interior.Configure(date.Hour,editingRoom ? design.Rug : data.Rug,data.Level,
+                !editingRoom && context.Options.Automatic && !context.Suppress && roomQuiet<=utc,Companion.Focusing(model.Clock),
                 model.Clock.Active && model.Clock.IsBreak && !model.Clock.Paused);
             interior.SetGrowth(data.Growth);
             interior.SetVisitDays(data.TotalDays);
             interior.ShowRibbon(ribbonOn && data.TotalDays>=7);
-            if (floating) SyncRoom();
+            SyncRoom();
             RefreshRoomTimer(utc);
             Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
             Part<Button>("VisitAlbum").IsEnabled=!editingRoom && data.TotalDays>0 && !data.Unavailable;
             Label("RoomDays","相伴 "+data.TotalDays+" 天"+(albumOpen ? "  ‹" : "  ›"));
             Label("RoomPeriod",new[]{"晨光","白天","黄昏","夜色"}[interior.Period]+"  ·  "+date.ToString("HH:mm"));
             if (floating) FloatStatus();
-            ShowPart("RoomError",!floating && (!data.Saved || roomFailure!=null || timerError!=null));
-            if (!data.Saved || roomFailure!=null || timerError!=null) Label("RoomError",timerError ?? roomFailure ?? "小屋记录暂时无法保存，原文件已保留。请稍后重新打开面板。");
+            var error=timerError ?? roomFailure ?? (roomStyle.Unavailable ?
+                "外观文件无法读取，已保留原件。请检查 room-style.txt 后重新打开面板。" :
+                data.Saved ? null : "小屋记录暂时无法保存，原文件已保留。请稍后重新打开面板。");
+            ShowPart("RoomError",!floating && error!=null);
+            if (error!=null) Label("RoomError",error);
             UpdateRoomLine();
             var day=data.Days.FirstOrDefault(d=>d.Date==date.Date);
             if (day==lastDay && day!=null) return;
@@ -321,6 +321,7 @@ namespace XiaobaDesktop
 
         private void UpdateRoomLine()
         {
+            RefreshChapter();
             if (interior.Playing) { DrawTossInfo(); return; }
             string key=interior.Walking ? "to-"+interior.Activity : interior.Activity;
             if (key=="pat" && interior.Pats>1) key="again";
@@ -337,6 +338,15 @@ namespace XiaobaDesktop
                 key=="greet" ? "接住啦，今天的心心送给你！" :
                 key=="waving" ? "嗨！从这里也能看见你呀。" :
                 key=="to-study" ? "我去书桌边翻翻上次读的那本书。" :
+                key=="to-write" ? "让我找支笔，记下刚才想到的事。" :
+                key=="to-fishing" ? "湖面冒泡泡了，去碰碰运气吧。" :
+                key=="to-rain" ? "听，窗外是不是下雨了？" :
+                key=="rain" ? "这颗雨滴绕了个弯，追上前面那一颗了。" :
+                key=="stretch" ? "伸个懒腰，肩膀也放松一下。" :
+                key=="groom" ? "咦，怎么又有一绺头发翘起来了？" :
+                key=="write" ? "嘘，让我把这一行写完。" :
+                key=="fishing" ? "鱼漂动了一下，再等等……" :
+                key=="catch" ? "看，它的尾巴像不像一颗星星？" :
                 key=="to-nap" ? "困啦，去床边眯一会儿。" :
                 key=="to-tea" ? "窗台的茶刚刚泡好。" :
                 key=="to-invite" ? "我来啦。" :

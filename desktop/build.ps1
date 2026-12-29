@@ -57,6 +57,7 @@ $sources += 'ShoalGame','ShoalJournal','ShoalBoard','FishGarden','Playroom'
 $sources += 'RoomArt','RoomScene','RoomPane','RoomJournal','RoomFloat','RoomPlacement','RoomWeather','RoomBed','RoomBloom','RoomFocus'
 $sources += 'RoomRoutine','RoomStarGame','RoomStarArt','RoomVolley','RoomStarScore'
 $sources += 'RoomKeepsakes','RoomAlbum','RoomPostcard'
+$sources += 'RoomWardrobe','RoomFurniture','PetLife','RoomLife','RoomDesign','RoomStyle'
 $sources += 'AssistantOptions','AssistantModel','AssistantPane','AssistantNotebook','BuildNotice','TodayBrief'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
@@ -67,6 +68,7 @@ if ($TestHarness) {
     $sources += 'RoomJournalChecks','RoomPlacementChecks','RoomRoutineChecks','RoomStarScoreChecks'
     $sources += 'AssistantChecks','AssistantModelChecks','BuildNoticeChecks','TodayBriefChecks'
     $sources += 'RoomPostcardChecks','RoomAlbumChecks'
+    $sources += 'RoomWardrobeChecks','RoomFurnitureChecks','PetLifeChecks','RoomLifeChecks','RoomDesignChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

@@ -59,6 +59,7 @@ $sources += 'RoomRoutine','RoomStarGame','RoomStarArt','RoomVolley','RoomStarSco
 $sources += 'RoomKeepsakes','RoomAlbum','RoomPostcard'
 $sources += 'RoomWardrobe','RoomFurniture','PetLife','RoomLife','RoomDesign','RoomStyle'
 $sources += 'RoomBounds','RoomLayers','RoomVisits','RoomDrag','RoomLayoutEditor'
+$sources += 'RoomHabits','RoomNature','RoomDelight','RoomPersonality','RoomBond'
 $sources += 'AssistantOptions','AssistantModel','AssistantPane','AssistantNotebook','BuildNotice','TodayBrief'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
@@ -71,6 +72,7 @@ if ($TestHarness) {
     $sources += 'RoomPostcardChecks','RoomAlbumChecks'
     $sources += 'RoomWardrobeChecks','RoomFurnitureChecks','PetLifeChecks','RoomLifeChecks','RoomDesignChecks'
     $sources += 'RoomDragChecks','RoomStyleChecks','RoomVisitsChecks'
+    $sources += 'RoomHabitsChecks','RoomNatureChecks','RoomDelightChecks','RoomBondChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

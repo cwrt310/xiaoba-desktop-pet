@@ -11,6 +11,7 @@ namespace XiaobaDesktop
     {
         internal void PoseForOutfit()
         {
+            ClearMoment();
             dayPlan.Cancel();
             EndFlowerPreview();
             if (Playing) EndGame();

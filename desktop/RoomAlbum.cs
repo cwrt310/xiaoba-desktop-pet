@@ -124,6 +124,7 @@ namespace XiaobaDesktop
                 "再来 "+(Dates[n]-room.TotalDays)+" 天解锁「"+Chapters[n]+"」。不用连续到访。");
             ShowPart("Album",albumOpen);
             ShowPart("DiaryIntro",!albumOpen);
+            ShowPart("BondPage",!albumOpen);
             ShowPart("RoomEntries",!albumOpen);
             ShowPart("DiaryFoot",!albumOpen);
             if (albumOpen) SelectPhoto(selectedDay);

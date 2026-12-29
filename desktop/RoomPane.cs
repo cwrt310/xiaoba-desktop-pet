@@ -32,6 +32,7 @@ namespace XiaobaDesktop
             InitRoomTimers();
             InitToss();
             InitAlbum();
+            InitBond();
             InitDesign();
             RoomButton("RoomPat","pat","摸头");
             RoomButton("RoomWave","waving","挥手");
@@ -76,6 +77,7 @@ namespace XiaobaDesktop
             if (interior==null)
             {
                 interior=new RoomScene(PlaySprites,Interact);
+                ConnectBond();
                 Part<Viewbox>("RoomFrame").Child=interior;
                 interior.FurnitureDropped=DropPiece;
                 interior.FurniturePicked=PickPiece;
@@ -83,7 +85,7 @@ namespace XiaobaDesktop
             }
             resetRoom=false;
             if (!editingRoom) readingDiary=false;
-            interior.Learn(RoomData.Days);
+            interior.BeginVisit();
             interior.SetFish(Enumerable.Range(0,LakeBook.Species).Where(i=>Collection.Count(i)>0).ToArray());
             if (!SelectTab(PanelPage.Room)) return;
             ChangeRoomPage();
@@ -109,7 +111,11 @@ namespace XiaobaDesktop
 
         private void StopRoom()
         {
-            if (interior!=null) interior.CancelFurniture();
+            if (interior!=null)
+            {
+                interior.CancelFurniture();
+                interior.EndCelebration();
+            }
             if (interior!=null && interior.IsMouseCaptured) interior.ReleaseMouseCapture();
             if (roomLive) CompositionTarget.Rendering-=RoomFrame;
             roomLive=false;
@@ -118,7 +124,7 @@ namespace XiaobaDesktop
         private void RoomFrame(object sender, EventArgs e)
         {
             double dt=roomTimer.Elapsed.TotalSeconds;
-            if (!roomLive || dt<(interior.Resting && !interior.Watering ? .047 : IsActive ? .012 : .028)) return;
+            if (!roomLive || dt<(interior.Resting && !interior.Watering && !interior.DelightActive ? .047 : IsActive ? .012 : .028)) return;
             roomTimer.Restart();
             if (interior.DraggingFurniture || (interior.Playing && timerMenu!=TimerMenu.None)) return;
             interior.Advance(Math.Min(.1,dt),effectTimer.Elapsed.TotalSeconds);
@@ -128,7 +134,9 @@ namespace XiaobaDesktop
 
         private void ChangeRoomPage()
         {
-            if (!readingDiary) HideAlbum();
+            if (!readingDiary) { HideAlbum(); confirmForget=false; }
+            ShowPart("RoomWhisper",false);
+            whisperVisible=false;
             if (editingRoom || readingDiary) EndToss();
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
             Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
@@ -198,10 +206,12 @@ namespace XiaobaDesktop
             string name=Part<TextBox>("RoomName").Text.Trim();
             if (!RoomJournal.ValidName(name)) { Label("RoomEditNote","请填 1 至 12 个有效字符。"); return; }
             int prior=SavedOutfit;
+            var before=OriginalDesign();
             var moved=previewDesign.Offsets[selectedItem]!=roomStyle.Saved.Offsets[selectedItem];
             if (!roomStyle.Save(previewDesign,()=>room.Customize(name,previewDesign.Rug)))
             { Label("RoomEditNote","保存失败，请检查文件权限或重新打开面板。"); return; }
             roomFailure=null;
+            if (bond.Habits.Remember(before,previewDesign,DateTime.Now)) bond.Experience(Trait.Explore);
             // On save a trial interaction can finish in its current pose.
             bool visit=moved && !tryingPiece;
             tryingPiece=false;
@@ -212,7 +222,7 @@ namespace XiaobaDesktop
 
         private void ClearRoom()
         {
-            if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录和小屋日记。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
+            if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录、小屋日记和养成的性格与偏好。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
                 "重置小屋",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
             int prior=SavedOutfit;
             resetRoom=roomStyle.Save(new RoomDesign(),room.Reset,true);
@@ -220,9 +230,10 @@ namespace XiaobaDesktop
             if (resetRoom)
             {
                 HideAlbum();
+                if (!ForgetBond()) roomFailure="小屋已重置，部分性格记忆未能清除。";
                 if (prior!=SavedOutfit) RefreshOutfit();
                 if (!SaveRibbon(false)) roomFailure="小屋已重置，发带偏好未能清除。";
-                interior.Learn(room.Days);
+                interior.BeginVisit();
                 if (!interior.Score.Reset()) roomFailure="小屋已重置，传星纪录未能清除。";
             }
             lastDay=null;
@@ -237,6 +248,7 @@ namespace XiaobaDesktop
             if (key=="play") { StartToss(); return; }
             EndToss();
             if (key=="garden") { OpenGarden(); return; }
+            if (key!="water" || (!interior.WaterPending && interior.PreviewSeconds==0)) bond.Interact(key);
             if (key=="water")
             {
                 interior.Water();
@@ -249,6 +261,7 @@ namespace XiaobaDesktop
         internal void RoomQuietChanged(DateTime until)
         {
             roomQuiet=until;
+            if (interior!=null && until>DateTime.UtcNow) interior.EndCelebration();
             if (until>DateTime.UtcNow && timerMenu==TimerMenu.Result) HideTimerMenu();
         }
 
@@ -272,6 +285,8 @@ namespace XiaobaDesktop
                 roomQuiet=Messages.QuietUntil();
                 nextQuietCheck=utc.AddSeconds(5);
             }
+            if (context.Locked) interior.ClearMoment();
+            else if (context.Suppress || roomQuiet>utc) interior.EndCelebration();
             UpdatePlayroom(utc);
             // Credit today's work while the floating room is alongside other apps.
             // An unattended window must not earn new visits after midnight.
@@ -318,6 +333,7 @@ namespace XiaobaDesktop
             if (error!=null) Label("RoomError",error);
             UpdateRoomLine();
             var day=data.Days.FirstOrDefault(d=>d.Date==date.Date);
+            if (readingDiary && bondClockActive!=model.Clock.Active) RefreshBond();
             if (day==lastDay && day!=null) return;
             lastDay=day;
             Label("RoomStars","★  "+data.Stars+"  星光");
@@ -346,6 +362,7 @@ namespace XiaobaDesktop
         {
             RefreshChapter();
             RefreshFlowerPreview();
+            if (ShowThought()) return;
             if (interior.Playing) { DrawTossInfo(); return; }
             string key=interior.Walking ? "to-"+interior.Activity : interior.Activity;
             if (key=="pat" && interior.Pats>1) key="again";
@@ -409,6 +426,7 @@ namespace XiaobaDesktop
         private void DrawDiary()
         {
             RefreshAlbum();
+            RefreshBond();
             var list=Part<StackPanel>("RoomEntries");
             list.Children.Clear();
             Label("RoomFirst",room.StartDate.HasValue ? room.StartDate.Value.ToString("yyyy 年 M 月 d 日")+"，我们第一次见面" : "小屋准备好了");

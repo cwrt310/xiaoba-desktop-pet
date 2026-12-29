@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace XiaobaDesktop
 {
@@ -18,27 +17,12 @@ namespace XiaobaDesktop
         private readonly Random random;
         private bool focusing, takingBreak;
         private int quietTurn;
-        private double teaBonus, waveBonus;
+        internal Func<double> Closeness;
         private string manual, last, previous;
 
         internal RoomRoutine() : this(new Random()) { }
         internal RoomRoutine(int seed) : this(new Random(seed)) { }
         private RoomRoutine(Random source) { random = source; }
-
-        internal void Learn(IEnumerable<RoomDay> days)
-        {
-            // Use only deliberate interactions. A single visit has little influence,
-            // and reopening the room replaces the estimates instead of adding to them.
-            int visits = 0, teas = 0, pats = 0;
-            foreach (var day in days)
-            {
-                visits++;
-                if (day.Tea) teas++;
-                if (day.Pat) pats++;
-            }
-            teaBonus = 14.0 * teas / (visits + 3);
-            waveBonus = 5.0 * pats / (visits + 3);
-        }
 
         internal void Remember(string key)
         {
@@ -76,7 +60,10 @@ namespace XiaobaDesktop
         private string Choose(int period)
         {
             var weights = (double[])Weights[period].Clone();
-            weights[Tea] += teaBonus;
+            // Ask the active memory each time. Never hydrate preferences from
+            // old diary entries after the person paused or cleared learning.
+            double social=Closeness==null ? 0 : Math.Max(0,Closeness()-1);
+            weights[Tea] += 9 * social;
             if (manual == "tea") weights[period < 2 ? Study : Nap] += 24;
             if (manual == "pat") weights[period == 3 ? Nap : Tea] += 12;
 
@@ -84,7 +71,7 @@ namespace XiaobaDesktop
             if (period == 3 || Greeting(manual) || Greeting(last) || Greeting(previous))
                 weights[Wave] = weights[Invite] = 0;
             else
-                weights[Wave] += waveBonus + (manual == "pat" ? 10 : 0);
+                weights[Wave] += 3 * social + (manual == "pat" ? 10 : 0);
 
             double total = 0;
             for (int i = 0; i < Actions.Length; i++)

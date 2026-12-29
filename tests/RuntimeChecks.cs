@@ -54,6 +54,10 @@ internal static class RuntimeChecks
             else if (args[0] == "room-life") RoomLifeChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-style") RoomStyleChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-drag") RoomDragChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-habits") RoomHabitsChecks.Run();
+            else if (args[0] == "room-nature") RoomNatureChecks.Run();
+            else if (args[0] == "room-delight") RoomDelightChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-bond") RoomBondChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-visits") RoomVisitsChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-design") RoomDesignChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-placement") RoomPlacementChecks.Run();

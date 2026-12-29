@@ -117,6 +117,7 @@ namespace XiaobaDesktop
                 BeginAction(key);
                 return;
             }
+            if (TryMoment()) return;
             // Count whole chapters, not their individual steps. Leave both the
             // opening chapter and the first rainy window to the shared planner.
             if (visitPeriod!=Period) { visitPeriod=Period; visitTurn=0; }
@@ -131,6 +132,18 @@ namespace XiaobaDesktop
 
         private void CompleteGesture()
         {
+            if (personalChoice && moment!=null && moment.Remembering && FinishedMemory!=null)
+                FinishedMemory(activity);
+            if (personalChoice && moment!=null && moment.FreeChoice && automatic && !focusing && !takingBreak && FinishedVisit!=null)
+            {
+                int item=Array.IndexOf(RoomBounds.Actions,activity=="write" ? "study" : activity);
+                if (item>=0) FinishedVisit((Furnishing)item);
+            }
+            if (moment==null || !moment.Butterfly || !delight.Active)
+            {
+                moment=null;
+                personalChoice=false;
+            }
             JustFinished=activity;
             activity="idle";
             elapsed=walk=0;

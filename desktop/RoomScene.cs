@@ -30,7 +30,8 @@ namespace XiaobaDesktop
         private readonly Action<string> interact;
         private int backdrop = -1;
         private readonly RoomRoutine routine=new RoomRoutine();
-        internal void Learn(IEnumerable<RoomDay> days) { routine.Learn(days); JustFinished=null; }
+        internal Func<double> Closeness { set { routine.Closeness=value; } }
+        internal void BeginVisit() { JustFinished=null; }
         internal string JustFinished { get; private set; }
         private double elapsed, fishTime, walk, origin, target, rest=6;
         private bool automatic, focusing, takingBreak;
@@ -75,6 +76,7 @@ namespace XiaobaDesktop
             Children.Add(pet);
             Children.Add(bed);
             InitStar();
+            Children.Add(delight);
             Children.Add(effects);
             SetLeft(pet,-50); SetTop(pet,161);
             Position=target=origin=292;
@@ -138,7 +140,11 @@ namespace XiaobaDesktop
                 dayPlan.Cancel();
                 if (Resting) rest=elapsed+routine.RestSeconds();
             }
-            if (!play || focus || onBreak) firstVisit=null;
+            if (!play || focus || onBreak)
+            {
+                firstVisit=null;
+                if (personalChoice || focus || onBreak) ClearMoment();
+            }
             automatic=play;
             if (focus!=focusing || onBreak!=takingBreak)
             {
@@ -178,6 +184,9 @@ namespace XiaobaDesktop
 
         private void RequestAction(string name,bool restart=false)
         {
+            if (personalChoice && moment!=null && moment.FreeChoice && name!=activity && Interrupted!=null &&
+                (!Walking && elapsed-walk>=.8 && elapsed-walk<Duration*.85)) Interrupted(moment);
+            ClearMoment();
             // Cancel before scrubbing through an outro, not when the next walk begins.
             if (name!="tend") waterPending=false;
             if (name=="pat")
@@ -212,6 +221,9 @@ namespace XiaobaDesktop
 
         private void BeginAction(string name)
         {
+            moment=requestedMoment;
+            requestedMoment=null;
+            personalChoice=butterflyLaunched=false;
             queued=null;
             if (name!="tend") waterPending=false;
             if (name=="play") EndFlowerPreview();
@@ -253,6 +265,9 @@ namespace XiaobaDesktop
 
         internal void Advance(double seconds,double? wallSeconds=null)
         {
+            // A just-started flourish should not consume time spent hidden.
+            delight.Advance(seconds);
+            if (Resting && moment!=null && moment.Butterfly && !delight.Active) ClearMoment();
             AdvanceEffects(wallSeconds ?? seconds);
             elapsed+=seconds;
             fishTime+=seconds;
@@ -307,6 +322,7 @@ namespace XiaobaDesktop
             bed.Visibility=asleep ? Visibility.Visible : Visibility.Collapsed;
             double fraction=Walking ? elapsed/walk : 1;
             UpdateFeet(fraction);
+            PlaceDelight();
             DrawKeepsakes();
             if (EditingLayout && Resting && guide.Visibility!=Visibility.Visible) DrawGuide();
             if (asleep)

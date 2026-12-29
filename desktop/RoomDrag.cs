@@ -95,7 +95,11 @@ namespace XiaobaDesktop
         private void ClickRoom(Point point,string key)
         {
             effects.Hint(null);
-            if (key=="come") CallTo(point.X);
+            if (key=="come")
+            {
+                if (ChoseRug!=null && RoomBounds.Contains(arrangement,Furnishing.Rug,point)) ChoseRug(Furnishing.Rug);
+                CallTo(point.X);
+            }
             else if (key!=null) interact(key=="garden" ? "watchfish" : key);
         }
 

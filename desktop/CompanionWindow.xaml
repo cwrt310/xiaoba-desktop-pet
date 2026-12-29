@@ -52,6 +52,11 @@
       <Grid x:Name="RoomStage" MaxHeight="350">
         <Viewbox x:Name="RoomFrame" Stretch="Uniform" ToolTipService.IsEnabled="False"
                  AutomationProperties.Name="小巴的小屋，传星时按空格接星星，按 Esc 结束"/>
+        <Border x:Name="RoomWhisper" Visibility="Collapsed" IsHitTestVisible="False"
+                HorizontalAlignment="Center" VerticalAlignment="Top" CornerRadius="13"
+                Margin="5,6,5,0" MaxWidth="255" Background="#F5FFFAF0" Padding="10,4">
+          <TextBlock x:Name="WhisperLine" Foreground="#493968" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
+        </Border>
         <Border x:Name="FlowerPreview" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Background="#F4154647" BorderBrush="#85DCFFF3" BorderThickness="1" CornerRadius="17"
                 Margin="2,7,2,0" Padding="11,3,4,3">
@@ -119,6 +124,8 @@
         <Border Style="{DynamicResource Pane}" Padding="11,9,11,10" Margin="0,8,0,0">
           <StackPanel>
             <DockPanel Margin="4,0,3,9">
+              <Button x:Name="RoomThoughts" DockPanel.Dock="Right" Padding="9,3" FontSize="12.5" Margin="8,0,0,0"
+                      Foreground="#6949A8" Background="#F1ECFF" ToolTip="看看小巴的性格、偏爱和回忆" Content="心事"/>
               <TextBlock x:Name="RoomPeriod" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#796490" FontSize="12.5" Margin="6,0,0,0"/>
               <TextBlock x:Name="RoomLine" Foreground="#313F66" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
@@ -276,6 +283,66 @@
                 <Button x:Name="TransferLocate" Content="在文件夹中查看迁移工具" HorizontalAlignment="Left" Margin="0,8,0,0"/>
               </StackPanel>
             </Border>
+          </StackPanel>
+        </Border>
+        <Border x:Name="BondPage" Background="#FFFAF3" BorderBrush="#F0DEC9" BorderThickness="1"
+                CornerRadius="16" Padding="16,13" Margin="0,0,0,12">
+          <StackPanel>
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Background="#FFE8D0" Padding="9,4" CornerRadius="11">
+                <TextBlock x:Name="BondState" Foreground="#86452D" FontSize="12.5" FontWeight="SemiBold"/>
+              </Border>
+              <Path DockPanel.Dock="Left" Margin="0,0,7,0" VerticalAlignment="Center" Fill="#DB777B"
+                    Data="M9,16 C6,13 0,10 0,5 C0,-1 6,-2 9,3 C12,-2 18,-1 18,5 C18,10 12,13 9,16 Z"/>
+              <TextBlock x:Name="BondTitle" Foreground="#653A47" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <TextBlock x:Name="BondVoice" TextWrapping="Wrap" LineHeight="22" Foreground="#603E50" Margin="0,8,0,0"/>
+            <TextBlock x:Name="BondLike" TextWrapping="Wrap" LineHeight="22" Foreground="#603E50" Margin="0,3,0,0"/>
+            <TextBlock x:Name="BondChange" TextWrapping="Wrap" Foreground="#786056" FontSize="13" Margin="0,7,0,0"/>
+            <DockPanel Margin="0,11,0,0">
+              <Button x:Name="BondFlutter" DockPanel.Dock="Left" Padding="11,5" Background="#E2F4F0" Foreground="#106963" Content="一起看蝴蝶"/>
+              <Button x:Name="BondVisit" DockPanel.Dock="Left" Margin="7,0,0,0" Padding="11,5" Background="#FDE6E7" Foreground="#913D55"/>
+              <ToggleButton x:Name="BondDetails" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Cursor="Hand" Padding="6,3" Background="Transparent" BorderThickness="0" Foreground="#76513E" FontSize="13">
+                <ToggleButton.Style>
+                  <Style TargetType="ToggleButton">
+                    <Setter Property="Content" Value="记忆设置  ˅"/>
+                    <Style.Triggers><Trigger Property="IsChecked" Value="True"><Setter Property="Content" Value="收起设置  ˄"/></Trigger></Style.Triggers>
+                  </Style>
+                </ToggleButton.Style>
+              </ToggleButton>
+            </DockPanel>
+            <TextBlock x:Name="BondError" Foreground="#A83352" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="部分记忆无法读取或保存，已保留原文件。请检查本地数据目录后重启小巴。"/>
+            <StackPanel x:Name="BondSettings">
+              <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ElementName=BondDetails, Path=IsChecked}" Value="True">
+                      <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </StackPanel.Style>
+              <Border Background="#F0DEC9" Height="1" Margin="0,12,0,9"/>
+              <TextBlock x:Name="BondDays" FontSize="13" Foreground="#563F57" TextWrapping="Wrap"/>
+              <TextBlock x:Name="BondPlaces" FontSize="12.5" Foreground="#73584A" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              <TextBlock x:Name="BondOlder" FontSize="12.5" Foreground="#73584A" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              <TextBlock Text="性格从相处中慢慢养成。每类经历每天记一次，最近 14 个互动日影响更大。离开多久都不会扣分。只保存在本机，不记任务内容。"
+                         TextWrapping="Wrap" Foreground="#73584A" FontSize="12.5" LineHeight="19" Margin="0,7,0,9"/>
+              <StackPanel x:Name="BondManage" Orientation="Horizontal">
+                <Button x:Name="BondToggle" Padding="10,5" Background="#F2E8D9" Foreground="#634635" ToolTip="暂停后停止记录，也不再根据这些记忆主动行动"/>
+                <Button x:Name="BondForget" Padding="10,5" Background="Transparent" Foreground="#A24159" Content="清除这份记忆" Margin="6,0,0,0"/>
+              </StackPanel>
+              <StackPanel x:Name="BondDelete" Visibility="Collapsed">
+                <TextBlock Text="清除养成的性格、家具偏爱和布置回忆？小屋、相册与日记都会保留。" Foreground="#8D354A" TextWrapping="Wrap" FontSize="13"/>
+                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                  <Button x:Name="BondCancel" Content="保留" Padding="10,5"/>
+                  <Button x:Name="BondConfirm" Content="确认清除" Background="#FDE6E7" Foreground="#913D55" Margin="8,0,0,0" Padding="10,5"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border x:Name="Album" Style="{DynamicResource Pane}" Visibility="Collapsed" Padding="13,12" Margin="0,0,0,10">

@@ -48,6 +48,7 @@ class RuntimeTests(unittest.TestCase):
                        "Signal", "Memory", "Context", "Feed", "Update", "Reply", "Chat", "LakeBook", "LakeRules", "Shoal",
                        "RoomJournal", "RoomPlacement", "RoomRoutine", "RoomStarScore", "RoomPostcard", "RoomAlbum",
                        "RoomWardrobe", "RoomFurniture", "PetLife", "RoomLife", "RoomDesign", "RoomDrag", "RoomStyle", "RoomVisits",
+                       "RoomHabits", "RoomNature", "RoomDelight", "RoomBond",
                        "Assistant", "AssistantModel", "BuildNotice", "TodayBrief"):
             shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
@@ -110,6 +111,18 @@ class RuntimeTests(unittest.TestCase):
 
     def test_room_drag(self):
         self.check_runtime("room-drag")
+
+    def test_room_habits(self):
+        self.check_runtime("room-habits")
+
+    def test_room_nature(self):
+        self.check_runtime("room-nature")
+
+    def test_room_delight(self):
+        self.check_runtime("room-delight")
+
+    def test_room_bond(self):
+        self.check_runtime("room-bond")
 
     def test_room_visits(self):
         self.check_runtime("room-visits")

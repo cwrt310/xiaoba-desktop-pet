@@ -71,6 +71,8 @@ namespace XiaobaDesktop
         public string Id { get; set; }
         public string Text { get; set; }
         public long DueTicks { get; set; }
+        public long CreatedUtcTicks { get; set; } // Zero means unknown for older lists.
+        public int FocusMinutes { get; set; }
         internal bool Timed { get { return DueTicks != 0; } }
         internal string When
         {
@@ -99,7 +101,11 @@ namespace XiaobaDesktop
     {
         private static readonly string PathName = Path.Combine(Profile.Home, "companion.json");
         private const int Limit = 32;
+        private const int LongFocusMinutes = 50;
         private List<Memo> items = new List<Memo>();
+        private string focusMemoId;
+        private bool progressPending;
+        private TimerResult longFocus;
         internal readonly FocusClock Clock = new FocusClock();
         internal AssistantOptions Assistant=AssistantOptions.Load();
         internal bool HabitSaveFailed;
@@ -113,7 +119,21 @@ namespace XiaobaDesktop
         internal IEnumerable<Memo> Items { get { return items.OrderBy(i => i.Timed ? i.DueTicks : long.MaxValue); } }
         internal static bool Focusing(FocusClock c) { return c.Active && !c.IsBreak && !c.Paused; }
 
-        internal Companion() { LoadList(); }
+        internal Companion()
+        {
+            LoadList();
+            focusMemoId = FindFocusMemo();
+        }
+
+        private static long OptionalNumber(Dictionary<string, object> row, string key, long max)
+        {
+            object value;
+            if (!row.TryGetValue(key, out value)) return 0;
+            if (!(value is int || value is long)) throw new FormatException();
+            long number = Convert.ToInt64(value);
+            if (number < 0 || number > max) throw new FormatException();
+            return number;
+        }
 
         private void LoadList()
         {
@@ -136,7 +156,11 @@ namespace XiaobaDesktop
                         object idText, body, due;
                         if (row == null || !row.TryGetValue("Id", out idText) || !row.TryGetValue("Text", out body)
                             || !row.TryGetValue("DueTicks", out due) || !(due is int || due is long)) throw new FormatException();
-                        var i = new Memo { Id = idText as string, Text = body as string, DueTicks = Convert.ToInt64(due) };
+                        var i = new Memo {
+                            Id = idText as string, Text = body as string, DueTicks = Convert.ToInt64(due),
+                            CreatedUtcTicks = OptionalNumber(row, "CreatedUtcTicks", DateTime.MaxValue.Ticks),
+                            FocusMinutes = (int)OptionalNumber(row, "FocusMinutes", LongFocusMinutes)
+                        };
                         Guid id;
                         if (!Guid.TryParseExact(i.Id, "N", out id) || !ids.Add(id) ||
                             String.IsNullOrWhiteSpace(i.Text) || i.Text.Length > 80 || i.Text.Any(Char.IsControl) ||
@@ -163,10 +187,11 @@ namespace XiaobaDesktop
         {
             Messages.WriteSetting(PathName, new JavaScriptSerializer().Serialize(next));
             items = next;
+            progressPending = false;
             Unavailable = false;
         }
 
-        internal string Add(CompanionCommand command)
+        internal string Add(CompanionCommand command, DateTime? utc = null)
         {
             if (command.Kind != "note" && command.Kind != "remind") throw new ArgumentException();
             if (Unavailable) return "清单暂时无法读取，原文件已保留。";
@@ -174,20 +199,69 @@ namespace XiaobaDesktop
             long due = command.DueUtc.Ticks;
             if (items.Any(i => i.Text == command.Text && i.DueTicks == due)) return "这件事已经在清单里了。";
             var next = new List<Memo>(items) {
-                new Memo { Id = Guid.NewGuid().ToString("N"), Text = command.Text, DueTicks = due }
+                new Memo { Id = Guid.NewGuid().ToString("N"), Text = command.Text, DueTicks = due,
+                    CreatedUtcTicks = due == 0 ? (utc ?? DateTime.UtcNow).Ticks : 0 }
             };
             Commit(next);
             return null;
         }
 
-        internal void Remove(string id)
+        // A completion is signalled only after the row is durably gone.
+        internal bool Remove(string id, DateTime? utc = null)
         {
             if (Unavailable) throw new IOException("List unavailable");
-            Commit(items.Where(i => i.Id != id).ToList());
+            var item = items.FirstOrDefault(i => i.Id == id);
+            if (item == null) return false;
+            long now = (utc ?? DateTime.UtcNow).Ticks;
+            Commit(items.Where(i => i != item).ToList());
+            return !item.Timed && (item.FocusMinutes >= LongFocusMinutes ||
+                (item.CreatedUtcTicks > 0 && now - item.CreatedUtcTicks >= TimeSpan.TicksPerDay));
+        }
+
+        // The task button uses the exact task text. Null denotes a standalone
+        // timer. An empty ID suppresses both signals for ambiguous/legacy rows.
+        private string FindFocusMemo()
+        {
+            if (!Clock.Active || Clock.IsBreak || String.IsNullOrEmpty(Clock.Label)) return null;
+            var matches = items.Where(i => !i.Timed && i.Text == Clock.Label).Take(2).ToList();
+            if (matches.Count == 0) return null;
+            if (matches.Count != 1 || matches[0].CreatedUtcTicks == 0 ||
+                matches[0].CreatedUtcTicks > Clock.StartedUtc.Ticks) return "";
+            return matches[0].Id;
+        }
+
+        internal bool TakeLongFocus(DateTime utc)
+        {
+            var result = longFocus;
+            longFocus = null;
+            return result != null && result.Fresh(utc);
+        }
+
+        // Only the clock commits a round. Retrying a locked checklist must
+        // neither finish the timer twice nor publish another summary.
+        private void SaveProgress()
+        {
+            try { Commit(items); }
+            catch (IOException) { progressPending = true; }
+            catch (UnauthorizedAccessException) { progressPending = true; }
+        }
+
+        private void RecordFocus(string memoId, TimerResult result)
+        {
+            if (memoId == null)
+            {
+                if (!Unavailable && result.Minutes >= LongFocusMinutes) longFocus = result;
+                return;
+            }
+            var item = items.FirstOrDefault(i => i.Id == memoId);
+            if (item == null || item.FocusMinutes >= LongFocusMinutes) return;
+            item.FocusMinutes = Math.Min(LongFocusMinutes, item.FocusMinutes + result.Minutes);
+            SaveProgress();
         }
 
         internal bool RestoreList()
         {
+            if (progressPending) SaveProgress();
             if (!Unavailable) return false;
             LoadList();
             return !Unavailable;
@@ -221,6 +295,8 @@ namespace XiaobaDesktop
                 case "break": case "focus":
                     if (Clock.Active) return "已有计时，结束这一轮后就能重新开始。";
                     Clock.Start(command.Minutes, command.Text, command.Kind == "break", utc);
+                    focusMemoId = FindFocusMemo();
+                    longFocus = null;
                     DismissResult();
                     break;
                 case "pause":
@@ -234,6 +310,7 @@ namespace XiaobaDesktop
                 case "cancel":
                     if (!Clock.Active) return "当前没有计时。";
                     Clock.Cancel();
+                    focusMemoId = null;
                     break;
                 default: throw new ArgumentException();
             }
@@ -255,6 +332,7 @@ namespace XiaobaDesktop
                 var start = Clock.StartedUtc;
                 var due = Clock.DueUtc;
                 bool rest = Clock.IsBreak;
+                string memoId = focusMemoId ?? FindFocusMemo();
                 string detail = "休息结束了，准备好再开始下一轮。";
                 if (!rest)
                 {
@@ -271,6 +349,8 @@ namespace XiaobaDesktop
                 Messages.SaveNotice(n, due, token, inline);
                 if (!Clock.FinishIfDue(utc)) return false;
                 // Only after clock commit, so a retry can never add a second round.
+                focusMemoId = null;
+                if (!rest) RecordFocus(memoId, result);
                 if (!rest && Assistant.Habits) HabitSaveFailed=!new WorkHabits().Add(result.Minutes,start);
                 RoomResult=inline ? result : null;
                 return true;

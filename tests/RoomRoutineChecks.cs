@@ -157,22 +157,20 @@ internal static class RoomRoutineChecks
 
     private static void CheckPreferences()
     {
-        var history = new List<RoomDay>();
-        for (int i = 0; i < 20; i++)
-            history.Add(new RoomDay(new DateTime(2026, 1, 1).AddDays(i), i + 1, 0, 0, RoomDay.TeaBit | RoomDay.PatBit));
         int teas = 0, waves = 0, afterTea = 0;
         for (int seed = 0; seed < 512; seed++)
         {
             var learned = new RoomRoutine(seed);
-            learned.Learn(history);
+            learned.Closeness=()=>2.3;
             string next = learned.Next(1);
             string plain = new RoomRoutine(seed).Next(1);
             teas += (next == "tea" ? 1 : 0) - (plain == "tea" ? 1 : 0);
             waves += (next == "waving" ? 1 : 0) - (plain == "waving" ? 1 : 0);
             var reset = new RoomRoutine(seed);
-            reset.Learn(history);
-            reset.Learn(new RoomDay[0]);
-            Check(reset.Next(1) == plain, "empty journal clears preferences");
+            double bias=2.3;
+            reset.Closeness=()=>bias;
+            bias=1;
+            Check(reset.Next(1) == plain, "paused or cleared memory removes preference immediately");
             var manual = new RoomRoutine(seed);
             manual.Remember("tea");
             if (manual.Next(3) == "nap") afterTea++;

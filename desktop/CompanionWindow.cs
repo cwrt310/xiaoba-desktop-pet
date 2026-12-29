@@ -33,7 +33,7 @@ namespace XiaobaDesktop
 
         internal CompanionWindow(Companion state, ImageSource image, Action<string> notify,
             Action<string> markRead, Action<ICollection<string>> afterRead, DesktopContext desktop = null,
-            ChatBridge chatBridge = null, Dictionary<string, Animation> lakeMotions = null)
+            ChatBridge chatBridge = null, Dictionary<string, Animation> lakeMotions = null, RoomBond bond = null)
         {
             Title = "小巴 · 陪伴面板";
             Width = Math.Min(636, SystemParameters.WorkArea.Width);
@@ -41,6 +41,7 @@ namespace XiaobaDesktop
             MinWidth = 490; MinHeight = 356;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             model = state; changed = notify;
+            this.bond=bond ?? new RoomBond();
             view = PanelTheme.Load();
             Content = view;
             reader = new MessageCenter(this, (Grid)Part<Border>("MessageHost").Child, markRead, afterRead, Draft);
@@ -450,9 +451,11 @@ namespace XiaobaDesktop
                 AutomationProperties.SetName(remove, remove.Content + " " + memo.Text);
                 remove.Click += delegate {
                     Save(delegate {
-                        model.Remove(memo.Id); RenderList();
-                        Reply(memo.Timed ? "已取消这条提醒。" : "完成一件事，清单里已移除。");
-                        if (!memo.Timed) changed("pat");
+                        bool milestone=model.Remove(memo.Id);
+                        RenderList();
+                        Reply(memo.Timed ? "已取消这条提醒。" : milestone ?
+                            "这件事忙了好久，终于做完啦！这颗星星送给你。" : "完成一件事，清单里已移除。");
+                        if (!memo.Timed) changed(milestone ? "milestone" : "pat");
                     });
                 };
                 DockPanel.SetDock(remove, Dock.Right);

@@ -2,7 +2,7 @@
 
 **English** · [**中文**](README.zh-CN.md)
 
-**[Download the 2.0 preview · v2.0.0-preview.8 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.8/Xiaoba-v2.0.0-preview.8-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.8/Xiaoba-v2.0.0-preview.8-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Download the 2.0 preview · v2.0.0-preview.9 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.9/Xiaoba-v2.0.0-preview.9-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.9/Xiaoba-v2.0.0-preview.9-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
@@ -62,9 +62,21 @@ In the preview, press `Ctrl+5` and click **相伴 N 天** beside the room name. 
 
 Your third visit unlocks a heart wave. The seventh adds an optional blossom bow. A whale appears below the bookshelf on day 14. The 100th and 365th visits include a letter based on your actual activity counts. The examples above use simulated data.
 
-**Switching PCs?** Choose **日记 → 换电脑**. Locate `Windows/Transfer-Xiaoba.ps1` in the extracted ZIP and exit Xiaoba from the tray. Right-click the script and choose **Run with PowerShell**. Choose **Yes** to export on the old PC, then **No** on the new PC to restore your own `.xiaoba` file. The tool backs up existing progress first. Keep the file private. It includes your nickname and room journal, bow preference, outfit and furniture settings, fishing collection, puzzle and catch records. It excludes messages, tasks, personal notes, assistant permissions, model keys and focus habit statistics. [Migration guide in Chinese](desktop/README.md#换电脑与备份)
+**Switching PCs?** Choose **日记 → 换电脑**. Locate `Windows/Transfer-Xiaoba.ps1` in the extracted ZIP and exit Xiaoba from the tray. Right-click the script and choose **Run with PowerShell**. Choose **Yes** to export on the old PC, then **No** on the new PC to restore your own `.xiaoba` file. The tool backs up existing progress first. Keep the file private. It includes your nickname and room journal, bow preference, outfit and furniture settings, fishing collection, puzzle and catch records. Xiaoba’s personality, favorite spots and memories under **心事** stay on the original PC. The export also excludes messages, tasks, personal notes, assistant permissions, model keys and focus habit statistics. [Migration guide in Chinese](desktop/README.md#换电脑与备份)
 
 ## Room preview
+
+[Watch the same memory lead to three different choices in 17 seconds](docs/xiaoba-nature.mp4) · Simulated histories, with idle waits skipped.
+
+Quit Xiaoba from the tray, extract the preview ZIP to a separate folder and run its `Windows/XiaobaDesktop.exe`. Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or run `XiaobaDesktop.exe --room`. Both builds share your local data. To switch back, quit the preview and launch your stable copy.
+
+**Xiaoba’s personality grows out of what you do together.** Click the desk to read with her or finish focus sessions on different days, and she may spend more time quietly reading beside you. Pats and tea breaks encourage her to sit close. Save a new furniture arrangement or catch a star together, and she may spend more time exploring. Each kind of experience counts once a day. The last 14 days you interacted carry more weight, and time away never sets her back.
+
+[<img src="docs/room-thoughts.png" width="320" alt="Xiaoba’s thoughts and shared activity counts">](docs/room-thoughts.png) [<img src="docs/room-wing.png" width="320" alt="A butterfly flying around Xiaoba">](docs/room-wing.png)
+
+**Open 心事 (Thoughts)** to see her favorite spot. If you called her over for tea yesterday, she may offer to make it today. If you interrupt her while she’s counting fish, she may come back to finish. A butterfly sometimes visits during daylight. Choose **一起看蝴蝶** to watch it together. Under **记忆设置**, check the day counts, pause or resume learning, or choose **清除这份记忆** to start fresh while keeping your room, diary and album. [Controls](desktop/README.md#小巴的心事) · [How personality develops (中文)](docs/personality.md)
+
+**A star for finishing a long task.** For tasks created in this preview, click **完成** after 24 hours or after completing 50 minutes of focus on that task. Xiaoba also celebrates when a standalone focus session of at least 50 minutes ends naturally. Do Not Disturb silences celebrations and automatic butterfly visits.
 
 [Watch Xiaoba follow the furniture in a 23-second demo](docs/xiaoba-layout.mp4)
 
@@ -78,10 +90,6 @@ Xiaoba can now watch fish, water a plant, look up at the light or sit on the rug
 
 [Optional seven-day feedback guide (中文)](docs/preview-feedback.md)
 
-The preview is opt-in. Quit Xiaoba from the tray, extract the preview ZIP to a separate folder and run its `Windows/XiaobaDesktop.exe`. Both builds share your local data. To switch back, quit the preview and launch your stable copy.
-
-Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or run `XiaobaDesktop.exe --room`.
-
 - **日常 · Routines**. Choose 读书小憩 and watch Xiaoba finish a page, close her book, stretch and walk over for tea. Try a morning stretch, a rainy window, a fishing trip or a bedtime story. Call her over or click 结束这段 to stop. [Watch the 23-second demo](docs/xiaoba-reading.mp4)
 - **装扮 · Decorate**. Try a cherry blossom dress, mint sailor outfit or starry gown. Preview desk, aquarium and lighting arrangements, choose a rug and set the weather. Undo one change with 撤销 or discard the draft with 取消. Click 保存 to save and wear the outfit on your desktop.
 - **Quiet company**. With 空闲时自己玩 enabled, Xiaoba picks activities based on the local time and past interactions. During focus she sticks to reading, writing and tea. Rain is a local effect that needs no location data. Automatic fishing leaves your collection unchanged.
@@ -94,7 +102,7 @@ Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or 
 
 [<img src="docs/room-star.png" width="320" alt="A glowing star arcs across the room. Click it to catch.">](docs/room-star.png) [<img src="docs/room-chase.png" width="320" alt="Xiaoba runs across the rug to catch your throw">](docs/room-chase.png)
 
-**Call her over.** Click an open spot on the rug and Xiaoba will walk there and wave. Her idle choices take the time of day and recent pats and tea breaks into account. She gives you more quiet time after you interact and skips spontaneous greetings at night. This works offline using the local room diary.
+**Call her over.** Click an open spot on the rug and Xiaoba will walk there and wave. She gives you more quiet time after you interact and skips spontaneous greetings at night.
 
 **Keep the room beside your work.** Choose **悬浮** to pin the room above other windows. Drag the name to move it. The overlapping squares cycle through three sizes. Xiaoba remembers your choice and where you put the room. Double-click the name to return to the full panel.
 
@@ -252,7 +260,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.8`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.9`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

@@ -225,6 +225,7 @@ namespace XiaobaDesktop
                 g!=null && g.Catchable ? (small ? "接星星" : "点星星或按空格") : "准备接住";
             if (playCount!=count || playBest!=score.Best || score.Saved!=playSaved)
             {
+                if (count>0 && playCount<=0) bond.Experience(Trait.Explore);
                 playCount=count;
                 playBest=score.Best;
                 playSaved=score.Saved;

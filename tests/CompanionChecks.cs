@@ -57,6 +57,9 @@ internal static class CompanionChecks
         CheckDelayedWake(start.AddHours(2));
         CheckInterruptedWake(start.AddHours(3));
         CheckMute();
+        CheckLongTasks(start.AddDays(1));
+        CheckTaskFocus(start.AddDays(2));
+        CheckLongFocus(start.AddDays(3));
         CheckDamagedList(start);
     }
 
@@ -204,6 +207,97 @@ internal static class CompanionChecks
         Check(Messages.Send(Message("normal")) && !new Companion().Muted, "notification delivery resumes");
     }
 
+    private static void CheckLongTasks(DateTime start)
+    {
+        string old = Guid.NewGuid().ToString("N");
+        File.WriteAllText(ListFile, "[{\"Id\":\"" + old + "\",\"Text\":\"legacy\",\"DueTicks\":0}]");
+        var c = new Companion();
+        c.Add(Command("待办 过夜", start), start);
+        c.Add(Command("待办 跨天", start), start);
+        c.Add(Command("待办 时钟回拨", start), start);
+        c.Add(Command("1分钟后提醒我喝水", start), start);
+        var next = start.AddDays(1);
+        c = new Companion();
+        Check(!c.Remove(old, next.AddYears(1)) && !c.Remove(c.Items.Single(i => i.Timed).Id, next) &&
+            !c.Remove(c.Items.Single(i => i.Text == "过夜").Id, next.AddTicks(-1)) &&
+            !c.Remove(c.Items.Single(i => i.Text == "时钟回拨").Id, start.AddDays(-1)),
+            "no guessed legacy age, cancelled reminder, partial day or backwards clock milestone");
+        string id = c.Items.Single().Id;
+        BlockSave(ListFile, () => c.Remove(id, next));
+        Check(c.Items.Single().Id == id && new Companion().Items.Single().Id == id, "failed completion remains pending");
+        Check(c.Remove(id, next) && !c.Remove(id, next) && !new Companion().Remove(id, next) &&
+            File.ReadAllText(ListFile) == "[]", "one durable 24-hour milestone, no completed text or archive");
+    }
+
+    private static void CheckTaskFocus(DateTime start)
+    {
+        var c = new Companion();
+        c.Add(Command("待办 private-task", start), start);
+        var id = c.Items.Single().Id;
+        c.Control(Command("专注25分钟 private-task", start), start);
+        var due = start.AddMinutes(25);
+        BlockSave(ClockFile, () => c.FinishAsync(due).GetAwaiter().GetResult());
+        Check(c.Items.Single().FocusMinutes == 0 && !c.TakeLongFocus(due), "no credit before clock commit");
+        c = new Companion();
+        Check(c.FinishAsync(due).GetAwaiter().GetResult() && !c.FinishAsync(due).GetAwaiter().GetResult() &&
+            c.Items.Single().FocusMinutes == 25 && History().Count(i => i.ReceivedUtc == due) == 1,
+            "recover a published round once");
+        c.Control(Command("专注50分钟 private-task", due), due);
+        c.Control(Command("取消专注", due), due);
+        c.Control(Command("休息50分钟 private-task", due), due);
+        due = due.AddMinutes(50);
+        Check(c.FinishAsync(due).GetAwaiter().GetResult() && !c.TakeLongFocus(due) &&
+            c.Items.Single().FocusMinutes == 25, "no cancelled focus or break credit");
+
+        c.Control(Command("专注25分钟 private-task", due), due);
+        due = due.AddMinutes(25);
+        using (File.Open(ListFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Check(c.FinishAsync(due).GetAwaiter().GetResult() && !c.Clock.Active && !c.TakeLongFocus(due) &&
+                History().Count(i => i.ReceivedUtc == due) == 1, "locked optional progress cannot block a summary");
+        }
+        c.RestoreList();
+        c = new Companion();
+        Check(!c.FinishAsync(due).GetAwaiter().GetResult() && c.Remove(id, due) && !c.Remove(id, due) &&
+            History().Count(i => i.ReceivedUtc == due) == 1 && File.ReadAllText(ListFile) == "[]" &&
+            !File.ReadAllText(ClockFile).Contains("private-task") &&
+            !History().Any(i => (i.Title + i.Body).Contains("private-task")),
+            "two completed rounds survive retry and restart without retaining the label");
+
+        c.Add(Command("待办 同名", due), due);
+        c.Control(Command("专注50分钟 同名", due), due);
+        Check(!c.Remove(c.Items.Single().Id, due), "starting a long timer is insufficient");
+        c.Add(Command("待办 同名", due), due.AddSeconds(1));
+        c = new Companion();
+        due = due.AddMinutes(50);
+        Check(c.FinishAsync(due).GetAwaiter().GetResult() && !c.TakeLongFocus(due) &&
+            !c.Remove(c.Items.Single().Id, due), "a replacement task cannot inherit an older timer");
+        c.Add(Command("待办 当天", due), due);
+        c.Control(Command("专注50分钟 当天", due), due);
+        due = due.AddMinutes(50);
+        Check(c.FinishAsync(due).GetAwaiter().GetResult() && !c.TakeLongFocus(due) &&
+            c.Remove(c.Items.Single().Id, due), "celebrate a linked long round only at task completion");
+    }
+
+    private static void CheckLongFocus(DateTime start)
+    {
+        var c = new Companion();
+        c.Control(Command("专注49分钟", start), start);
+        var due = start.AddMinutes(49);
+        Check(c.FinishAsync(due).GetAwaiter().GetResult() && !c.TakeLongFocus(due), "short standalone round");
+        c.Control(Command("专注50分钟 独立主题", due), due);
+        due = due.AddMinutes(50);
+        BlockSave(ClockFile, () => c.FinishAsync(due).GetAwaiter().GetResult());
+        Check(!c.TakeLongFocus(due), "no long signal on failed clock replacement");
+        c = new Companion();
+        Check(c.FinishAsync(due).GetAwaiter().GetResult() && c.TakeLongFocus(due) && !c.TakeLongFocus(due) &&
+            !new Companion().TakeLongFocus(due) && History().Count(i => i.ReceivedUtc == due) == 1,
+            "one fresh standalone long focus signal after recovery");
+        c.Control(Command("专注60分钟", due), due);
+        var wake = due.AddMinutes(62);
+        Check(c.FinishAsync(wake).GetAwaiter().GetResult() && !c.TakeLongFocus(wake), "no overdue celebration");
+    }
+
     private static void CheckDamagedList(DateTime start)
     {
         const string id = "{\"Id\":\"1a000000aaaa4444aaaa333333333333\",";
@@ -211,6 +305,8 @@ internal static class CompanionChecks
         foreach (var text in new[] { "[", "null", "[null]", "[" + row + "," + row + "]",
             "[" + id + "\"Text\":\"test\",\"DueTicks\":\"oops\"}]",
             "[" + id + "\"Text\":\"test\",\"DueTicks\":1.2}]",
+            "[" + id + "\"Text\":\"test\",\"DueTicks\":0,\"CreatedUtcTicks\":-1}]",
+            "[" + id + "\"Text\":\"test\",\"DueTicks\":0,\"FocusMinutes\":\"50\"}]",
             "[" + id + "\"Text\":{\"wrong\":1},\"DueTicks\":0}]", new string('x', 65537) })
         {
             File.WriteAllText(ListFile, text);

@@ -59,7 +59,7 @@ namespace XiaobaDesktop
             double x=34, y=13, tilt=-24;
             if (Walking)
             {
-                double stride=Math.Abs(Position-origin)*4*Math.PI/170;
+                double stride=new Vector(Position-origin,FootY-originY).Length*4*Math.PI/170;
                 x=target>origin ? 49 : 23;
                 y=18+1.5*Math.Sin(stride);
                 tilt+=6*Math.Cos(stride);
@@ -74,6 +74,16 @@ namespace XiaobaDesktop
                 m.RotateAt(angle,50,103);
                 var pin=m.Transform(new Point(x,y));
                 x=pin.X; y=pin.Y; tilt+=angle;
+            }
+            else if (RoomVisits.IsVisit(activity))
+            {
+                double angle,drop,sink;
+                PetActivity.VisitHead(activity,t,out angle,out drop,out sink);
+                var head=Matrix.Identity;
+                head.RotateAt(angle,50,46);
+                var pin=head.Transform(new Point(x,y));
+                x=pin.X; y=pin.Y+drop+sink; tilt+=angle;
+                if (activity=="tend" && PotX<110) { x=100-x; tilt=-tilt; }
             }
             else if (activity=="study" || activity=="tea")
             {

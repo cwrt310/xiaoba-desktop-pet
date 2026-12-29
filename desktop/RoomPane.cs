@@ -77,6 +77,8 @@ namespace XiaobaDesktop
             {
                 interior=new RoomScene(PlaySprites,Interact);
                 Part<Viewbox>("RoomFrame").Child=interior;
+                interior.FurnitureDropped=DropPiece;
+                interior.FurniturePicked=PickPiece;
                 if (journal==null) journal=new ShoalJournal(DateTime.Today);
             }
             resetRoom=false;
@@ -107,6 +109,7 @@ namespace XiaobaDesktop
 
         private void StopRoom()
         {
+            if (interior!=null) interior.CancelFurniture();
             if (interior!=null && interior.IsMouseCaptured) interior.ReleaseMouseCapture();
             if (roomLive) CompositionTarget.Rendering-=RoomFrame;
             roomLive=false;
@@ -117,7 +120,7 @@ namespace XiaobaDesktop
             double dt=roomTimer.Elapsed.TotalSeconds;
             if (!roomLive || dt<(interior.Resting && !interior.Watering ? .047 : IsActive ? .012 : .028)) return;
             roomTimer.Restart();
-            if (interior.Playing && timerMenu!=TimerMenu.None) return;
+            if (interior.DraggingFurniture || (interior.Playing && timerMenu!=TimerMenu.None)) return;
             interior.Advance(Math.Min(.1,dt),effectTimer.Elapsed.TotalSeconds);
             effectTimer.Restart();
             UpdateRoomLine();
@@ -143,7 +146,7 @@ namespace XiaobaDesktop
             Part<Button>("RoomLog").Content=readingDiary ? "回小屋" : "日记";
             Part<Button>("RoomLog").IsEnabled=!editingRoom;
             Part<Button>("RoomDecor").IsEnabled=!editingRoom && !RoomData.Unavailable && !roomStyle.Unavailable;
-            Part<Viewbox>("RoomFrame").IsHitTestVisible=!editingRoom;
+            SetLayoutPage();
             if (editingRoom)
             {
                 Part<TextBox>("RoomName").Focus();
@@ -183,6 +186,7 @@ namespace XiaobaDesktop
 
         private void EndEdit()
         {
+            StopTry();
             editingRoom=false;
             ChangeRoomPage();
             UpdateRoom(DateTime.UtcNow);
@@ -193,10 +197,15 @@ namespace XiaobaDesktop
             string name=Part<TextBox>("RoomName").Text.Trim();
             if (!RoomJournal.ValidName(name)) { Label("RoomEditNote","请填 1 至 12 个有效字符。"); return; }
             int prior=SavedOutfit;
+            var moved=previewDesign.Offsets[selectedItem]!=roomStyle.Saved.Offsets[selectedItem];
             if (!roomStyle.Save(previewDesign,()=>room.Customize(name,previewDesign.Rug)))
             { Label("RoomEditNote","保存失败，请检查文件权限或重新打开面板。"); return; }
             roomFailure=null;
+            // On save a trial interaction can finish in its current pose.
+            bool visit=moved && !tryingPiece;
+            tryingPiece=false;
             EndEdit();
+            if (visit) interior.VisitAfterMove(selectedItem);
             if (prior!=SavedOutfit) RefreshOutfit();
         }
 
@@ -226,7 +235,7 @@ namespace XiaobaDesktop
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
             if (key=="play") { StartToss(); return; }
             EndToss();
-            if (key=="water") { interior.Water(); return; }
+            if (key=="water") { interior.Water(); key="tend"; }
             if (key=="garden") { OpenGarden(); return; }
             interior.Act(key);
             UpdateRoom(DateTime.UtcNow,key=="pat" || key=="tea" ? key : null);
@@ -273,7 +282,9 @@ namespace XiaobaDesktop
             Part<Button>("RoomClear").IsEnabled=!data.Unavailable && !roomStyle.Unavailable && (data.TotalDays>0 || interior.Score.Best>0);
             var design=editingRoom ? previewDesign : roomStyle.Saved;
             interior.SetOutfit(design.Outfit);
-            interior.SetFurniture(design.Desk,design.Tank,design.Light,design.Rain || interior.ListeningToRain);
+            design.Rain |= interior.ListeningToRain;
+            interior.SetFurniture(design);
+            RefreshPlacementEnabled();
             interior.Configure(date.Hour,editingRoom ? design.Rug : data.Rug,data.Level,
                 !editingRoom && context.Options.Automatic && !context.Suppress && roomQuiet<=utc,Companion.Focusing(model.Clock),
                 model.Clock.Active && model.Clock.IsBreak && !model.Clock.Paused);
@@ -337,6 +348,14 @@ namespace XiaobaDesktop
                 key=="again" ? "嗯，就是这里。再靠近你一点。" :
                 key=="greet" ? "接住啦，今天的心心送给你！" :
                 key=="waving" ? "嗨！从这里也能看见你呀。" :
+                key=="to-watchfish" ? "我去鱼缸边看看，谁先游过来？" :
+                key=="watchfish" ? "瞧，小鱼又吐了一串泡泡。" :
+                key=="to-tend" ? "让我看看那盆花。" :
+                key=="tend" ? "慢慢浇，让每一片叶子都喝到水。" :
+                key=="to-light" ? "我想站在灯光下面。" :
+                key=="light" ? "连发梢都被照亮了。" :
+                key=="to-rugrest" ? "去地毯上歇一会儿。" :
+                key=="rugrest" ? "这里软乎乎的，真舒服。" :
                 key=="to-study" ? "我去书桌边翻翻上次读的那本书。" :
                 key=="to-write" ? "让我找支笔，记下刚才想到的事。" :
                 key=="to-fishing" ? "湖面冒泡泡了，去碰碰运气吧。" :
@@ -364,7 +383,7 @@ namespace XiaobaDesktop
                 key=="nap" ? "借我一小会儿，去梦里看看星湖。" :
                 key=="study" ? "你忙你的，我来读完这一页。" :
                 key=="invite" ? "书架上那颗星星，想不想一起玩？" :
-                "点地毯叫我过去，点书架上的星星和我玩。";
+                "点地毯叫我过去，拖动家具就能重新布置。";
             Label("RoomLine",text);
         }
 

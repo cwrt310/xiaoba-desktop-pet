@@ -4,9 +4,15 @@ using System.Windows.Media;
 
 namespace XiaobaDesktop
 {
-    // The host rasterizes this layer once per room layout and time of day.
+    // The same drawing order serves both the complete illustration and the
+    // individually cached pieces in the live room.
     internal static class RoomArt
     {
+        internal static readonly Furnishing[] Order = {
+            Furnishing.Rug, Furnishing.Lamp, Furnishing.Desk, Furnishing.Bed,
+            Furnishing.Plant, Furnishing.Tea, Furnishing.Tank
+        };
+
         internal static DrawingImage Image(int period, int rug, int extra, int desk = 0,
                                            int aquarium = 0, int light = 0, bool rain = false)
         {
@@ -14,12 +20,23 @@ namespace XiaobaDesktop
             using (var d = group.Open())
             {
                 d.PushClip(new RectangleGeometry(new Rect(0, 0, 600, 300)));
-                new Illustrator(d, period, desk, aquarium, light, rain).Draw(rug, extra);
+                var art = new Illustrator(d, period, desk, aquarium, light, rain);
+                art.Draw(null, rug, extra);
+                foreach (var item in Order) art.Draw(item, rug, extra);
                 d.Pop();
             }
             var image = new DrawingImage(group);
             image.Freeze();
             return image;
+        }
+
+        internal static Drawing Layer(Furnishing? item, int period, int rug, int extra,
+                                      int desk, int aquarium, int light, bool rain)
+        {
+            var group = new DrawingGroup();
+            using (var d = group.Open())
+                new Illustrator(d, period, desk, aquarium, light, rain).Draw(item, rug, extra);
+            return group;
         }
 
         private sealed class Illustrator
@@ -43,25 +60,28 @@ namespace XiaobaDesktop
                 this.rain = rain;
             }
 
-            internal void Draw(int rug, int extra)
+            internal void Draw(Furnishing? item, int rug, int extra)
             {
-                Room();
-                Window();
-                if (extra >= 1) Garland();
-                if (extra >= 3) Crane();
-                Tea();
-                Shelves();
-                Mat(rug);
-                if (desk != 0) d.PushTransform(new MatrixTransform(RoomFurniture.Table(desk)));
-                Desk(extra >= 2);
-                if (desk != 0) d.Pop();
-                Bed();
-                Plant();
-                if (light != 0)
+                switch (item)
                 {
-                    // Light spills onto the furniture as well as the wall.
-                    if (light == 1) Glow("63FFB847", 99, 161, 118, 117);
-                    else Glow("493AD9FF", 291, 188, 235, 104);
+                    case null:
+                        Room();
+                        Window();
+                        if (extra >= 1) Garland();
+                        if (extra >= 3) Crane();
+                        Shelves();
+                        break;
+                    case Furnishing.Rug: Mat(rug); break;
+                    case Furnishing.Lamp: Lamps(); break;
+                    case Furnishing.Desk:
+                        if (desk != 0) d.PushTransform(new MatrixTransform(RoomFurniture.Table(desk)));
+                        Desk(extra >= 2);
+                        if (desk != 0) d.Pop();
+                        break;
+                    case Furnishing.Bed: Bed(); break;
+                    case Furnishing.Plant: Plant(); break;
+                    case Furnishing.Tea: Tea(); break;
+                    case Furnishing.Tank: TankShelf(); break;
                 }
             }
 
@@ -175,13 +195,6 @@ namespace XiaobaDesktop
                 Patch(At("8BFFF6D7", "82FFFFD5", "70FFD170", "40388CEE"),
                     "M199,222 H241 L181,300 H121Z M247,222 H334 L301,300 H190Z M341,222 H387 L368,300 H310Z");
                 Glow(At("74FFF7CB", "8EFFF6BE", "8CFF954C", "634B8DFF"), 269, 224, 211, 61);
-                Glow("5B86444A", 94, 165, 103, 54);
-                Glow("52812241", 531, 215, 148, 83);
-                if (time >= 2)
-                {
-                    Glow(light == 1 ? "D8FFAE54" : "A8FF8940", light == 1 ? 102 : 21, 134, 147, 148);
-                    if (light == 0) Glow("77FF8844", 536, 187, 155, 165);
-                }
             }
 
             private void Window()
@@ -405,22 +418,12 @@ namespace XiaobaDesktop
 
             private void Shelves()
             {
-                Shelf(4, 65, 148);
-                Rect glass = RoomFurniture.Aquarium(aquarium);
-                Shelf(424, aquarium == 1 ? glass.Bottom : 126, 144);
-                if (light == 0) Pendant();
-                else if (light == 1)
-                    ReadingLight();
-                else
-                {
-                    WindowLight(178);
-                    WindowLight(406);
-                }
-                if (time >= 2) Glow("6626C4FF", glass.X + glass.Width / 2, glass.Y + 29, 117, 80);
                 if (aquarium == 2)
                 {
-                    // The books trade places with the aquarium. Leave the framed
-                    // star and the hanging whale on the original shelf.
+                    // The whale's cord and the framed star need a fixed support
+                    // when the short aquarium shelf moves away.
+                    Shelf(77, 65, 75);
+                    Shelf(424, 126, 144);
                     Place(427, 61);
                     Books();
                     Pothos();
@@ -429,6 +432,7 @@ namespace XiaobaDesktop
                 }
                 else
                 {
+                    Shelf(4, 65, 148);
                     Books();
                     Print();
                     Pothos();
@@ -436,6 +440,35 @@ namespace XiaobaDesktop
                 if (aquarium == 1) Place(0, 79);
                 Photos();
                 if (aquarium == 1) d.Pop();
+            }
+
+            private void TankShelf()
+            {
+                Rect glass = RoomFurniture.Aquarium(aquarium);
+                if (aquarium == 2) Shelf(4, glass.Bottom, 100);
+                else Shelf(424, glass.Bottom, 144);
+                if (time >= 2) Glow("6626C4FF", glass.X + glass.Width / 2, glass.Y + 29, 117, 80);
+            }
+
+            private void Lamps()
+            {
+                if (light == 0)
+                {
+                    if (time >= 2) Glow("77FF8844", 536, 187, 155, 165);
+                    Pendant();
+                }
+                else if (light == 1)
+                {
+                    if (time >= 2) Glow("D8FFAE54", 102, 134, 147, 148);
+                    Glow("63FFB847", 99, 161, 118, 117);
+                    ReadingLight();
+                }
+                else
+                {
+                    Glow("493AD9FF", 291, 188, 235, 104);
+                    WindowLight(178);
+                    WindowLight(406);
+                }
             }
 
             private void Books()
@@ -510,10 +543,14 @@ namespace XiaobaDesktop
                 }
             }
 
+            // The room clips the excess cord above the ceiling even when a
+            // light is lowered. No new geometry is needed while dragging.
+            private const double CordLength = 300;
+
             private void ReadingLight()
             {
                 Place(129, 91);
-                Line("644155", 2, 0, -18, 0, 0);
+                Line("644155", 2, 0, -CordLength, 0, 0);
                 Box(Fade("FFE09E", "E17B45"), -4, -12, 8, 9, 2, Wood);
                 indoors = false;
                 Glow("CBFFAD43", 0, 13, 59, 60);
@@ -532,7 +569,7 @@ namespace XiaobaDesktop
             private void WindowLight(double x)
             {
                 Place(x, 65);
-                Line("594F81", 1.8, 0, -54, 0, -11);
+                Line("594F81", 1.8, 0, -CordLength, 0, -11);
                 Oval(Fade("FFED9A", "EF9761"), 0, -27, 2.8, 3.8, Wood);
                 Box(Fade("FFDD8C", "F29352"), -5, -19, 10, 8, 2.4, Wood);
                 indoors = false;
@@ -553,7 +590,7 @@ namespace XiaobaDesktop
             private void Pendant()
             {
                 Place(581, 71);
-                Line("71435E", 1.65, 0, -72, 0, -15);
+                Line("71435E", 1.65, 0, -CordLength, 0, -15);
                 Oval(Fade("FFFFD2", "E8A259"), 0, -24, 2.8, 4, Wood);
                 Box(Fade("F9BF68", "C8734A"), -4, -17, 8, 9, 2.2, Wood);
                 if (time >= 2)
@@ -630,6 +667,8 @@ namespace XiaobaDesktop
 
             private void Desk(bool starLamp)
             {
+                Glow("5B86444A", 94, 165, 103, 54);
+                if (time >= 2 && light != 1) Glow("A8FF8940", 21, 134, 147, 148);
                 Glow("92632F43", 79, 245, 142, 28);
                 Box(Ink("703B2D4B"), -3, 233, 64, 10, 2);
                 Box(Fade("9D5051", "C97C56"), 6, 179, 162, 23, 2.5, Wood);
@@ -761,6 +800,7 @@ namespace XiaobaDesktop
 
             private void Bed()
             {
+                Glow("52812241", 531, 215, 148, 83);
                 Glow("B06F3144", 508, 242, 147, 19);
                 Shape(Fade("FFCF88", "E3985D", "B15D53"),
                     "M542,204 V171 Q541,149 557,149 Q583,140 593,154 V220Z", Wood, 1.5);

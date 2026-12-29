@@ -37,7 +37,7 @@
               <TextBlock Text="悬浮"/>
             </StackPanel>
           </Button>
-          <Button x:Name="RoomDecor" Content="装扮" Padding="12,6" Background="#FFE6ED" Foreground="#A53B60" Margin="6,0"/>
+          <Button x:Name="RoomDecor" Content="装扮" ToolTip="换衣服，或直接拖动屋里的家具" Padding="12,6" Background="#FFE6ED" Foreground="#A53B60" Margin="6,0"/>
           <Button x:Name="RoomLog" Content="日记" Padding="12,6"/>
         </StackPanel>
         <Grid HorizontalAlignment="Left">
@@ -195,19 +195,20 @@
             </DockPanel>
           </StackPanel>
           <StackPanel x:Name="Design1" Visibility="Collapsed">
-            <DockPanel>
+            <UniformGrid x:Name="FurniturePicker" Rows="1" Height="32" Margin="0,0,0,7" AutomationProperties.Name="选择要移动的家具"/>
+            <DockPanel x:Name="StyleRow0" Margin="0,2,0,3" Visibility="Collapsed">
               <TextBlock Text="书桌" Width="50" Foreground="#4B5D87" VerticalAlignment="Center"/>
               <UniformGrid Rows="1" x:Name="Desks" Height="29"/>
             </DockPanel>
-            <DockPanel Margin="0,4,0,0">
+            <DockPanel x:Name="StyleRow1" Margin="0,2,0,3" Visibility="Collapsed">
               <TextBlock Text="鱼缸" Width="50" Foreground="#4B5D87" VerticalAlignment="Center"/>
               <UniformGrid Rows="1" x:Name="Tanks" Height="29"/>
             </DockPanel>
-            <DockPanel Margin="0,4,0,0">
+            <DockPanel x:Name="StyleRow2" Margin="0,2,0,3" Visibility="Collapsed">
               <TextBlock Text="灯光" Width="50" Foreground="#4B5D87" VerticalAlignment="Center"/>
               <UniformGrid Rows="1" x:Name="Lights" Height="29"/>
             </DockPanel>
-            <DockPanel Margin="0,4,0,0">
+            <DockPanel x:Name="StyleRow3" Margin="0,2,0,3" Visibility="Collapsed">
               <TextBlock Text="地毯" Width="50" Foreground="#4B5D87" VerticalAlignment="Center"/>
               <UniformGrid Rows="1" Height="29">
                 <Button x:Name="Rug0" Padding="0,3" Margin="2,0" FontSize="13"/>
@@ -215,9 +216,15 @@
                 <Button x:Name="Rug2" Padding="0,3" Margin="2,0" FontSize="13"/>
               </UniformGrid>
             </DockPanel>
-            <DockPanel Margin="0,4,0,0">
+            <TextBlock x:Name="PlaceTip" Text="拖动上方物品，或按方向键微调位置。" Height="29" Margin="4,2,0,3" Padding="0,5" Foreground="#49628A" FontSize="13"/>
+            <DockPanel Margin="0,5,0,0">
               <TextBlock Text="窗外" Width="50" Foreground="#4B5D87" VerticalAlignment="Center"/>
               <UniformGrid Rows="1" x:Name="Skies" Height="29"/>
+            </DockPanel>
+            <DockPanel Margin="2,9,2,0">
+              <Button x:Name="LayoutReset" DockPanel.Dock="Right" Padding="10,5" Content="全部归位" ToolTip="恢复七件物品的预设位置，保留款式"/>
+              <Button x:Name="PieceReset" DockPanel.Dock="Right" Padding="12,5" Margin="5,0,7,0" Content="归位" ToolTip="选中物品回到预设位置"/>
+              <Button x:Name="TryPiece" Background="#DDF5F1" Foreground="#006A62" Padding="9,5" Content="试互动"/>
             </DockPanel>
           </StackPanel>
           <StackPanel x:Name="Design2" Visibility="Collapsed">

@@ -31,6 +31,7 @@ FILES = {"room.json": encode(ROOM), "fishing.json": encode(FISH), "shoal.json": 
          "room-star-best.txt": b"99", "room-ribbon.txt": b"1"}
 STYLE = "room-style.txt"
 LOOK = b"1|32221"
+LAYOUT = b"2|32221|-36,-36|-407,23|155,-39|492,128|174,86|-164,-54|350,91"
 PWSH = shutil.which("pwsh.exe") or "powershell.exe"
 
 
@@ -149,6 +150,28 @@ class TransferTests(unittest.TestCase):
         self.assertEqual((self.home / "room-ribbon.txt").read_bytes(), b"0")
         self.assertEqual((self.home / "room.json").read_bytes(), FILES["room.json"])
 
+    def test_furniture_layout_and_previews(self):
+        local = self.home / STYLE
+        local.write_bytes(LAYOUT)
+        self.transfer("Export")
+        self.assertEqual(self.pack.read_bytes(), package({STYLE: LAYOUT}))
+        local.write_bytes(LOOK)
+        self.transfer("Import", shell=PWSH)
+        self.assertEqual(local.read_bytes(), LAYOUT)
+        before, = self.home.glob("before-import-*.xiaoba")
+        self.assertEqual(before.read_bytes(), package({STYLE: LOOK}))
+
+        # A five-slot archive leaves the layout intact and backs up its exact bytes.
+        self.pack.write_bytes(package({"room-ribbon.txt": b"1"}))
+        self.transfer("Import")
+        self.assertEqual(local.read_bytes(), LAYOUT)
+        self.assertIn(package({STYLE: LAYOUT}), [p.read_bytes() for p in self.home.glob("before-import-*.xiaoba")])
+        for data in (b"2|00000|407,23|0,-35|-350,34|-420,-60|-560,80|180,0|-194,-98",
+                     b"2|11110|448,-36|0,0|0,0|28,123|445,-68|0,0|0,0"):
+            self.pack.write_bytes(package({STYLE: data}))
+            self.transfer("Import")
+            self.assertEqual(local.read_bytes(), data)
+
     def test_style_reject_invalid(self):
         local = self.home / STYLE
         local.write_bytes(LOOK)
@@ -156,7 +179,13 @@ class TransferTests(unittest.TestCase):
         # making a backup or modifying any earlier slot.
         bad = [package({"room-ribbon.txt": b"1", STYLE: value}) for value in (
             b"2|00000", b"1|40000", b"1|03000", b"1|00300", b"1|00030", b"1|00002",
-            b"1|123", b"1|0000\n", b"1|0000\xff", b"\xef\xbb\xbf"+LOOK)]
+            b"1|123", b"1|0000\n", b"1|0000\xff", b"\xef\xbb\xbf"+LOOK,
+            LAYOUT[:-7], LAYOUT+b"|0,0", LAYOUT+b"\n", LAYOUT.replace(b"32221", b"30221"),
+            LAYOUT.replace(b"32221", b"32121"), LAYOUT.replace(b"32221", b"32201"),
+            LAYOUT.replace(b"-407", b"-408"), LAYOUT.replace(b"-39", b"-40"),
+            LAYOUT.replace(b"-54", b"1"), LAYOUT.replace(b"350", b"351"),
+            LAYOUT.replace(b"91", b"+1"), LAYOUT.replace(b"91", b"01"),
+            LAYOUT.replace(b"91", b"1.2"), LAYOUT.replace(b"91", b"-0"))]
         bad.extend([package({STYLE: LOOK}, version=b"XIAOBA01"),
                     package(FILES, version=b"XIAOBA02"),
                     package({STYLE: LOOK}, version=b"XIAOBA03"),

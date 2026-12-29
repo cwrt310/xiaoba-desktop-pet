@@ -19,7 +19,7 @@ namespace XiaobaDesktop
         private bool draggingStar;
         private bool newRecord;
         internal bool NewRecord { get { return newRecord; } }
-        private double callX;
+        private double callX,volleyFromY;
 
         private void InitStar()
         {
@@ -50,6 +50,7 @@ namespace XiaobaDesktop
                 Game=null;
                 PutAwayStar();
                 origin=target=Position;
+                originY=targetY=FootY;
                 activity="idle";
                 elapsed=walk=0;
                 rest=routine.RestSeconds();
@@ -64,7 +65,7 @@ namespace XiaobaDesktop
 
         internal void CallTo(double x)
         {
-            callX=Math.Max(110,Math.Min(490,x));
+            callX=XWithin(x);
             Act("come");
         }
 
@@ -107,6 +108,10 @@ namespace XiaobaDesktop
             bed.Visibility=pose.Visibility=Visibility.Collapsed;
             sprite.Visibility=Visibility.Visible;
             movement.X=Position=game.PetX;
+            // Use the preparation beat to step back onto the playing lane.
+            double enter=Math.Min(1,game.Clock/.7);
+            movement.Y=(volleyFromY-269)*(1-enter*enter*(3-2*enter));
+            FootY=269+movement.Y;
             var key=game.Running ? (game.Right ? "running-right" : "running-left") :
                 game.Jump>=0 ? "jumping" : "idle";
             var frames=motions[key];
@@ -132,7 +137,7 @@ namespace XiaobaDesktop
                 sprite.RenderTransform=Transform.Identity;
                 shadow.Opacity=1;
             }
-            starArt.Frame(game.Star,game.Angle,game.Clock,game.Scale,game.Catchable,game.Moving,game.Streak);
+            starArt.Frame(game.Star+new Vector(0,movement.Y),game.Angle,game.Clock,game.Scale,game.Catchable,game.Moving,game.Streak);
             if (game.Phase!=phase && (game.Phase==RoomVolley.Step.Landing || game.Phase==RoomVolley.Step.Waiting))
                 starArt.Burst(game.Star,game.Phase==RoomVolley.Step.Landing);
             Cursor=game.Phase==RoomVolley.Step.Held ? Cursors.SizeAll :

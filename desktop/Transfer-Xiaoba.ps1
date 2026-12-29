@@ -18,7 +18,8 @@ $limits = [ordered]@{
 }
 # v2 只在末尾新增外观。没有外观的存档仍按旧顺序打包，便于旧版工具读取。
 $v1Keys = @($limits.Keys)
-$limits['room-style.txt'] = 7
+# 外观 v1 为七字节，v2 追加七组 |dx,dy，每组最多十字节。
+$limits['room-style.txt'] = 77
 $v2Keys = @($limits.Keys)
 
 function Assert-LocalPath([string]$file) {
@@ -187,6 +188,38 @@ function Assert-Replay([long]$seed, $taps) {
     }
 }
 
+function Assert-RoomStyle([string]$text) {
+    # 与 RoomDesign.Decode 一致。只允许 ASCII，不能带 BOM 或换行。
+    if ($text -cmatch '\A1\|[0-3][0-2]{3}[01]\z') { return }
+    $fields = $text.Split('|')
+    if ($fields.Count -ne 9 -or $fields[0] -cnotmatch '\A2\z' -or
+        $fields[1] -cnotmatch '\A[0-3][0-2]{3}[01]\z') { throw '小屋外观无效' }
+
+    # RoomBounds 的闭区间 [最小 X, 最大 X, 最小 Y, 最大 Y]，顺序与 Furnishing 相同。
+    $desk = @(0,407,-36,23), @(0,448,-36,23), @(-36,397,-36,23)
+    $tank = @(-420,28,-60,66), @(-420,28,-3,123), @(0,492,-12,128)
+    $lamp = @(-560,0,-32,80), @(-103,445,-68,48), @(-158,174,-23,86)
+    $bounds = @(
+        $desk[[int]$text.Substring(3,1)],
+        @(-407,0,-35,23),
+        @(-350,155,-39,34),
+        $tank[[int]$text.Substring(4,1)],
+        $lamp[[int]$text.Substring(5,1)],
+        @(-164,180,-54,0),
+        @(-194,350,-98,91)
+    )
+    $number = '(0|-?[1-9][0-9]{0,2})'
+    for ($i=0; $i -lt $bounds.Count; $i++) {
+        if ($fields[$i+2] -cnotmatch "\A$number,$number\z") { throw '家具位置格式无效' }
+        $x = [int]$Matches[1]
+        $y = [int]$Matches[2]
+        $left,$right,$top,$bottom = $bounds[$i]
+        if ($x -lt $left -or $x -gt $right -or $y -lt $top -or $y -gt $bottom) {
+            throw '家具位置超出小屋范围'
+        }
+    }
+}
+
 function Assert-Progress($key, [byte[]]$bytes) {
     try {
         $text = [Text.UTF8Encoding]::new($false,$true).GetString($bytes)
@@ -199,8 +232,7 @@ function Assert-Progress($key, [byte[]]$bytes) {
             return
         }
         if ($key -eq 'room-style.txt') {
-            # 与 RoomDesign.Decode 一致。七个 ASCII 字节，不能带 BOM 或换行。
-            if ($bytes.Length -ne 7 -or $text -cnotmatch '\A1\|[0-3][0-2]{3}[01]\z') { throw '小屋外观无效' }
+            Assert-RoomStyle $text
             return
         }
         if ($key -ne 'shoal.json') { $text = $text.TrimStart([char]0xfeff) }

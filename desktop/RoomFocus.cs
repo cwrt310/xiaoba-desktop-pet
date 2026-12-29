@@ -83,6 +83,7 @@ namespace XiaobaDesktop
             offered=null;
             model.DismissResult();
             ShowPart("RoomPrompt",false);
+            RefreshPlacementEnabled();
             TossMenu(false);
         }
 
@@ -162,6 +163,7 @@ namespace XiaobaDesktop
             Label("RoomPromptText",caption);
             ShowPart("RoomPromptText",caption.Length>0);
             ShowPart("RoomPrompt",true);
+            RefreshPlacementEnabled();
             TossMenu(true);
             if (timerMenu!=TimerMenu.Result && !floating)
                 Part<Border>("RoomPrompt").BringIntoView();

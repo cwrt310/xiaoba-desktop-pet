@@ -72,6 +72,10 @@ namespace XiaobaDesktop
                 case "write": return "写笔记";
                 case "rain": return "听雨";
                 case "catch": return "展示小鱼";
+                case "watchfish": return "看小鱼";
+                case "tend": return "照看花";
+                case "light": return "赏灯";
+                case "rugrest": return "地毯小憩";
                 default: return null;
             }
         }
@@ -80,6 +84,7 @@ namespace XiaobaDesktop
     internal sealed partial class RoomScene
     {
         private readonly DayRoutine dayPlan=new DayRoutine();
+        private int visitPeriod=-1, visitTurn, nextVisit, nightVisit;
         internal string Chapter { get { return dayPlan.Caption; } }
         internal bool ListeningToRain { get { return dayPlan.Rain; } }
         internal bool Touring { get { return dayPlan.Manual; } }
@@ -104,8 +109,24 @@ namespace XiaobaDesktop
                 if (dayPlan.Manual || automatic) { BeginAction(dayPlan.Continue()); return; }
                 dayPlan.Cancel();
             }
-            if (automatic)
-                BeginAction(dayPlan.Choose(Period,Rainy,focusing,takingBreak,routine.Next(Period)));
+            if (!automatic) return;
+            if (firstVisit!=null)
+            {
+                string key=firstVisit;
+                firstVisit=null;
+                BeginAction(key);
+                return;
+            }
+            // Count whole chapters, not their individual steps. Leave both the
+            // opening chapter and the first rainy window to the shared planner.
+            if (visitPeriod!=Period) { visitPeriod=Period; visitTurn=0; }
+            if (!focusing && !takingBreak && ++visitTurn >= (Period==3 ? 5 : 3))
+            {
+                visitTurn=0;
+                BeginAction(Period==3 ? RoomVisits.Night(nightVisit++) : RoomVisits.Day(nextVisit++));
+                return;
+            }
+            BeginAction(dayPlan.Choose(Period,Rainy,focusing,takingBreak,routine.Next(Period)));
         }
 
         private void CompleteGesture()
@@ -114,6 +135,7 @@ namespace XiaobaDesktop
             activity="idle";
             elapsed=walk=0;
             origin=target=Position;
+            originY=targetY=FootY;
             if (dayPlan.Pending) rest=dayPlan.Pause;
             else
             {

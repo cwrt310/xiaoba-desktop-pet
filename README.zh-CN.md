@@ -2,7 +2,7 @@
 
 [**English**](README.md) · **中文**
 
-**[下载 Windows 2.0 预览版 v2.0.0-preview.6（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.6/Xiaoba-v2.0.0-preview.6-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.6/Xiaoba-v2.0.0-preview.6-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
+**[下载 Windows 2.0 预览版 v2.0.0-preview.7（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 **[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
@@ -63,6 +63,16 @@
 **换电脑前**在「小屋 → 日记 → 换电脑」定位迁移工具，从托盘退出小巴。右键解压后的 `Windows/Transfer-Xiaoba.ps1`，选择「使用 PowerShell 运行」。原电脑选「是」导出，新电脑选「否」恢复自己的 `.xiaoba` 文件。恢复前会备份已有进度。文件含昵称、小屋日记、发带偏好、衣服、家具布置、钓鱼、鱼群派对和传星记录，请妥善保管。消息、待办、长期记忆、助手权限、密钥和专注习惯不随包迁移。[完整迁移说明](desktop/README.md#换电脑与备份)
 
 ## 小屋预览版
+
+[看 23 秒演示，拖动鱼缸和盆栽后小巴会走过去](docs/xiaoba-layout.mp4)
+
+**在完整小屋里按住家具直接拖动**。书桌、小床、盆栽、鱼缸、吊灯、地毯和茶杯都能移动。松开进入预览，绿圈标出小巴会站的位置。点「试互动」看她走过去，满意再「保存」，也可以「取消」还原。
+
+物品叠在一起时，进「装扮 → 布置」点物件名选中，用方向键微调，按住 Shift 可以大步移动。按 `Ctrl+Z` 撤销一步，「归位」还原选中的物件，「全部归位」重置七件物品的位置。悬浮时请先展开小屋再布置。移动过家具的存档请用 Preview 7 或更新的换机工具迁移。
+
+[<img src="docs/room-layout.png" width="320" alt="把鱼缸拖到窗边">](docs/room-layout.png) [<img src="docs/room-watch.png" width="320" alt="小巴走到移动后的鱼缸旁看鱼">](docs/room-watch.png)
+
+小巴会去看鱼、给盆栽浇水、抬头赏灯，还会坐在地毯上休息。点场景里的鱼缸让她过去看鱼，操作栏的「鱼缸」按钮仍能打开水族箱。
 
 [七日试用手记与反馈入口](docs/preview-feedback.md) · 自愿填写，小屋不自动收集反馈。
 
@@ -240,7 +250,7 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.6`。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.7`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
 3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 

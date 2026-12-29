@@ -60,6 +60,9 @@ namespace XiaobaDesktop
             SetLeft(whale,64); SetTop(whale,68);
             Children.Add(whale);
             Children.Add(weather);
+            InitLayers();
+            flowers.RenderTransform=potMove;
+            bed.RenderTransform=quiltMove;
             Children.Add(flowers);
             bowl = new Viewbox { Child=tank, Width=126, Height=60, Stretch=Stretch.Fill, IsHitTestVisible=false };
             Children.Add(bowl);
@@ -79,7 +82,10 @@ namespace XiaobaDesktop
             Children.Add(effects);
             SetLeft(pet,-50); SetTop(pet,161);
             Position=target=origin=292;
+            FootY=269;
+            InitFurnitureInput();
             MouseMove += delegate(object s, MouseEventArgs e) {
+                if (HandleFurnitureMove(e)) return;
                 if (Playing) { MoveStar(e.GetPosition(this)); return; }
                 string key=Hit(e.GetPosition(this));
                 Cursor=key==null ? Cursors.Arrow : Cursors.Hand;
@@ -97,12 +103,10 @@ namespace XiaobaDesktop
                     if (PickStar(point) && !CaptureMouse()) ReturnStar();
                     return;
                 }
-                var action = Hit(point);
-                if (action==null) return;
+                if (BeginFurnitureInput(point)) { e.Handled=true; return; }
+                if (EditingLayout || Hit(point)==null) return;
                 e.Handled=true;
-                effects.Hint(null);
-                if (action=="come") CallTo(point.X);
-                else interact(action);
+                ClickRoom(point,Hit(point));
             };
             DrawPet();
         }
@@ -110,15 +114,18 @@ namespace XiaobaDesktop
         internal string Hit(Point p)
         {
             if ((p-shelf).LengthSquared<=26*26) return "play";
-            if (bed.Visibility==Visibility.Visible && bed.TouchArea.Contains(p)) return "pat";
+            if (bed.Visibility==Visibility.Visible && bed.TouchArea.Contains(p-Shift(Furnishing.Bed))) return "pat";
             if (HitTank(p)) return "garden";
-            if (bed.Visibility!=Visibility.Visible && new Rect(Position-45,123,90,150).Contains(p)) return "pat";
-            if (new Rect(197,120,48,53).Contains(p)) return "tea";
-            if (new Rect(355,148,82,67).Contains(p) || new Rect(374,216,48,38).Contains(p)) return "water";
-            if (new Rect(187,22,217,137).Contains(p)) return Rainy ? "rain" : "waving";
+            if (bed.Visibility!=Visibility.Visible && new Rect(Position-45,FootY-146,90,150).Contains(p)) return "pat";
+            if (new Rect(197,120,48,53).Contains(p-Shift(Furnishing.Tea))) return "tea";
+            Point flower=p-Shift(Furnishing.Plant);
+            if (new Rect(355,148,82,67).Contains(flower) || new Rect(374,216,48,38).Contains(flower)) return "water";
+            if (new Rect(410,142,190,111).Contains(p-Shift(Furnishing.Bed))) return "nap";
+            if (RoomBounds.Contains(arrangement,Furnishing.Lamp,p)) return "light";
             if (HitDesk(p)) return "study";
-            if (p.X>=418 && p.Y>=142 && p.Y<=253) return "nap";
-            if (p.X>=110 && p.X<=490 && p.Y>=239 && p.Y<=300) return "come";
+            if (new Rect(187,22,217,137).Contains(p)) return Rainy ? "rain" : "waving";
+            if (RoomBounds.Contains(arrangement,Furnishing.Rug,p) ||
+                (Shift(Furnishing.Rug)==default(Vector) && p.X>=110 && p.X<=490 && p.Y>=239 && p.Y<=300)) return "come";
             return null;
         }
 
@@ -135,6 +142,7 @@ namespace XiaobaDesktop
                 dayPlan.Cancel();
                 if (Resting) rest=elapsed+routine.RestSeconds();
             }
+            if (!play || focus || onBreak) firstVisit=null;
             automatic=play;
             if (focus!=focusing || onBreak!=takingBreak)
             {
@@ -148,13 +156,8 @@ namespace XiaobaDesktop
             var key=Period*12 + rug*4 + level;
             if (backdrop==key) return;
             weather.Configure(Period,level);
-            var layer = new DrawingVisual();
-            using (var d=layer.RenderOpen())
-                d.DrawImage(DecoratedRoom(Period,rug,level),new Rect(0,0,600,300));
-            var image = new RenderTargetBitmap(1200,600,192,192,PixelFormats.Pbgra32);
-            image.Render(layer);
-            image.Freeze();
-            background.Source=image;
+            PaintLayers(Period,rug,level);
+            ApplyOffsets(arrangement.Offsets);
             backdrop=key;
         }
 
@@ -198,7 +201,7 @@ namespace XiaobaDesktop
             {
                 Pats=(activity=="pat" || queued=="pat") ? Pats+1 : 1;
                 if (bed.Visibility==Visibility.Visible)
-                    effects.Heart(bed.TouchArea.Left+bed.TouchArea.Width*.5,Pats);
+                    effects.Heart(bed.TouchArea.Left+bed.TouchArea.Width*.5+Shift(Furnishing.Bed).X,Pats);
                 else if (Pats>1) effects.Heart(Position,Pats);
             }
             if (queued!=null) { queued=name; return; }
@@ -227,12 +230,14 @@ namespace XiaobaDesktop
         private void BeginAction(string name)
         {
             queued=null;
+            firstVisit=null;
             JustFinished=null;
             if (name=="play")
             {
                 waveEntry=null;
                 activity=name;
                 elapsed=walk=0;
+                volleyFromY=FootY;
                 Game=new RoomVolley(Position,random);
                 DrawKeepsakes();
                 effects.Visibility=Visibility.Hidden;
@@ -244,10 +249,10 @@ namespace XiaobaDesktop
             waveEntry=neutral!=null && neutral!=motions["idle"].Frames[0]
                 ? motions["waving"].WaveEntry(neutral) : null;
             origin = Position;
-            target = name=="study" || name=="write" ? StudyX : name=="nap" ? 475 : name=="tea" ? 235 :
-                name=="fishing" ? 345 : name=="rain" ? 281 :
-                name=="come" ? callX : name=="idle" || name=="pat" || wave || name=="groom" || name=="stretch" || name=="catch" ? origin : 292;
-            double distance=Math.Abs(target-origin);
+            originY=FootY;
+            target=SeatX(name);
+            targetY=SeatY(name);
+            double distance=new Vector(target-origin,targetY-originY).Length;
             walk=distance<2 ? 0 : .5 + distance/123;
             activity=name=="come" ? "waving" : name;
             if (activity=="idle") rest=routine.RestSeconds();
@@ -296,6 +301,7 @@ namespace XiaobaDesktop
             }
             else if (elapsed>=walk+Duration)
             {
+                UpdateFeet(1);
                 CompleteGesture();
             }
             DrawPet();
@@ -310,8 +316,9 @@ namespace XiaobaDesktop
             shadow.Visibility=asleep ? Visibility.Hidden : Visibility.Visible;
             bed.Visibility=asleep ? Visibility.Visible : Visibility.Collapsed;
             double fraction=Walking ? elapsed/walk : 1;
-            movement.X=Position=origin+(target-origin)*fraction*fraction*(3-2*fraction);
+            UpdateFeet(fraction);
             DrawKeepsakes();
+            if (EditingLayout && Resting && guide.Visibility!=Visibility.Visible) DrawGuide();
             if (asleep)
             {
                 bed.SetFrame(Math.Max(0,elapsed-walk),DressedIdle(),Period);
@@ -319,6 +326,9 @@ namespace XiaobaDesktop
             }
             if (!animate)
             {
+                bool mirror=activity=="tend" && PotX<110;
+                if (mirror!=(pose.RenderTransform is ScaleTransform))
+                    pose.RenderTransform=mirror ? (Transform)new ScaleTransform(-1,1,50,54) : Transform.Identity;
                 pose.SetFrame(activity,elapsed-walk,DressedIdle());
                 return;
             }
@@ -326,7 +336,7 @@ namespace XiaobaDesktop
             var animation=motions[key];
             // Anchor the gait to travelled distance; slow feet while arriving.
             // The final sample of each two-step cycle repeats the first.
-            long frame=Walking ? (long)(Math.Abs(Position-origin)/170*animation.LoopLength) :
+            long frame=Walking ? (long)(new Vector(Position-origin,FootY-originY).Length/170*animation.LoopLength) :
                 animation.FrameAt(key,(long)((elapsed-walk)*1000));
             if (waveEntry!=null && frame>=waveEntry.Length) waveEntry=null;
             var walkingFrame=frame%animation.LoopLength;
@@ -391,7 +401,7 @@ namespace XiaobaDesktop
         {
             hint=key=="play" ? "小星星  ·  和我传星" : key=="come" ? "地毯  ·  叫我过来" :
                 key=="water" ? "窗边花  ·  浇点水" : key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
-                key=="garden" ? "鱼缸  ·  去喂鱼" : key=="tea" ? "热茶  ·  喝一口" :
+                key=="light" ? "吊灯  ·  看看灯光" : key=="garden" ? "鱼缸  ·  看看小鱼" : key=="tea" ? "热茶  ·  喝一口" :
                 key=="rain" ? "窗边  ·  听雨" : key=="waving" ? "窗边  ·  挥挥手" : key=="pat" ? "摸摸头" : null;
             if (until<=clock) Show(hint);
         }

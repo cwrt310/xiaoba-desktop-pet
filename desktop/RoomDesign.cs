@@ -15,6 +15,7 @@ namespace XiaobaDesktop
             if (Playing) EndGame();
             queued=null;
             Position=292;
+            FootY=269;
             BeginAction("idle");
         }
     }
@@ -40,9 +41,9 @@ namespace XiaobaDesktop
         private static readonly string[] DesignGroups={"Looks","Desks","Tanks","Lights","Rugs","Skies"};
         private static readonly string[][] DesignChoices={
             new[]{"初见","樱花裙","薄荷水手服","星夜礼裙"},
-            new[]{"原木长桌","靠墙小桌","窗边书桌"},
-            new[]{"床头","高架","书架"},
-            new[]{"床头暖灯","阅读灯","窗边双灯"},
+            new[]{"原木长桌","迷你书桌","窗边书桌"},
+            new[]{"宽鱼缸","高架款","小鱼缸"},
+            new[]{"暖光灯","阅读灯","星星双灯"},
             new[]{"星夜","薄荷叶","桃花"},
             new[]{"晴空","细雨"}
         };
@@ -56,6 +57,7 @@ namespace XiaobaDesktop
 
         private void InitDesign()
         {
+            InitLayoutEditor();
             Part<ScrollViewer>("RoomView").SizeChanged+=delegate { FitDesign(); };
             ClickOn("DailyMenu",delegate { ShowDaily(!dailyOpen); });
             ClickOn("EndRoutine",delegate {
@@ -88,6 +90,7 @@ namespace XiaobaDesktop
             }
             ClickOn("RoomUndo",delegate {
                 if (undoDesign.Count==0) return;
+                StopTry();
                 previewDesign=undoDesign[undoDesign.Count-1];
                 undoDesign.RemoveAt(undoDesign.Count-1);
                 RefreshDesign();
@@ -183,7 +186,9 @@ namespace XiaobaDesktop
 
         private void SelectDesignTab(int index)
         {
+            if (designTab==1 && index!=1) StopTry();
             designTab=index;
+            SetLayoutPage();
             for (int i=0;i<3;i++)
             {
                 MarkChoice(Part<Button>("DesignTab"+i),i==index);
@@ -213,16 +218,22 @@ namespace XiaobaDesktop
 
         private void SelectDesign(int group,int index)
         {
+            StopTry();
             RoomDesign prior=previewDesign;
             switch (group)
             {
                 case 0: previewDesign.Outfit=index; break;
-                case 1: previewDesign.Desk=index; break;
-                case 2: previewDesign.Tank=index; break;
-                case 3: previewDesign.Light=index; break;
+                case 1: previewDesign.Desk=index; Refit(Furnishing.Desk,prior); break;
+                case 2: previewDesign.Tank=index; Refit(Furnishing.Tank,prior); break;
+                case 3: previewDesign.Light=index; Refit(Furnishing.Lamp,prior); break;
                 case 4: previewDesign.Rug=index; break;
                 case 5: previewDesign.Rain=index==1; break;
             }
+            RememberDesign(prior);
+        }
+
+        private void RememberDesign(RoomDesign prior)
+        {
             if (previewDesign.Equals(prior)) return;
             if (undoDesign.Count==64) undoDesign.RemoveAt(0);
             undoDesign.Add(prior);
@@ -232,7 +243,7 @@ namespace XiaobaDesktop
         private void DesignNote()
         {
             Label("RoomEditNote",designTab==2 ? "到访和互动会点亮收藏，离开几天也没关系。" :
-                designTab==1 ? "点选位置预览。窗外细雨是小屋特效。" : "试穿后点保存，桌面小巴也会换上新衣。");
+                designTab==1 ? LayoutNote() : "试穿后点保存，桌面小巴也会换上新衣。");
         }
 
         private void RefreshDesign()
@@ -246,6 +257,7 @@ namespace XiaobaDesktop
                     MarkChoice(b,ids[g]==i);
                 }
             Part<Button>("RoomUndo").IsEnabled=undoDesign.Count>0;
+            if (designTab==1) RefreshLayoutEditor();
             DesignNote();
             UpdateRoom(DateTime.UtcNow);
         }

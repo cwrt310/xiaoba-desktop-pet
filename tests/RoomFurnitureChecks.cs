@@ -64,6 +64,8 @@ internal static class RoomFurnitureChecks
         room.SetFurniture(0, 0, 1, false);
         room.Configure(12, 0, 3, false, false);
         var reading = Frame(room);
+        Check(room.Hit(new Point(129,99))=="light" && room.PieceAt(new Point(129,99))==Furnishing.Lamp,
+            "consistent reading lamp click and drag above the desk");
         Check(!Area(original, 109, 75, 40, 30).SequenceEqual(Area(reading, 109, 75, 40, 30)) &&
             !Area(original, 563, 55, 36, 32).SequenceEqual(Area(reading, 563, 55, 36, 32)), "move reading light");
         room.SetFurniture(0, 0, 2, false);

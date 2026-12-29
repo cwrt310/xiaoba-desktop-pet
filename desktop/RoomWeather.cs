@@ -74,7 +74,7 @@ namespace XiaobaDesktop
         // Build these clips once, outside the room's animation loop.
         private static Geometry RainClip(bool flags, bool crane)
         {
-            Geometry area = Geometry.Parse("M232,17 H241 V115 H200 V90 Q224,60 232,17Z " +
+            Geometry area = Geometry.Parse("M232,17 H241 V158 H200 V90 Q224,60 232,17Z " +
                 "M248,17 H337 V158 H248Z M344,17 H352 Q361,60 384,90 V158 H344Z");
             if (flags) area = new CombinedGeometry(GeometryCombineMode.Intersect, area,
                 new RectangleGeometry(new Rect(190, 40, 205, 118)));

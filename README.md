@@ -2,7 +2,7 @@
 
 **English** · [**中文**](README.zh-CN.md)
 
-**[Download the 2.0 preview · v2.0.0-preview.6 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.6/Xiaoba-v2.0.0-preview.6-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.6/Xiaoba-v2.0.0-preview.6-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Download the 2.0 preview · v2.0.0-preview.7 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
@@ -65,6 +65,16 @@ Your third visit unlocks a heart wave. The seventh adds an optional blossom bow.
 **Switching PCs?** Choose **日记 → 换电脑**. Locate `Windows/Transfer-Xiaoba.ps1` in the extracted ZIP and exit Xiaoba from the tray. Right-click the script and choose **Run with PowerShell**. Choose **Yes** to export on the old PC, then **No** on the new PC to restore your own `.xiaoba` file. The tool backs up existing progress first. Keep the file private. It includes your nickname and room journal, bow preference, outfit and furniture settings, fishing collection, puzzle and catch records. It excludes messages, tasks, personal notes, assistant permissions, model keys and focus habit statistics. [Migration guide in Chinese](desktop/README.md#换电脑与备份)
 
 ## Room preview
+
+[Watch Xiaoba follow the furniture in a 23-second demo](docs/xiaoba-layout.mp4)
+
+**Drag furniture in the full room.** Hold the left mouse button on the desk, bed, plant, aquarium, lamp, rug or cup. Drag it to a new spot and release to preview. The green oval shows where Xiaoba will stand. Choose **试互动** to try it, then **保存** to keep your layout or **取消** to discard it.
+
+If objects overlap, choose one by name under **装扮 → 布置**. Use the arrow keys for fine adjustments or hold Shift for larger steps. **Ctrl+Z** undoes one change. **归位** restores one position and **全部归位** restores all seven. Expand a floating room before rearranging. After you move furniture, use the Preview 7 transfer tool or later when moving to another PC.
+
+[<img src="docs/room-layout.png" width="320" alt="Drag the aquarium, preview the destination, then save">](docs/room-layout.png) [<img src="docs/room-watch.png" width="320" alt="Xiaoba watching fish at the new spot">](docs/room-watch.png)
+
+Xiaoba can now watch fish, water a plant, look up at the light or sit on the rug. Click the tank in the scene to watch the fish together. The **鱼缸** button still opens the full aquarium.
 
 [Optional seven-day feedback guide (中文)](docs/preview-feedback.md)
 
@@ -242,7 +252,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.6`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.7`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

@@ -168,6 +168,7 @@ namespace XiaobaDesktop
 
         private bool BackFromRoom()
         {
+            if (interior!=null && interior.CancelFurniture()) return true;
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
             else if (interior.Playing) EndToss();
             else if (floating) ExpandRoom();

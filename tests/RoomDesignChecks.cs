@@ -53,7 +53,10 @@ internal static class RoomDesignChecks
         panel.Refresh(DateTime.Today.AddHours(12).ToUniversalTime());
         snapshot("room-closet");
         click("DesignTab1");
-        pick("Lights",2); pick("Desks",2); pick("Tanks",2); click("Rug1"); pick("Skies",1);
+        pick("FurniturePicker",(int)Furnishing.Lamp); pick("Lights",2);
+        pick("FurniturePicker",(int)Furnishing.Desk); pick("Desks",2);
+        pick("FurniturePicker",(int)Furnishing.Tank); pick("Tanks",2);
+        pick("FurniturePicker",(int)Furnishing.Rug); click("Rug1"); pick("Skies",1);
         panel.Refresh(DateTime.Today.AddHours(18).ToUniversalTime());
         scene.Advance(.56);
         snapshot("room-decor");

@@ -104,6 +104,10 @@ namespace XiaobaDesktop
                 case "rain": return 6.4;
                 case "catch": return 4.6;
                 case "write": return 6.2;
+                case "watchfish": return 6.4;
+                case "tend": return 6.8;
+                case "light": return 5.6;
+                case "rugrest": return 7.2;
                 case "tea": return TeaSeconds;
                 case "pat": return 2.35;
                 case "invite": return 3.3;
@@ -137,8 +141,11 @@ namespace XiaobaDesktop
                 : seconds * 1000;
             if (name == "pat") ms = 2200 + 320 * Ease((Math.Min(seconds, Duration(name) - seconds) - .18) / .43);
             if (name == "invite") ms = seconds * 1300;
-            if (name == "study" || name == "write" || name == "rain" || name == "catch" || name == "groom")
+            if (name == "study" || name == "write" || name == "rain" || name == "catch" || name == "groom" ||
+                RoomVisits.IsVisit(name))
                 ms = Math.Min(1, Math.Max(0, seconds / Duration(name))) * idle.Interval * (idle.Frames.Length - 1);
+            if (name == "rugrest")
+                ms = 2520 * Ease(seconds / 2.3) * Ease((Duration(name) - seconds) / 2.3);
             if (name == "stretch")
             {
                 // A long blink over the top of the stretch, then a slower exhale.
@@ -163,6 +170,7 @@ namespace XiaobaDesktop
         protected override void OnRender(DrawingContext dc)
         {
             if (pose == null) return;
+            if (RoomVisits.IsVisit(scene)) { DrawVisit(dc); return; }
             if (scene == "study") { DrawStudy(dc); return; }
             if (scene == "stretch" || scene == "groom" || scene == "rain" || scene == "catch" || scene == "write")
             {

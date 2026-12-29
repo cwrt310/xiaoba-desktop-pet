@@ -147,16 +147,31 @@ namespace XiaobaDesktop
             return new Rect(-6,96,199,172).Contains(inverse.Transform(p));
         }
 
-        private void UpdateFeet(double fraction)
+        private double WalkProgress(double fraction)
         {
-            // Follow the foreground lane between distant pieces and ease into the final spot.
-            double progress=fraction*fraction*(3-2*fraction);
+            if (fraction>=1) return 1;
+            // Integrate smoothstep velocity over a short push-off and brake.
+            // Longer crossings cruise at a steady pace between those ramps.
+            double ramp=Math.Min(.42,.32/walk);
+            double edge=Math.Min(fraction,1-fraction);
+            double t=edge/ramp;
+            double area=edge<ramp ? ramp*t*t*t*(1-.5*t) : edge-.5*ramp;
+            double progress=area/(1-ramp);
+            return fraction<=.5 ? progress : 1-progress;
+        }
+
+        private double UpdateFeet(double fraction)
+        {
+            // Follow the foreground lane between distant pieces. The feet and
+            // the pose sample the same progress even along a curved approach.
+            double progress=WalkProgress(fraction);
             movement.X=Position=origin+(target-origin)*progress;
             double y=originY+(targetY-originY)*progress;
             double bend=Math.Min(1,Math.Abs(target-origin)/225);
             y+=Math.Max(0,284-y)*bend*4*progress*(1-progress);
             FootY=y;
             movement.Y=y-269;
+            return progress;
         }
     }
 }

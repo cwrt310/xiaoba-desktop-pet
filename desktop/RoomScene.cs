@@ -24,6 +24,9 @@ namespace XiaobaDesktop
         private readonly Grid pet = new Grid { Width=100, Height=108, IsHitTestVisible=false };
         private readonly PetActivity pose = new PetActivity { HideBitePrompt=true };
         private readonly Image sprite = new Image { Stretch=Stretch.Fill };
+        private readonly RoomStride stride = new RoomStride { Visibility=Visibility.Collapsed };
+        private BitmapSource departure;
+        private double walkDistance;
         private readonly TranslateTransform movement = new TranslateTransform();
         private readonly Dictionary<string,Animation> motions;
         private BitmapSource[] waveEntry;
@@ -67,7 +70,7 @@ namespace XiaobaDesktop
             shadow.RenderTransform=movement;
             Children.Add(shadow);
             SetLeft(shadow,-43); SetTop(shadow,259);
-            pet.Children.Add(sprite); pet.Children.Add(pose);
+            pet.Children.Add(sprite); pet.Children.Add(pose); pet.Children.Add(stride);
             pet.Children.Add(ribbon); pet.Children.Add(greeting);
             var transform = new TransformGroup();
             transform.Children.Add(new ScaleTransform(1.36,1.36,50,108));
@@ -143,7 +146,7 @@ namespace XiaobaDesktop
             if (!play || focus || onBreak)
             {
                 firstVisit=null;
-                if (personalChoice || focus || onBreak) ClearMoment();
+                if (personalChoice || focus || onBreak || (PendingSketch && nextSketch.Sketch.Automatic)) ClearMoment();
             }
             automatic=play;
             if (focus!=focusing || onBreak!=takingBreak)
@@ -221,6 +224,7 @@ namespace XiaobaDesktop
 
         private void BeginAction(string name)
         {
+            finishedSketch=null;
             moment=requestedMoment;
             requestedMoment=null;
             personalChoice=butterflyLaunched=false;
@@ -231,6 +235,7 @@ namespace XiaobaDesktop
             JustFinished=null;
             if (name=="play")
             {
+                stride.Visibility=Visibility.Collapsed;
                 waveEntry=null;
                 activity=name;
                 elapsed=walk=0;
@@ -241,17 +246,21 @@ namespace XiaobaDesktop
                 DrawGame(0);
                 return;
             }
-            bool wave=name=="waving" || name=="greet";
-            var neutral=wave && Resting ? Undressed(sprite.Source as BitmapSource) : null;
-            waveEntry=neutral!=null && neutral!=motions["idle"].Frames[0]
-                ? motions["waving"].WaveEntry(neutral) : null;
+            bool interrupted=Walking;
+            var neutral=Resting ? Undressed(sprite.Source as BitmapSource) : null;
             origin = Position;
             originY=FootY;
             target=SeatX(name);
             targetY=SeatY(name);
-            double distance=new Vector(target-origin,targetY-originY).Length;
-            walk=distance<2 ? 0 : .5 + distance/123;
+            walkDistance=new Vector(target-origin,targetY-originY).Length;
+            walk=walkDistance<2 ? 0 : .26+.24*Math.Min(1,walkDistance/55)+walkDistance/123;
+            departure=neutral ?? motions["idle"].Frames[0];
+            // When a pat stops a stride, release the visible step over the
+            // opening of the new pose without delaying the interaction.
+            if (!interrupted || walk>0) stride.Visibility=Visibility.Collapsed;
             activity=name=="come" ? "waving" : name;
+            waveEntry=Waving && walk==0 && departure!=motions["idle"].Frames[0]
+                ? motions["waving"].WaveEntry(departure) : null;
             if (activity=="idle") rest=routine.RestSeconds();
             elapsed=0;
             DrawPet();
@@ -302,7 +311,7 @@ namespace XiaobaDesktop
                 WaterReachedPot();
             if (Resting)
             {
-                if ((automatic || dayPlan.Pending) && elapsed>=rest) { NextGesture(); return; }
+                if ((automatic || dayPlan.Pending || PendingSketch) && elapsed>=rest) { NextGesture(); return; }
             }
             else if (elapsed>=walk+Duration)
             {
@@ -315,15 +324,22 @@ namespace XiaobaDesktop
         private void DrawPet()
         {
             bool asleep=activity=="nap" && !Walking;
-            bool animate=Walking || Resting || Waving;
-            sprite.Visibility=animate ? Visibility.Visible : Visibility.Collapsed;
-            pose.Visibility=animate || asleep ? Visibility.Collapsed : Visibility.Visible;
+            bool animate=Resting || Waving;
+            sprite.Visibility=animate && !Walking ? Visibility.Visible : Visibility.Collapsed;
+            pose.Visibility=Walking || animate || asleep ? Visibility.Collapsed : Visibility.Visible;
             shadow.Visibility=asleep ? Visibility.Hidden : Visibility.Visible;
             bed.Visibility=asleep ? Visibility.Visible : Visibility.Collapsed;
             double fraction=Walking ? elapsed/walk : 1;
-            UpdateFeet(fraction);
+            double progress=UpdateFeet(fraction);
+            if (Walking) DrawWalk(progress);
+            else if (stride.Visibility==Visibility.Visible)
+            {
+                if (walk>0 || elapsed>=.105) stride.Visibility=Visibility.Collapsed;
+                else stride.Opacity=1-elapsed/.105;
+            }
             PlaceDelight();
             DrawKeepsakes();
+            if (Walking) return;
             if (EditingLayout && Resting && guide.Visibility!=Visibility.Visible) DrawGuide();
             if (asleep)
             {
@@ -338,18 +354,143 @@ namespace XiaobaDesktop
                 pose.SetFrame(activity,elapsed-walk,DressedIdle());
                 return;
             }
-            string key=Walking ? (target>origin ? "running-right" : "running-left") : Waving ? "waving" : activity;
+            string key=Waving ? "waving" : activity;
             var animation=motions[key];
-            // Anchor the gait to travelled distance; slow feet while arriving.
-            // The final sample of each two-step cycle repeats the first.
-            long frame=Walking ? (long)(new Vector(Position-origin,FootY-originY).Length/170*animation.LoopLength) :
-                animation.FrameAt(key,(long)((elapsed-walk)*1000));
+            long frame=animation.FrameAt(key,(long)((elapsed-walk)*1000));
             if (waveEntry!=null && frame>=waveEntry.Length) waveEntry=null;
-            var walkingFrame=frame%animation.LoopLength;
-            // Settle back onto the planted feet pose at the end of a stride.
-            if (Walking && Math.Min(elapsed,walk-elapsed)<.09)
-                sprite.Source=Dressed(motions["idle"].Frames[0]);
-            else sprite.Source=Dressed(waveEntry!=null ? waveEntry[frame] : animation.Frames[Walking ? walkingFrame : frame%animation.Frames.Length]);
+            sprite.Source=Dressed(waveEntry!=null ? waveEntry[frame] : animation.Frames[frame%animation.Frames.Length]);
+        }
+
+        private void DrawWalk(double progress)
+        {
+            stride.Visibility=Visibility.Visible;
+            stride.Opacity=1;
+            double dx=target-origin;
+            if (walkDistance<42 || Math.Abs(dx)<walkDistance*.38)
+            {
+                // Tiny adjustments and approaches straight into the room use
+                // alternating front-facing boots, never a sideways sprint.
+                var idle=motions["idle"];
+                int sample=(int)(Math.Min(elapsed,walk-elapsed)*1000/idle.Interval)%idle.LoopLength;
+                stride.Shuffle(Dressed(idle.Frames[sample]),progress,dx,walkDistance);
+                return;
+            }
+            var gait=motions[dx>0 ? "running-right" : "running-left"];
+            // The boots pass under the hips at 1/4 and 3/4 of both sheets.
+            // Distribute the distance over a whole number of steps.
+            int steps=Math.Max(1,(int)Math.Round(walkDistance/69));
+            double phase=.25+.5*steps*progress;
+            int index=(int)Math.Round(phase*gait.LoopLength)%gait.LoopLength;
+            double turn=Math.Min(1,Math.Min(elapsed,walk-elapsed)/.205);
+            var front=elapsed<walk*.5 ? departure : motions["idle"].Frames[0];
+            stride.Step(turn<1 ? Dressed(front) : null,Dressed(gait.Frames[index]),
+                dx>0 ? 1 : -1,turn*turn*(3-2*turn),phase);
+        }
+
+        private void WalkRibbon(ref double x,ref double y,ref double tilt)
+        {
+            x=stride.Pin.X;
+            y=stride.Pin.Y;
+            tilt+=stride.Tilt;
+        }
+    }
+
+    // This layer lives in the same 100 x 108 space as PetActivity. All
+    // registration is relative to the ankles, leaving hit tests and shadow
+    // on the floor. The wardrobe supplies both views before the turn.
+    internal sealed class RoomStride : FrameworkElement
+    {
+        private static readonly Rect View=new Rect(0,0,100,108);
+        private readonly RectangleGeometry top=new RectangleGeometry(new Rect(0,0,100,89.5));
+        private readonly RectangleGeometry left=new RectangleGeometry(new Rect(0,89,49.5,19));
+        private readonly RectangleGeometry right=new RectangleGeometry(new Rect(49.5,89,50.5,19));
+        private readonly MatrixTransform frontPose=new MatrixTransform(),profilePose=new MatrixTransform();
+        private readonly MatrixTransform leftBoot=new MatrixTransform(),rightBoot=new MatrixTransform();
+        private BitmapSource front,profile;
+        private double mix;
+        internal Point Pin { get; private set; }
+        internal double Tilt { get; private set; }
+
+        internal void Step(BitmapSource forward,BitmapSource side,int direction,double turn,double phase)
+        {
+            front=forward;
+            profile=side;
+            // Register the eyes and the top of the hair before a very short
+            // exposure (about 30 ms). Keep the ribbon moving through the turn.
+            double dx=direction>0 ? 9 : -7;
+            frontPose.Matrix=Lean(dx*turn,5*turn);
+            profilePose.Matrix=Lean(dx*(turn-1),5*(turn-1));
+            mix=Math.Min(1,Math.Max(0,(turn-.39)/.22));
+            var forwardPin=frontPose.Transform(new Point(34,13));
+            var sidePin=profilePose.Transform(new Point(direction>0 ? 49 : 23,
+                18+1.2*Math.Sin(phase*4*Math.PI)));
+            Pin=forwardPin+(sidePin-forwardPin)*turn;
+            Tilt=4*turn*Math.Cos(phase*4*Math.PI);
+            InvalidateVisual();
+        }
+
+        private static Matrix Lean(double x,double drop)
+        {
+            return new Matrix(1,0,-x/72,1-drop/72,106*x/72,106*drop/72);
+        }
+
+        internal void Shuffle(BitmapSource forward,double progress,double dx,double distance)
+        {
+            front=forward;
+            profile=null;
+            double beat=Math.Sin(progress*2*Math.PI);
+            double lift=Math.Min(1,distance/16)*beat*beat;
+            double spread=Math.Min(4.5,Math.Abs(dx)*.23)*Math.Sin(progress*Math.PI);
+            bool leadLeft=dx<0 ? beat>=0 : beat<0;
+            leftBoot.Matrix=Boot(-spread,leadLeft ? lift : 0);
+            rightBoot.Matrix=Boot(spread,leadLeft ? 0 : lift);
+            double sway=1.45*beat*(dx<0 ? 1 : -1);
+            frontPose.Matrix=Lean(sway,.85*lift);
+            Pin=frontPose.Transform(new Point(34,13));
+            Tilt=sway;
+            InvalidateVisual();
+        }
+
+        private static Matrix Boot(double reach,double lift)
+        {
+            // Bend at the cuff. The seam stays attached under the hem.
+            return new Matrix(1,0,reach/17,1-.22*lift,-89*reach/17,89*.22*lift);
+        }
+
+        private void Part(DrawingContext d,Transform transform,Geometry clip)
+        {
+            d.PushTransform(transform);
+            d.PushClip(clip);
+            d.DrawImage(front,View);
+            d.Pop();
+            d.Pop();
+        }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            if (profile==null)
+            {
+                Part(d,leftBoot,left);
+                Part(d,rightBoot,right);
+                Part(d,frontPose,top);
+                return;
+            }
+            if (mix<1)
+            {
+                d.PushTransform(frontPose);
+                d.PushOpacity(1-mix*mix);
+                d.DrawImage(front,View);
+                d.Pop();
+                d.Pop();
+            }
+            if (mix>0)
+            {
+                d.PushTransform(profilePose);
+                d.PushOpacity(mix*(2-mix));
+                d.DrawImage(profile,View);
+                d.Pop();
+                d.Pop();
+            }
         }
     }
 

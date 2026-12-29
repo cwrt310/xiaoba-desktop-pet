@@ -53,7 +53,7 @@ namespace XiaobaDesktop
 
         // Mirror a two-link arm about the centre. The elbow bends down and
         // out, then straightens as the wrist reaches its arc's highest point.
-        private static void Arm(DrawingContext dc, int side, Point wrist, double handAngle, bool open)
+        private static void Arm(DrawingContext dc, int side, Point wrist, double handAngle, bool open, bool covered = false)
         {
             dc.PushTransform(new ScaleTransform(side, 1, 50, 0));
             wrist.X = 50 + side * (wrist.X - 50);
@@ -81,10 +81,110 @@ namespace XiaobaDesktop
             dc.DrawEllipse(Velvet, Seam, new Point(-1.4, 0), 2.2, 5.6);
             dc.DrawEllipse(Brushes.LightCyan, Gold, new Point(-3.4, 3.4), 1.15, 1.15);
             dc.Pop();
-            dc.PushTransform(new RotateTransform(handAngle));
-            dc.DrawGeometry(Skin, HandEdge, open ? Fingers : Glove);
-            dc.DrawLine(HandEdge, new Point(.1, -1.3), new Point(1.7, -1.1));
-            dc.Pop(); dc.Pop(); dc.Pop();
+            if (!covered)
+            {
+                dc.PushTransform(new RotateTransform(handAngle));
+                dc.DrawGeometry(Skin, HandEdge, open ? Fingers : Glove);
+                dc.DrawLine(HandEdge, new Point(.1, -1.3), new Point(1.7, -1.1));
+                dc.Pop();
+            }
+            dc.Pop(); dc.Pop();
+        }
+
+        // Share a single head matrix with the pin in the room. All offsets
+        // are measured above the collar, leaving the feet and props planted.
+        internal static Matrix GestureHead(string scene, double time)
+        {
+            double left = Duration(scene) - time;
+            if (RoomVisits.IsVisit(scene))
+            {
+                double angle, nod, sink;
+                VisitHead(scene, time, out angle, out nod, out sink);
+                var head = HeadPose(angle, nod + sink);
+                if (scene == "tend") head.Append(TendingPose(time));
+                return head;
+            }
+            double show = Ease(time / .52) * Ease(left / .64);
+            double reach = Ease((time - .37) / 1.28) * Ease((left - .4) / 1.24);
+            double breath = Math.Sin(time * 2.8);
+            if (scene == "pat")
+            {
+                double lean = Ease(time / .41) * Ease(left / .66);
+                double press = Ease(time / .38) - Ease((time - .42) / .48)
+                    + .62 * (Ease((time - .96) / .38) - Ease((time - 1.36) / .45));
+                return HeadPose(-4.4 * lean + 1.3 * press, 1.6 * lean + 1.75 * press);
+            }
+            if (scene == "invite")
+            {
+                double peek = Ease(time / .74) * Ease(left / .92);
+                double nod = Ease((time - 1.46) / .32) - Ease((time - 1.82) / .52);
+                return HeadPose(5.9 * peek - 2.1 * nod, -.36 * peek + 1.62 * nod);
+            }
+            if (scene == "study" || scene == "write")
+            {
+                var line = new PenMotion(time, scene == "study");
+                double read = Ease((time - .22) / .84) * Ease((left - .32) / .92);
+                return HeadPose(read * (-3.8 + 2.75 * (line.First - line.Change + line.Second)),
+                    read * (2.3 - .85 * line.Raise + .14 * breath));
+            }
+            if (scene == "tea")
+            {
+                var cup = new TeaMotion(time);
+                double glance = Ease((time - .24) / .68) * Ease((left - .15) / .81);
+                return HeadPose(-2.2 * glance + 4 * cup.Sip,
+                    1.25 * glance - cup.Sip + cup.Swallow);
+            }
+            if (scene == "stretch")
+                return HeadPose(reach * (3.2 * Math.Sin(time * 1.6) - 1),
+                    1.75 * show - 1.6 * reach + .25 * breath * reach);
+            if (scene == "rain")
+                return HeadPose(show * (6.1 - 7.2 * Ease((time - 2.2) / 1.8) + 1.4 * breath),
+                    show * (.15 + 1.85 * Ease((time - 1.8) / 2.4)));
+            if (scene == "groom")
+                return HeadPose(reach * (6 + 1.6 * breath), reach * (1 + .85 * breath));
+            if (scene == "catch")
+                return HeadPose(show * (-3.2 + 2.2 * Math.Sin(time * 2.3)),
+                    show * (1.8 + .45 * breath) - 1.3 * reach);
+            return Matrix.Identity;
+        }
+
+        private void DrawGreeting(DrawingContext dc)
+        {
+            var head = GestureHead(scene, time);
+            LookDown(dc, head);
+            double left = Duration(scene) - time;
+            double show = Ease(time / .42) * Ease(left / .55);
+            if (show == 0) return;
+            dc.PushOpacity(show);
+            dc.PushTransform(new MatrixTransform(head));
+            dc.PushTransform(new TranslateTransform(49.3, 39.6));
+            dc.DrawGeometry(null, HandEdge, Smile);
+            dc.Pop();
+            dc.PushOpacity(scene == "pat" ? .46 : .29);
+            dc.DrawEllipse(Brushes.Salmon, null, new Point(40, 38.1), 2.5, 1);
+            dc.DrawEllipse(Brushes.Salmon, null, new Point(58.5, 36.7), 2.5, 1);
+            dc.Pop(); dc.Pop();
+            if (scene == "pat")
+            {
+                double size = .58 + .46 * Ease((time - .12) / .31) - .21 * Ease((time - .46) / .45);
+                dc.PushTransform(new TranslateTransform(17 + 2 * Math.Sin(3.2 * time), 31 - 9 * time));
+                dc.PushTransform(new ScaleTransform(size, size));
+                dc.DrawGeometry(Brushes.HotPink, null, Heart);
+                dc.Pop(); dc.Pop();
+            }
+            else
+            {
+                // A tentative reach, a small wave and a quieter return.
+                double lift = Ease((time - .26) / .87) * Ease((left - .28) / .81);
+                double wave = Ease((time - 1.04) / .32) - 1.52 * Ease((time - 1.4) / .42)
+                    + .52 * Ease((time - 1.87) / .36);
+                Dress(dc);
+                Arm(dc, -1, new Point(44 + lift, 56 + .45 * lift), -160, false);
+                var wrist = new Point(56 + 20 * lift + 2.1 * wave + 4 * Math.Sin(Math.PI * lift),
+                    56 - 15 * lift - .7 * wave);
+                Arm(dc, 1, wrist, -156 + 72 * lift + 23 * wave, true);
+            }
+            dc.Pop();
         }
 
         private void DrawLife(DrawingContext dc)
@@ -93,32 +193,11 @@ namespace XiaobaDesktop
             double show = Ease(time / .52) * Ease(left / .64);
             double reach = Ease((time - .37) / 1.28) * Ease((left - .4) / 1.24);
             double breath = Math.Sin(time * 2.8);
-            double tilt, drop;
-            if (scene == "stretch")
-            {
-                tilt = reach * (3.2 * Math.Sin(time * 1.6) - 1);
-                drop = 1.75 * show - 1.6 * reach + .25 * breath * reach;
-            }
-            else if (scene == "rain")
-            {
-                tilt = show * (6.1 - 7.2 * Ease((time - 2.2) / 1.8) + 1.4 * breath);
-                drop = show * (.15 + 1.85 * Ease((time - 1.8) / 2.4));
-            }
-            else if (scene == "groom")
-            {
-                tilt = reach * (6 + 1.6 * breath);
-                drop = reach * (1 + .85 * breath);
-            }
-            else
-            {
-                tilt = show * (-3.2 + 2.2 * Math.Sin(time * 2.3));
-                drop = show * (1.8 + .45 * breath) - (scene == "catch" ? 1.3 * reach : 0);
-            }
-            LookDown(dc, tilt, drop);
+            var head = GestureHead(scene, time);
+            LookDown(dc, head);
             if (show <= 0) return;
             dc.PushOpacity(show);
-            dc.PushTransform(new TranslateTransform(0, drop));
-            dc.PushTransform(new RotateTransform(tilt, 50, 46));
+            dc.PushTransform(new MatrixTransform(head));
             dc.PushTransform(new TranslateTransform(49.3, 39.6));
             if (scene == "stretch") dc.DrawEllipse(Brushes.IndianRed, null, new Point(), 1.1 * reach, 1.65 * reach);
             else if (scene != "write") dc.DrawGeometry(null, HandEdge, Smile);
@@ -130,7 +209,7 @@ namespace XiaobaDesktop
                 dc.DrawEllipse(Brushes.Salmon, null, new Point(58.5, 36.7), 2.1, 1);
                 dc.Pop();
             }
-            dc.Pop(); dc.Pop();
+            dc.Pop();
             Dress(dc);
             if (scene == "stretch")
             {
@@ -146,9 +225,7 @@ namespace XiaobaDesktop
             {
                 double comb = Ease((time - 1.58) / .62) - .65 * Ease((time - 2.2) / .53)
                     + .65 * Ease((time - 2.73) / .72);
-                var head = new RotateTransform(tilt, 50, 46);
                 Point lockAt = head.Transform(new Point(69 - 2 * comb, 29 + 14 * comb));
-                lockAt.Y += drop;
                 Point home = new Point(56, 56);
                 Point tip = home + reach * (lockAt - home) + new Vector(10 * Math.Sin(Math.PI * reach), 0);
                 // The tucked strand follows the fingers, then falls back a beat later.
@@ -263,11 +340,8 @@ namespace XiaobaDesktop
 
         private void DrawNote(DrawingContext dc, double show)
         {
-            double first = Ease((time - .9) / 1.45);
-            double next = Ease((time - 2.35) / .66);
-            double second = Ease((time - 3.01) / 1.42);
-            double finish = Ease((time - 4.45) / .65);
-            double shift = 5 * (1 - show) - 1.7 * finish;
+            var line = new PenMotion(time, false);
+            double shift = 5 * (1 - show) - 1.7 * line.Finish;
             Arm(dc, 1, new Point(64, 61 + shift), -169, false);
             dc.PushTransform(new TranslateTransform(7, shift));
             dc.DrawRoundedRectangle(Porcelain, Outline, new Rect(30, 50, 26, 25), 2.2, 2.2);
@@ -277,13 +351,12 @@ namespace XiaobaDesktop
             dc.DrawLine(Gold, new Point(33, 54), new Point(52, 54));
             dc.DrawLine(RainEdge, new Point(34, 68), new Point(49, 68));
             dc.DrawEllipse(Skin, HandEdge, new Point(54, 61), 2.3, 3);
-            Point a = Write(dc, 57, first);
-            Point b = Write(dc, 62, second);
-            double lift = 1 - Ease((time - .3) / .6) + Math.Sin(Math.PI * next) + finish;
-            Point pen = a + next * (b - a) + new Vector(-12 * finish, -5 * lift - 2 * finish);
+            Point a = Write(dc, 57, line.First);
+            Point b = Write(dc, 62, line.Second);
+            Point pen = a + line.Change * (b - a) + new Vector(-12 * line.Finish, -5 * line.Raise - 2 * line.Finish);
             dc.Pop();
             pen += new Vector(7, shift);
-            var tilt = new RotateTransform(-38 - 17 * lift - 5 * Math.Sin(23 * (first + second)));
+            var tilt = new RotateTransform(-38 - 17 * line.Raise - 3 * Math.Sin(16 * (line.First + line.Second)));
             Point grip = tilt.Transform(new Point(-2.3, -7));
             Arm(dc, -1, pen + new Vector(grip.X - 2.3, grip.Y + 1.3), -160, false);
             dc.PushTransform(new TranslateTransform(pen.X, pen.Y));

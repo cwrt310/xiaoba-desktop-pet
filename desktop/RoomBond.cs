@@ -10,8 +10,11 @@ namespace XiaobaDesktop
     {
         internal readonly RoomHabits Habits=new RoomHabits();
         internal readonly RoomNature Nature=new RoomNature();
+        internal readonly Sketchbook Pages=new Sketchbook();
+        internal readonly RoomFeelings Feelings;
         internal readonly RoomPersonality Personality;
         private readonly Random random;
+        internal int Generation { get; private set; }
         private string lastSuggestion;
         private int desktopTurns;
 
@@ -19,6 +22,7 @@ namespace XiaobaDesktop
         {
             random=source ?? new Random();
             Personality=new RoomPersonality(Habits,Nature,random);
+            Feelings=new RoomFeelings(this,random);
             desktopTurns=random.Next(4,9);
         }
 
@@ -38,7 +42,9 @@ namespace XiaobaDesktop
 
         internal void ResetSession()
         {
+            Generation++;
             Personality.Reset();
+            Feelings.Reset();
             lastSuggestion=null;
             desktopTurns=random.Next(4,9);
         }
@@ -47,7 +53,8 @@ namespace XiaobaDesktop
         {
             ResetSession();
             bool habits=Habits.Clear();
-            return Nature.Clear() && habits;
+            bool sketches=Pages.Clear();
+            return Nature.Clear() && sketches && habits;
         }
 
         internal bool DesktopButterfly(DateTime now)
@@ -95,14 +102,16 @@ namespace XiaobaDesktop
                 interior.Playing || interior.DraggingFurniture ||
                 interior.WaterPending || interior.PreviewSeconds>0) return false;
             interior.CelebrateEffort();
+            if (interior.DelightActive) bond.Feelings.Notice("award",DateTime.Now);
             return interior.DelightActive;
         }
 
         private void ConnectBond()
         {
+            ConnectSketches();
             interior.Closeness=()=>bond.Habits.Enabled ? bond.Nature.Bias(Trait.Close) : 1;
             interior.PickMoment=last=>CanAct() && timerMenu==TimerMenu.None && !roomStyle.Unavailable
-                ? bond.Personality.Next(DateTime.Now,last,roomStyle.Saved.Rain,interior.ActualStage) : null;
+                ? bond.Personality.Next(DateTime.Now,last,roomStyle.Saved.Rain,interior.ActualStage,bond.Feelings) : null;
             interior.Interrupted=m=>bond.Personality.LeaveBookmark(m,DateTime.Now);
             interior.FinishedMemory=key=>{
                 if (CanAct()) bond.Personality.FinishMemory(key,DateTime.Now);
@@ -150,7 +159,9 @@ namespace XiaobaDesktop
 
         private void InitBond()
         {
+            InitSketches();
             ClickOn("RoomThoughts",delegate {
+                pageIndex=0;
                 if (!readingDiary) ShowDiary();
                 Part<Border>("BondPage").BringIntoView();
             });
@@ -160,7 +171,7 @@ namespace XiaobaDesktop
                 confirmForget=false;
                 bool ok=bond.Habits.SetEnabled(!bond.Habits.Enabled);
                 memoryError=!ok;
-                if (ok) { bond.ResetSession(); interior.ClearMoment(); }
+                if (ok) { bond.ResetSession(); interior.DropIntention(); }
                 RefreshBond();
             });
             ClickOn("BondForget",delegate { confirmForget=true; RefreshBond(); });
@@ -181,7 +192,7 @@ namespace XiaobaDesktop
         {
             confirmForget=false;
             revisit=null;
-            interior.ClearMoment();
+            interior.DropIntention();
             memoryError=!bond.Clear();
             return !memoryError;
         }
@@ -195,7 +206,9 @@ namespace XiaobaDesktop
             var now=DateTime.Now;
             var favorite=h.Favorite(now);
             var trait=n.Strongest;
-            bool error=h.Unavailable || n.Unavailable || h.SaveFailed || n.SaveFailed || memoryError;
+            RefreshSketchbook();
+            bool error=h.Unavailable || n.Unavailable || h.SaveFailed || n.SaveFailed || memoryError ||
+                bond.Pages.Unavailable || bond.Pages.SaveFailed;
             Label("BondTitle",PetName+"的心事");
             Label("BondState",h.Unavailable ? "暂不可用" : !h.Enabled ? "记忆已暂停" :
                 trait==Trait.Study ? "安静陪读" : trait==Trait.Close ? "喜欢亲近" :
@@ -218,7 +231,7 @@ namespace XiaobaDesktop
                 "去"+RoomBounds.Names[(int)favorite.Value]+"旁" : "回去看看";
             Part<Button>("BondVisit").IsEnabled=Part<Button>("BondFlutter").IsEnabled=!model.Clock.Active;
             Label("BondDays","一起读书或专注 "+n.Days(Trait.Study)+" 天    ·    亲近 "+n.Days(Trait.Close)+
-                " 天    ·    布置或传星 "+n.Days(Trait.Explore)+" 天");
+                " 天    ·    探索 "+n.Days(Trait.Explore)+" 天");
             var places=Enumerable.Range(0,RoomBounds.Count).Where(i=>h.Visits((Furnishing)i,now)+h.Count((Furnishing)i,now)>0)
                 .Select(i=>RoomBounds.Names[i]+" "+h.Visits((Furnishing)i,now)+"/"+h.Count((Furnishing)i,now)).ToArray();
             Label("BondPlaces",places.Length==0 ? "" : "近 7 天（她自己去 / 你带她去）  "+String.Join("   ",places)+"。每处每类每天最多记 3 次，10 秒内连点合并。");
@@ -227,7 +240,7 @@ namespace XiaobaDesktop
             Part<Button>("BondToggle").IsEnabled=!h.Unavailable;
             ShowPart("BondManage",!confirmForget);
             ShowPart("BondDelete",confirmForget);
-            Part<Button>("BondForget").IsEnabled=h.HasData || n.HasData;
+            Part<Button>("BondForget").IsEnabled=h.HasData || n.HasData || bond.Pages.Count>0;
             ShowPart("BondError",error);
         }
     }

@@ -104,6 +104,7 @@ namespace XiaobaDesktop
 
         private void NextGesture()
         {
+            if (ContinueSketch()) return;
             if (dayPlan.Pending)
             {
                 if (dayPlan.Manual || automatic) { BeginAction(dayPlan.Continue()); return; }
@@ -130,8 +131,12 @@ namespace XiaobaDesktop
             BeginAction(dayPlan.Choose(Period,Rainy,focusing,takingBreak,routine.Next(Period)));
         }
 
+        internal Action<string> Felt;
+
         private void CompleteGesture()
         {
+            if (moment!=null && moment.Sketch!=null) FinishSketch();
+            else if (Felt!=null && !EditingLayout && !focusing && !takingBreak) Felt(activity);
             if (personalChoice && moment!=null && moment.Remembering && FinishedMemory!=null)
                 FinishedMemory(activity);
             if (personalChoice && moment!=null && moment.FreeChoice && automatic && !focusing && !takingBreak && FinishedVisit!=null)
@@ -149,7 +154,8 @@ namespace XiaobaDesktop
             elapsed=walk=0;
             origin=target=Position;
             originY=targetY=FootY;
-            if (dayPlan.Pending) rest=dayPlan.Pause;
+            if (PendingSketch) rest=1.15;
+            else if (dayPlan.Pending) rest=dayPlan.Pause;
             else
             {
                 dayPlan.Cancel();

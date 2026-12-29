@@ -2,7 +2,7 @@
 
 [**English**](README.md) · **中文**
 
-**[下载 Windows 2.0 预览版 v2.0.0-preview.9（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.9/Xiaoba-v2.0.0-preview.9-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.9/Xiaoba-v2.0.0-preview.9-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
+**[下载 Windows 2.0 预览版 v2.0.0-preview.10（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 **[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
@@ -60,19 +60,27 @@
 
 第 3 天会「送心心」，第 7 天能戴上或摘下桃花结，第 14 天书架下会多一只小鲸。百日来信和第 365 天的回忆录会用到已经存下的互动次数。上图使用模拟存档。
 
-**换电脑前**在「小屋 → 日记 → 换电脑」定位迁移工具，从托盘退出小巴。右键解压后的 `Windows/Transfer-Xiaoba.ps1`，选择「使用 PowerShell 运行」。原电脑选「是」导出，新电脑选「否」恢复自己的 `.xiaoba` 文件。恢复前会备份已有进度。文件含昵称、小屋日记、发带偏好、衣服、家具布置、钓鱼、鱼群派对和传星记录，请妥善保管。「心事」里的性格、偏爱和回忆只保存在本机。消息、待办、长期记忆、助手权限、密钥和专注习惯也不随包迁移。[完整迁移说明](desktop/README.md#换电脑与备份)
+**换电脑前**在「小屋 → 日记 → 换电脑」定位迁移工具，从托盘退出小巴。右键解压后的 `Windows/Transfer-Xiaoba.ps1`，选择「使用 PowerShell 运行」。原电脑选「是」导出，新电脑选「否」恢复自己的 `.xiaoba` 文件。恢复前会备份已有进度。文件含昵称、小屋日记、发带偏好、衣服、家具布置、钓鱼、鱼群派对和传星记录，请妥善保管。「心事」里的性格、偏爱、回忆和画夹（`room-sketches.txt`）只保存在本机。消息、待办、长期记忆、助手权限、密钥和专注习惯也不随包迁移。[完整迁移说明](desktop/README.md#换电脑与备份)
 
 ## 小屋预览版
 
-[同一段回忆，三种选择 · 17 秒性格对照演示](docs/xiaoba-nature.mp4)（模拟存档，略去空闲等待）
+[看小巴找灵感、画一张小画](docs/xiaoba-sketch.mp4) · [同一段回忆，三种选择 · 17 秒性格对照演示](docs/xiaoba-nature.mp4)（模拟存档，略去空闲等待）
 
 先从托盘退出小巴，把预览包解压到单独的文件夹，再双击里面的 `Windows/XiaobaDesktop.exe`。右键小巴选「小屋」，在面板按 `Ctrl+5`，或运行 `XiaobaDesktop.exe --room`。两个版本共用本机数据。想换回正式版时，退出预览版，再启动原来的程序即可。
 
-**小巴的性格从相处中慢慢养成。** 在不同的日子点书桌陪她读书，或完成专注，她可能更常安静陪读。摸摸头、请她喝茶，她可能更喜欢亲近。一起挪动家具并保存，或在传星时接住星星，她可能更爱探索。每类经历每天只记一次。最近 14 个互动日影响更大，隔多久再来都不会退步。
+**和小巴一起画画。** 没有计时时，点「小屋 → 心事 → 让小巴画一张」。空闲时她也可能自己找灵感，观察一会儿再去书桌作画。七种手绘风小画里有小鱼、月亮、杯口的云、星星书签、花朵、雨点和鲸鱼。画完前可以点「添颗星」，也可以静静看她画完。
+
+[<img src="docs/sketch-complete.png" width="320" alt="小巴展示刚画好的作品">](docs/sketch-complete.png) [<img src="docs/sketch-shelf.png" width="320" alt="在心事里翻看画夹">](docs/sketch-shelf.png)
+
+回到「心事」翻画夹。每天只收好第一幅完成的画，保留最近七幅。当天点「再画一张预览」不会替换原画。画画、心情和桌面回应都在本机离线完成，无需大模型。
+
+**小巴的性格从相处中慢慢养成。** 在不同的日子点书桌陪她读书，或完成专注，她可能更常安静陪读。摸摸头、请她喝茶，她可能更喜欢亲近。挪动家具并保存、传星接球，或给收进画夹的画添星，都可能让她更爱探索。每类经历每天只记一次。最近 14 个互动日影响更大，隔多久再来都不会退步。
 
 [<img src="docs/room-thoughts.png" width="320" alt="小屋里的心事和相处记录">](docs/room-thoughts.png) [<img src="docs/room-wing.png" width="320" alt="蝴蝶绕着小巴飞舞">](docs/room-wing.png)
 
-**打开「心事」**，看看她喜欢哪个角落。昨天你请她喝茶，今天她可能想给你泡一杯。看鱼时被叫走，她也可能回来接着数。白天空闲时偶尔会飞来一只蝴蝶，也可以点「一起看蝴蝶」。展开「记忆设置」能核对相处天数、暂停或继续记忆。「清除这份记忆」会保留布置、日记和相册。[操作指南](desktop/README.md#小巴的心事) · [性格如何养成](docs/personality.md)
+**看看她现在的心情。** 摸头后，「心事」旁可能显示「害羞」，看过鱼后又变成「好奇」。心情也会影响她接下来想做什么。在桌面开启「空闲时自己玩」，摸头或完成专注后，过一会儿她可能按自己的性格写几笔、探头看你，或把钓到的小鱼带回来给你看。
+
+**打开「心事」**，看看她喜欢哪个角落。昨天你请她喝茶，今天她可能想给你泡一杯。看鱼时被叫走，她也可能回来接着数。白天空闲时偶尔会飞来一只蝴蝶，也可以点「一起看蝴蝶」。展开「记忆设置」能核对相处天数。暂停记忆时保留旧画，暂时不画新画。「清除这份记忆」也会清空画夹，保留布置、日记和相册。[操作指南](desktop/README.md#小巴的心事) · [性格如何养成](docs/personality.md)
 
 **忙完了，收下一颗星星。** 新建待办满 24 小时，或为它完成累计 50 分钟专注，点「完成」时小巴会庆祝。独立专注满 50 分钟自然结束时也能看到。免打扰时不会播放庆祝或主动招来蝴蝶。
 
@@ -84,7 +92,7 @@
 
 [<img src="docs/room-layout.png" width="320" alt="把鱼缸拖到窗边">](docs/room-layout.png) [<img src="docs/room-watch.png" width="320" alt="小巴走到移动后的鱼缸旁看鱼">](docs/room-watch.png)
 
-小巴会去看鱼、给盆栽浇水、抬头赏灯，还会坐在地毯上休息。点场景里的鱼缸让她过去看鱼，操作栏的「鱼缸」按钮仍能打开水族箱。
+走到近处时，小巴会正面挪几小步。走远些时，她会转身迈步，到家具旁再减速站稳，发饰也会跟着动。小巴会去看鱼、给盆栽浇水、抬头赏灯，还会坐在地毯上休息。点场景里的鱼缸让她过去看鱼，操作栏的「鱼缸」按钮仍能打开水族箱。
 
 [七日试用手记与反馈入口](docs/preview-feedback.md) · 自愿填写，小屋不自动收集反馈。
 
@@ -258,7 +266,7 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.9`。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.10`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
 3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 

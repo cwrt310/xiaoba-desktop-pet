@@ -10,10 +10,12 @@ namespace XiaobaDesktop
     {
         internal readonly string Action,Line,Response;
         internal readonly bool Butterfly,FreeChoice,Remembering;
-        internal RoomMoment(string action,string line,string response,bool butterfly=false,bool freeChoice=true,bool remembering=false)
+        internal readonly RoomSketch Sketch;
+        internal RoomMoment(string action,string line,string response,bool butterfly=false,bool freeChoice=true,bool remembering=false,RoomSketch sketch=null)
         {
             Action=action; Line=line; Response=response; Butterfly=butterfly; Remembering=remembering;
-            FreeChoice=freeChoice && !butterfly && !remembering;
+            Sketch=sketch;
+            FreeChoice=freeChoice && !butterfly && !remembering && sketch==null;
         }
     }
 
@@ -183,7 +185,7 @@ namespace XiaobaDesktop
 
         // Fixed identity: a curious stargazer who saves a seat for you.
         // Temperament changes the odds, never locks out another activity.
-        private RoomMoment Choose(DateTime now,string previous,bool rain,int growth)
+        private RoomMoment Choose(DateTime now,string previous,bool rain,int growth,Feeling mood)
         {
             bool night=now.Hour>=19 || now.Hour<6;
             double study=nature.Bias(Trait.Study), close=nature.Bias(Trait.Close), explore=nature.Bias(Trait.Explore);
@@ -195,6 +197,7 @@ namespace XiaobaDesktop
             Action<double,RoomMoment> add=(weight,option)=>{
                 string a=option.Action;
                 if (weight<=0 || a==previous || a==lastChoice) return;
+                weight*=RoomFeelings.Weight(mood,a);
                 if (a==priorChoice) weight*=.22;
                 if (favorite.HasValue && a==RoomBounds.Actions[(int)favorite.Value]) weight*=1.8;
                 candidates.Add(option);
@@ -235,7 +238,7 @@ namespace XiaobaDesktop
             return new RoomMoment(choice.Action,null,null,freeChoice:choice.FreeChoice);
         }
 
-        internal RoomMoment Next(DateTime now,string previous,bool rain,int growth)
+        internal RoomMoment Next(DateTime now,string previous,bool rain,int growth,RoomFeelings feelings=null)
         {
             if (!habits.Enabled || habits.Unavailable) return null;
             turns++;
@@ -274,6 +277,11 @@ namespace XiaobaDesktop
                 var shared=SharedYesterday(now,daylight);
                 if (shared!=null) return CommitChoice(shared,true);
             }
+            if (feelings!=null && (turns==1 || turns-lastTalk>=2))
+            {
+                var idea=feelings.Think(now,rain,true,previous);
+                if (idea!=null) return CommitChoice(idea.Observe(),true);
+            }
             if (turns>=surpriseAt && daylight && habits.CanSurprise(now))
             {
                 surpriseAt=turns+random.Next(4,8);
@@ -295,7 +303,8 @@ namespace XiaobaDesktop
             followedUp=false;
             // Keep ordinary routines such as grooming and morning stretches.
             if (turns>1 && random.NextDouble()<.32) return null;
-            var choice=Choose(now,previous,rain,growth);
+            Feeling mood=feelings==null ? Feeling.Calm : feelings.At(now);
+            var choice=Choose(now,previous,rain,growth,mood);
             var temperament=nature.Strongest;
             double talk=temperament==Trait.Study ? .38 : temperament==Trait.Close ? .82 : .62;
             return CommitChoice(choice,lastTalk+2<=turns && random.NextDouble()<talk);
@@ -320,6 +329,11 @@ namespace XiaobaDesktop
         internal void ShowMoment(RoomMoment next)
         {
             if (next==null || Playing) return;
+            if (next.Sketch!=null)
+            {
+                waterPending=false;
+                EndFlowerPreview();
+            }
             dayPlan.Cancel();
             RequestAction(next.Action,true);
             if (queued!=null) requestedMoment=next;
@@ -329,6 +343,7 @@ namespace XiaobaDesktop
         internal void ClearMoment()
         {
             personalChoice=false;
+            ClearSketch();
             moment=requestedMoment=null;
             butterflyLaunched=false;
             if (delight.Active) delight.Stop();

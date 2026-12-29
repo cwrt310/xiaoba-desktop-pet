@@ -70,7 +70,6 @@ namespace XiaobaDesktop
         private static readonly Pen Gold = new Pen(Brushes.Goldenrod, .85);
         private static readonly Pen HandEdge = new Pen(Brushes.RosyBrown, .8);
         private static readonly Brush Porcelain = new LinearGradientBrush(Colors.LightSkyBlue, Colors.RoyalBlue, 55);
-        private static readonly Brush Cuff = new LinearGradientBrush(Colors.White, Colors.LightSteelBlue, 80);
         private static readonly Geometry BodyClip = new RectangleGeometry(new Rect(0, 43, 100, 65));
         private static readonly Brush ShoulderFade = new LinearGradientBrush(Colors.Black, Colors.Transparent,
             new Point(0, 43), new Point(0, 51)) { MappingMode = BrushMappingMode.Absolute };
@@ -136,29 +135,33 @@ namespace XiaobaDesktop
             releaseDirection = direction;
             asleep = name == "nap";
             time = seconds;
-            // Hold the closed-eye sample of the original blink, then play the shallow wake-up in reverse.
-            double ms = asleep ? 2230 + 290 * Ease((Math.Min(time, NapSeconds - time) - .25) / .95)
-                : seconds * 1000;
-            if (name == "pat") ms = 2200 + 320 * Ease((Math.Min(seconds, Duration(name) - seconds) - .18) / .43);
-            if (name == "invite") ms = seconds * 1300;
-            if (name == "study" || name == "write" || name == "rain" || name == "catch" || name == "groom" ||
-                RoomVisits.IsVisit(name))
-                ms = Math.Min(1, Math.Max(0, seconds / Duration(name))) * idle.Interval * (idle.Frames.Length - 1);
-            if (name == "rugrest")
-                ms = 2520 * Ease(seconds / 2.3) * Ease((Duration(name) - seconds) / 2.3);
-            if (name == "stretch")
-            {
-                // A long blink over the top of the stretch, then a slower exhale.
-                ms = 2520 * Ease(seconds / 1.8) * Ease((Duration(name) - seconds) / 2.1);
-            }
-            if (name == "tea")
-            {
-                // Close the eyes just as the rim reaches the lips, then open them on the way down.
-                double progress = Math.Min(seconds, TeaSeconds - seconds);
-                ms = 2350 * Ease(progress / 1.82) + 170 * Ease((progress - 1.82) / .27);
-            }
-            pose = idle.Frames[(int)(ms / idle.Interval) % idle.Frames.Length];
+            double ms = seconds * 1000;
+            double end = idle.Interval * (idle.Frames.Length - 1);
+            if (name == "write") ms = Blink(2.62, 2.67, end);
+            else if (name == "study") ms = Blink(3.43, 3.5, end);
+            else if (name == "invite") ms = Blink(.69, .75, end);
+            else if (name == "pat") ms = Blink(.34, 1.61, end);
+            else if (name == "tea") ms = Blink(2.06, 3.58, end);
+            else if (asleep) ms = Blink(1.03, 6.52, end);
+            else if (name == "stretch") ms = Blink(1.69, 3.74, end);
+            else if (name == "rugrest") ms = Blink(2.16, 5.04, end);
+            else if (name == "groom") ms = Blink(1.83, 1.98, end);
+            else if (name == "rain" || name == "catch" || RoomVisits.IsVisit(name))
+                ms = Math.Min(1, Math.Max(0, seconds / Duration(name))) * end;
+            pose = idle.Frames[Math.Max(0, (int)(ms / idle.Interval)) % idle.Frames.Length];
             InvalidateVisual();
+        }
+
+        // Retain the original eyelids. Retime the open-eye portions separately
+        // so a long pause never slows a blink or leaves the eyes half closed.
+        private double Blink(double closed, double open, double end)
+        {
+            double before = closed - .12, after = open + .17;
+            if (time < before) return 2355 * Ease(time / before);
+            if (time < closed) return 2355 + 165 * (time - before) / .12;
+            if (time < open) return 2520;
+            if (time < after) return 2520 + 165 * (time - open) / .17;
+            return 2685 + (end - 2685) * Ease((time - after) / (Duration(scene) - after));
         }
 
         private static double Ease(double v)
@@ -178,33 +181,15 @@ namespace XiaobaDesktop
                 return;
             }
             if (scene == "tea") { DrawTea(dc); return; }
-            if (scene == "pat" || scene == "invite" || scene == "settle")
+            if (scene == "pat" || scene == "invite") { DrawGreeting(dc); return; }
+            if (scene == "settle")
             {
                 double left = Duration(scene) - time;
-                double amountIn = Ease(time / .46) * Ease(left / .56);
-                double angle = 0, dip = 0;
-                if (scene == "settle")
-                {
-                    double impulse = Math.Sin(14 * time) * Math.Exp(-5 * time) * Ease(left / .22);
-                    angle = 7 * releaseDirection * impulse;
-                    dip = 6 * impulse;
-                }
-                else if (scene == "pat")
-                {
-                    angle = -4 * amountIn;
-                    dip = amountIn * (3 + 1.4 * Math.Sin(6 * time));
-                }
-                else angle = amountIn * (5 * Math.Cos(1.7 * time) - 1.5);
+                double impulse = Math.Sin(14 * time) * Math.Exp(-5 * time) * Ease(left / .22);
+                double angle = 7 * releaseDirection * impulse, dip = 6 * impulse;
                 dc.PushTransform(new RotateTransform(angle, 50, 103));
                 dc.DrawImage(pose, new Rect(0, dip, 100, 108 - dip));
                 dc.Pop();
-                if (scene == "pat")
-                {
-                    dc.PushOpacity(amountIn);
-                    dc.PushTransform(new TranslateTransform(17 + 2 * Math.Sin(4 * time), 30 - 10 * time));
-                    dc.DrawGeometry(Brushes.HotPink, null, Heart);
-                    dc.Pop(); dc.Pop();
-                }
                 return;
             }
             if (asleep)
@@ -243,28 +228,62 @@ namespace XiaobaDesktop
         // original boots stay planted and the page doesn't move with the eyes.
         private void LookDown(DrawingContext dc, double angle, double drop)
         {
+            LookDown(dc, HeadPose(angle, drop));
+        }
+
+        private static Matrix HeadPose(double angle, double drop)
+        {
+            var head = Matrix.Identity;
+            head.RotateAt(angle, 50, 46);
+            head.Translate(0, drop);
+            return head;
+        }
+
+        private void LookDown(DrawingContext dc, Matrix head)
+        {
             Rect body = new Rect(0, 0, 100, 108);
-            if (angle == 0 && drop == 0) { dc.DrawImage(pose, body); return; }
+            if (head.IsIdentity) { dc.DrawImage(pose, body); return; }
             dc.PushClip(BodyClip);
             dc.DrawImage(pose, body);
             dc.Pop();
             dc.PushOpacityMask(ShoulderFade);
-            dc.PushTransform(new TranslateTransform(0, drop));
-            dc.PushTransform(new RotateTransform(angle, 50, 46));
+            dc.PushTransform(new MatrixTransform(head));
             dc.DrawImage(pose, body);
-            dc.Pop(); dc.Pop(); dc.Pop();
+            dc.Pop(); dc.Pop();
+        }
+
+        // The gaze, wrist, nib and revealed ink use the same pen clock.
+        // Rest at a word break, and cross to the next line only while raised.
+        private struct PenMotion
+        {
+            internal readonly double First, Second, Change, Finish, Raise;
+            internal PenMotion(double seconds, bool book)
+            {
+                double down = book ? 1.05 : .9;
+                double next = book ? 3.1 : 2.35;
+                double resume = book ? 3.93 : 3.01;
+                double done = book ? 5.58 : 4.45;
+                First = Stroke((seconds - down) / (next - down), .48);
+                Second = Stroke((seconds - resume) / (done - resume), .57);
+                Change = Ease((seconds - next - .07) / (resume - next - .14));
+                Finish = Ease((seconds - done) / (book ? .54 : .65));
+                double lift = Ease((seconds - next) / (resume - next));
+                Raise = 1 - Ease((seconds - down + .56) / .56) + Math.Sin(Math.PI * lift) + Finish;
+            }
+
+            private static double Stroke(double phase, double split)
+            {
+                return split * Ease(phase / (split - .045))
+                    + (1 - split) * Ease((phase - split - .045) / (.955 - split));
+            }
         }
 
         private void DrawStudy(DrawingContext dc)
         {
             double show = Ease(time / .65) * Ease((StudySeconds - time) / .46);
             double close = Ease((time - 5.86) / .56);
-            double first = Ease((time - 1.05) / 2.05), second = Ease((time - 3.93) / 1.65);
-            double change = Ease((time - 3.1) / .83);
-            double finish = Ease((time - 5.58) / .54);
-            double raise = 1 - Ease((time - .54) / .51) + Math.Sin(Math.PI * change) + finish;
-            double read = Ease((time - .38) / .75) * Ease((6.37 - time) / .84);
-            LookDown(dc, read * (-3.8 + 2.5 * (first - change + second)), read * (2.3 - .85 * raise));
+            var line = new PenMotion(time, true);
+            LookDown(dc, GestureHead(scene, time));
             if (show == 0) return;
 
             dc.PushOpacity(show);
@@ -280,8 +299,8 @@ namespace XiaobaDesktop
             dc.DrawGeometry(Porcelain, Outline, Cover);
             dc.DrawGeometry(Brushes.Ivory, Fold, Paper);
             if (close>0) dc.Pop();
-            Point a = Write(dc, 58, first);
-            Point b = Write(dc, 63, second);
+            Point a = Write(dc, 58, line.First);
+            Point b = Write(dc, 63, line.Second);
             if (Math.Abs(spread) > .01)
             {
                 if (close>0) dc.PushTransform(new ScaleTransform(spread, 1, 50, 56));
@@ -318,9 +337,9 @@ namespace XiaobaDesktop
 
             // The tip follows the same curve as the ink. Lift clear of the page
             // on the return stroke and pause briefly to read the finished line.
-            double x = a.X + (b.X - a.X) * change - 13 * finish - 7 * close;
-            double yTip = a.Y + (b.Y - a.Y) * change - 4.5 * raise - 4 * finish;
-            var tilt = new RotateTransform(-41 - 12 * raise - 5 * Math.Sin(22 * (first + second)));
+            double x = a.X + (b.X - a.X) * line.Change - 13 * line.Finish - 7 * close;
+            double yTip = a.Y + (b.Y - a.Y) * line.Change - 4.5 * line.Raise - 4 * line.Finish;
+            var tilt = new RotateTransform(-41 - 12 * line.Raise - 3 * Math.Sin(16 * (line.First + line.Second)));
             Point wrist = tilt.Transform(new Point(-3.7, -7));
             dc.Pop();
             Arm(dc, -1, new Point(x + wrist.X, yTip + wrist.Y) + offset, -158, false);
@@ -347,21 +366,37 @@ namespace XiaobaDesktop
             return p;
         }
 
+        private struct TeaMotion
+        {
+            internal readonly double Lift, Sip, Swallow;
+            internal TeaMotion(double seconds)
+            {
+                Lift = Ease((seconds - 1.04) / 1.06) * Ease((4.84 - seconds) / 1.05);
+                Sip = Ease((seconds - 2.04) / .56) * Ease((3.85 - seconds) / .61);
+                Swallow = .55 * (Ease((seconds - 2.76) / .23) - Ease((seconds - 3.02) / .37));
+            }
+        }
+
         private void DrawTea(DrawingContext dc)
         {
             double show = Ease(time / .6) * Ease((TeaSeconds - time) / .65);
-            double lift = Ease((time - 1.04) / 1.06) * Ease((4.84 - time) / 1.05);
-            double sip = Ease((time - 2.04) / .56) * Ease((3.85 - time) / .61);
-            double breathe = Math.Sin((time - 2) * 4.2);
-            LookDown(dc, -2.2 * lift + 4 * sip, 1.2 * lift - sip);
+            var motion = new TeaMotion(time);
+            double lift = motion.Lift, sip = motion.Sip;
+            double breathe = Math.Sin((time - 2) * 2.8) * (1 - lift);
+            LookDown(dc, GestureHead(scene, time));
             if (show == 0) return;
 
             dc.PushOpacity(show);
-            // The original idle sprite clasps a pendant. The folded sleeves
-            // cover those fingers as the hands lift away from the chest.
-            dc.DrawEllipse(Ink, null, new Point(49.5, 56), 8, 4.2);
-            dc.PushTransform(new TranslateTransform(49.5 - .65 * lift,
-                51.5 + 4 * (1 - show) - 9.45 * lift - sip + .38 * breathe));
+            // Attach both wrists to the rotating cup. Sleeves stay behind
+            // the porcelain and the thumbs stay in front of it.
+            Dress(dc);
+            var cup = Matrix.Identity;
+            cup.Rotate(4.5 * sip);
+            cup.Translate(49.5 - .65 * lift,
+                51.5 + 4 * (1 - show) - 9.45 * lift - sip + .38 * breathe + motion.Swallow);
+            for (int side = -1; side <= 1; side += 2)
+                Arm(dc, side, cup.Transform(new Point(side * 9.4, 8.1)), -158, false, true);
+            dc.PushTransform(new MatrixTransform(cup));
             for (int i = 0; i < 2; ++i)
             {
                 double phase = (time / 1.67 + .5 * i) % 1;
@@ -371,7 +406,6 @@ namespace XiaobaDesktop
                 dc.DrawGeometry(null, Vapour, Curl);
                 dc.Pop(); dc.Pop();
             }
-            dc.PushTransform(new RotateTransform(4.5 * sip));
             dc.DrawGeometry(null, HandleEdge, Handle);
             dc.DrawGeometry(null, HandleLight, Handle);
             dc.DrawGeometry(Porcelain, Outline, Cup);
@@ -380,11 +414,8 @@ namespace XiaobaDesktop
             dc.DrawGeometry(Brushes.LemonChiffon, null, Moon);
             dc.DrawEllipse(Brushes.White, null, new Point(2.1, 5.2), 1, 1);
             for (int side = -1; side <= 1; side += 2)
-            {
-                dc.DrawEllipse(Cuff, Outline, new Point(side * 10, 8 + 4 * lift), 3.7, 4.4 + 2 * lift);
-                dc.DrawEllipse(Brushes.SeaShell, HandEdge, new Point(side * 7.6, 7.2), 2.5, 3);
-            }
-            dc.Pop(); dc.Pop(); dc.Pop();
+                dc.DrawEllipse(Skin, HandEdge, new Point(side * 7.6, 7.2), 2.5, 3);
+            dc.Pop(); dc.Pop();
         }
 
         private void DrawFishing(DrawingContext dc, double sample, double lift)

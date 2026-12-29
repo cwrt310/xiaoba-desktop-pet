@@ -57,6 +57,28 @@
                 Margin="5,6,5,0" MaxWidth="255" Background="#F5FFFAF0" Padding="10,4">
           <TextBlock x:Name="WhisperLine" Foreground="#493968" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
         </Border>
+        <Button x:Name="AddSketchStar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,0,0"
+                Padding="11,5" FontSize="13" Visibility="Collapsed" Foreground="#814A18" Background="#FFF4CE"
+                ToolTip="给这张画添一颗金色星星，不点小巴也会自己画完" Content="☆  添颗星"/>
+        <Border x:Name="SketchPaper" IsHitTestVisible="False" Visibility="Collapsed" HorizontalAlignment="Right"
+                VerticalAlignment="Center" Margin="24,0" CornerRadius="12" BorderThickness="1" BorderBrush="#E7D6B8"
+                Background="#FFFEF7" Padding="7,6,7,9" RenderTransformOrigin="0.5,0.5">
+          <Border.Effect><DropShadowEffect Color="#383449" BlurRadius="11" Opacity=".25" ShadowDepth="3"/></Border.Effect>
+          <Border.RenderTransform><RotateTransform Angle="-3"/></Border.RenderTransform>
+          <StackPanel>
+            <Grid>
+              <Image x:Name="FinishedPicture" Width="152" Height="100"/>
+              <Canvas x:Name="SketchNib" Visibility="Collapsed" RenderTransformOrigin="0,0">
+                <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
+                <Path Data="M0,0 L2,-8 21,-27 27,-21 8,-2 Z" Fill="#FFD079" Stroke="#493B60" StrokeThickness="1.6" StrokeLineJoin="Round"/>
+                <Path Data="M2,-8 L8,-2 0,0 Z" Fill="#FFF4DF" Stroke="#493B60" StrokeThickness="1"/>
+                <Path Data="M17,-23 L21,-27 Q25,-29 27,-25 L27,-21 23,-17 Z" Fill="#FBA198" Stroke="#493B60" StrokeThickness="1.4"/>
+                <Path Data="M0,0 L1,-4 4,-1 Z" Fill="#493B60"/>
+              </Canvas>
+            </Grid>
+            <TextBlock x:Name="SketchTitle" HorizontalAlignment="Center" Foreground="#5E4660" FontWeight="SemiBold" FontSize="13"/>
+          </StackPanel>
+        </Border>
         <Border x:Name="FlowerPreview" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Background="#F4154647" BorderBrush="#85DCFFF3" BorderThickness="1" CornerRadius="17"
                 Margin="2,7,2,0" Padding="11,3,4,3">
@@ -312,6 +334,25 @@
                 </ToggleButton.Style>
               </ToggleButton>
             </DockPanel>
+            <Border x:Name="SketchShelf" Background="#FFFDF9" CornerRadius="12" BorderBrush="#EFDEC5"
+                    BorderThickness="1" Margin="0,11,0,0" Padding="9,8,12,8">
+              <DockPanel>
+                <Image x:Name="StoredPicture" DockPanel.Dock="Left" Width="131" Height="90" Margin="0,0,13,0"/>
+                <StackPanel VerticalAlignment="Center">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="SketchPages">
+                      <Button x:Name="SketchPrevious" Padding="7,0" Content="‹" FontSize="17" ToolTip="上一幅" AutomationProperties.Name="上一幅画"/>
+                      <TextBlock x:Name="SketchIndex" VerticalAlignment="Center" Margin="6,0" FontSize="12" Foreground="#75627A"/>
+                      <Button x:Name="SketchNext" Padding="7,0" Content="›" FontSize="17" ToolTip="下一幅" AutomationProperties.Name="下一幅画"/>
+                    </StackPanel>
+                    <TextBlock x:Name="SketchName" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14" Foreground="#513857" TextWrapping="Wrap"/>
+                  </DockPanel>
+                  <TextBlock x:Name="SketchNote" Foreground="#73584A" FontSize="12.5" Margin="0,4,0,7" TextWrapping="Wrap"/>
+                  <Button x:Name="SketchStart" Background="#EEE7FF" Foreground="#573A93" HorizontalAlignment="Left"
+                          Padding="10,4" FontSize="13" ToolTip="让她自己选题材，画完今天第一幅会自动收好" Content="让小巴画一张"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
             <TextBlock x:Name="BondError" Foreground="#A83352" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="部分记忆无法读取或保存，已保留原文件。请检查本地数据目录后重启小巴。"/>
             <StackPanel x:Name="BondSettings">
@@ -336,7 +377,7 @@
                 <Button x:Name="BondForget" Padding="10,5" Background="Transparent" Foreground="#A24159" Content="清除这份记忆" Margin="6,0,0,0"/>
               </StackPanel>
               <StackPanel x:Name="BondDelete" Visibility="Collapsed">
-                <TextBlock Text="清除养成的性格、家具偏爱和布置回忆？小屋、相册与日记都会保留。" Foreground="#8D354A" TextWrapping="Wrap" FontSize="13"/>
+                <TextBlock Text="清除养成的性格、家具偏爱、布置回忆和画夹？小屋、相册与日记都会保留。" Foreground="#8D354A" TextWrapping="Wrap" FontSize="13"/>
                 <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
                   <Button x:Name="BondCancel" Content="保留" Padding="10,5"/>
                   <Button x:Name="BondConfirm" Content="确认清除" Background="#FDE6E7" Foreground="#913D55" Margin="8,0,0,0" Padding="10,5"/>

@@ -135,6 +135,7 @@ namespace XiaobaDesktop
         private void ChangeRoomPage()
         {
             if (!readingDiary) { HideAlbum(); confirmForget=false; }
+            HideSketchOverlay();
             ShowPart("RoomWhisper",false);
             whisperVisible=false;
             if (editingRoom || readingDiary) EndToss();
@@ -222,7 +223,7 @@ namespace XiaobaDesktop
 
         private void ClearRoom()
         {
-            if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录、小屋日记和养成的性格与偏好。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
+            if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录、小屋日记、画夹和养成的性格与偏好。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
                 "重置小屋",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
             int prior=SavedOutfit;
             resetRoom=roomStyle.Save(new RoomDesign(),room.Reset,true);
@@ -277,6 +278,7 @@ namespace XiaobaDesktop
                 effectTimer.Restart();
             }
             var date=utc.ToLocalTime();
+            interior.ExpireSketch(DateTime.Now);
             var data=RoomData;
             int oldStars=data.Stars, oldLevel=data.Level, oldDays=data.TotalDays;
             bool hadData=!data.Unavailable;
@@ -362,6 +364,7 @@ namespace XiaobaDesktop
         {
             RefreshChapter();
             RefreshFlowerPreview();
+            if (ShowSketch()) return;
             if (ShowThought()) return;
             if (interior.Playing) { DrawTossInfo(); return; }
             string key=interior.Walking ? "to-"+interior.Activity : interior.Activity;

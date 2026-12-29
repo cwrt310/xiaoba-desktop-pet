@@ -59,53 +59,22 @@ namespace XiaobaDesktop
             double x=34, y=13, tilt=-24;
             if (Walking)
             {
-                double stride=new Vector(Position-origin,FootY-originY).Length*4*Math.PI/170;
-                x=target>origin ? 49 : 23;
-                y=18+1.5*Math.Sin(stride);
-                tilt+=6*Math.Cos(stride);
+                WalkRibbon(ref x,ref y,ref tilt);
             }
-            else if (activity=="pat" || activity=="invite")
+            else if (Waving) x-=1.8*Math.Pow(Math.Sin(Math.PI*t/Duration),2);
+            else if (!Resting)
             {
-                // Follow the lean about the ankles used by PetActivity.
-                double amount=EaseRibbon(t/.46)*EaseRibbon((Duration-t)/.56);
-                double angle=amount*(activity=="pat" ? -4 : 5*Math.Cos(1.7*t)-1.5);
-                if (activity=="pat") y+=amount*(3+1.4*Math.Sin(6*t))*(108-y)/108;
-                var m=Matrix.Identity;
-                m.RotateAt(angle,50,103);
-                var pin=m.Transform(new Point(x,y));
-                x=pin.X; y=pin.Y; tilt+=angle;
-            }
-            else if (RoomVisits.IsVisit(activity))
-            {
-                double angle,drop,sink;
-                PetActivity.VisitHead(activity,t,out angle,out drop,out sink);
-                var head=Matrix.Identity;
-                head.RotateAt(angle,50,46);
-                head.Translate(0,drop+sink);
-                if (activity=="tend") head.Append(PetActivity.TendingPose(t));
+                var head=PetActivity.GestureHead(activity,t);
                 var pin=head.Transform(new Point(x,y));
                 x=pin.X; y=pin.Y; tilt+=Math.Atan2(head.M12,head.M11)*180/Math.PI;
                 if (activity=="tend" && MirrorTending) { x=100-x; tilt=-tilt; }
             }
-            else if (activity=="study" || activity=="tea")
-            {
-                double amount=EaseRibbon(t/.95)*EaseRibbon((Duration-t)/.95);
-                x-=amount;
-                y+=amount*(activity=="study" ? 2.8 : 1);
-            }
-            else if (Waving) x-=1.8*Math.Pow(Math.Sin(Math.PI*t/Duration),2);
             var transform=Matrix.Identity;
             transform.Rotate(tilt+2*Math.Sin(3*elapsed));
             transform.Translate(x,y);
             transform.TranslatePrepend(-10,-6);
             ((MatrixTransform)ribbon.RenderTransform).Matrix=transform;
             ribbon.Visibility=Visibility.Visible;
-        }
-
-        private static double EaseRibbon(double t)
-        {
-            t=Math.Max(0,Math.Min(1,t));
-            return t*t*(3-2*t);
         }
 
         private static DrawingImage RibbonArt()

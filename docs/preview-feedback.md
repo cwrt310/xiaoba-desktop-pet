@@ -2,7 +2,7 @@
 
 这是一份自愿填写的试用单。小巴不会自动收集这些答案。可以只写一句最想保留的体验，或一个最想解决的问题。无需提交真实消息、昵称、桌面截图或本地存档。
 
-[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.9/Xiaoba-v2.0.0-preview.9-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
 | 什么时候 | 试试看 | 记下一个感受 |
 | --- | --- | --- |
@@ -13,6 +13,9 @@
 
 ## 可选的额外体验
 
+- 在「小屋 → 心事」点「让小巴画一张」。试着添一颗星，等她画完后再点「再画一张预览」。回到画夹，留下的是你预期的那一幅吗？
+- 摸摸头，观察「心事」旁的心情。再点一件近处的家具和一件远处的家具。她转身、停步、接着做事时，哪里看起来不连贯？
+- 关掉小屋，在桌面上摸头或结束一轮专注。她可能过一会儿才回应，也可能继续休息。你注意到了什么？这个时机会打扰你吗？
 - 在「心事」点「一起看蝴蝶」。她自己看鱼时叫她过来，看看她接下来做什么。动作之间衔接自然吗？
 - 新建一条不含个人信息的待办，满 24 小时后点「完成」，或为它完成两轮 25 分钟专注后再点。庆祝的时机合适吗？免打扰时有没有打断你？
 - 试试悬浮小屋，切换大小，关闭后再悬浮。能找回上次的位置吗？

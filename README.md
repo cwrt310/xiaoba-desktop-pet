@@ -8,11 +8,21 @@
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴桌宠 Xiaoba Desktop Pet 的待机动画">
 
-**小巴是一只可以独立运行的 Windows 桌面宠物。** 点点头、拖着她跑两步，或让她在桌边钓鱼。接入 Codex 后，她会用气泡提醒你回复已完成，点一下就能回到原对话。消息中心支持中文搜索，记录保存在本机。
+**小巴是一只可以独立运行的 Windows 桌面宠物。** 点点头、拖着她跑两步，或和她去星湖钓鱼。接入 Codex 后，她会用气泡提醒你回复已完成，点一下就能回到原对话。消息中心支持中文搜索，记录保存在本机。
 
-Xiaoba is an open-source Windows desktop pet with interactive animations, context-aware notifications, editable local memory, a focus timer, reminders and optional Codex integration. It runs offline without Codex. A separate Codex pet sprite sheet is included.
+Xiaoba is an open-source Windows desktop pet with interactive animations, a fishing minigame, context-aware notifications, editable local memory, a focus timer, reminders and optional Codex integration. It runs offline without Codex. A separate Codex pet sprite sheet is included.
 
 [快速开始](#快速开始) · [消息接入和动作指令](desktop/README.md) · [动作总览](outputs/xiaoba/completed-contact.png) · [更新记录](CHANGELOG.md)
+
+## 和小巴一起去星湖夜钓
+
+右键小巴选「一起钓鱼」，或在面板按 `Ctrl+4` 打开「一起玩」。点画面、点按钮或按空格抛竿，看到金色感叹号再按一下提竿。
+
+<img src="docs/lake.png" width="520" alt="Windows 独立版「一起玩」里的星湖夜钓">
+
+收线时，按住让白点往右走，松开往左走，尽量让它留在绿色区域。想轻松点，就点「小巴帮忙」让她收线。湖里有 6 种鱼，图鉴会在本机记下每种鱼钓了多少条、最长有多少厘米。
+
+[看看钓上来的鱼](docs/lake-catch.png) · [玩法与存档](desktop/README.md#星湖夜钓) · [Steam 和 GitHub 上的设计参考](docs/lake-notes.md)
 
 ## 快速开始
 
@@ -24,7 +34,7 @@ Windows 独立版与 Codex 外观可以分开用。摸头、拖动松手、探�
 
 [未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
 
-**陪伴面板、消息中心和感知与记忆共用一个窗口。** 点顶部导航或按 `Ctrl+1`、`Ctrl+2`、`Ctrl+3` 就能原地切页。用右键菜单选页或点消息气泡正文，也会在这个窗口打开相应内容。关闭窗口后，小巴仍在桌面，右键即可重新打开。
+**四个页面共用一个窗口。** 点顶部导航或按 `Ctrl+1` 到 `Ctrl+4`，依次切到「陪伴面板」「消息中心」「感知与记忆」「一起玩」。用右键菜单选页或点消息气泡正文，也会在这个窗口打开相应内容。关闭窗口后，小巴仍在桌面，右键即可重新打开。
 
 试试在消息中心选中一条消息，点「转为待办」，在陪伴面板改好标题。按 `Ctrl+2` 可回到原来的搜索结果和消息详情，再按 `Ctrl+1` 继续编辑草稿，点「发送」才会保存待办。
 
@@ -36,7 +46,7 @@ Windows 独立版与 Codex 外观可以分开用。摸头、拖动松手、探�
 
 **QQ 和微信**　在「感知与记忆 → 聊天通知」中单独开启，默认关闭。需要 Windows 通知访问权限。只有进入系统通知中心的提醒才可接入，每个应用合并为一条。若客户端只弹自己的窗口，可试试微软「手机连接」转发。小巴不保存联系人或聊天正文。[接入步骤、权限和兼容性](desktop/README.md#qq-和微信通知)
 
-右键「陪伴面板」，输入 `长期记住 默认专注40分钟`，再试试 `开始专注`。明确指定 `陪我专注25分钟 写报告` 时会按这次的时长执行。点「下一步」可以看一条基于计时、未读和待办的建议。点击倒计时可暂停或继续，点信封仍可看未读。休息时让她「钓鱼」，出现金色感叹号就点她一下。
+右键「陪伴面板」，输入 `长期记住 默认专注40分钟`，再试试 `开始专注`。明确指定 `陪我专注25分钟 写报告` 时会按这次的时长执行。点「下一步」可以看一条基于计时、未读和待办的建议。点击倒计时可暂停或继续，点信封仍可看未读。原来的桌面钓鱼保留在「全部动作 → 钓鱼」，钓到的金鱼单独计数，不进星湖图鉴。
 
 默认大小为 125%，用快捷菜单底部的 − / + 在 100% 到 200% 间调节，点百分比恢复默认。点信封 →「搜索全部消息」，输入「今天失败的」「昨天未读的」或「来自 Codex 的未读消息」。筛选「需关注」可找出未读的失败与待处理任务。中文指令、检索和排序在本机完成，不需要模型密钥。
 

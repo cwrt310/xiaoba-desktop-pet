@@ -33,7 +33,7 @@ namespace XiaobaDesktop
 
         internal CompanionWindow(Companion state, ImageSource image, Action<string> notify,
             Action<string> markRead, Action<ICollection<string>> afterRead, DesktopContext desktop = null,
-            ChatBridge chatBridge = null)
+            ChatBridge chatBridge = null, Dictionary<string, Animation> lakeMotions = null)
         {
             Title = "小巴 · 陪伴面板";
             Width = Math.Min(636, SystemParameters.WorkArea.Width);
@@ -46,7 +46,8 @@ namespace XiaobaDesktop
             reader = new MessageCenter(this, (Grid)Part<Border>("MessageHost").Child, markRead, afterRead, Draft);
             InitChat(chatBridge ?? new ChatBridge());
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
-            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); });
+            InitLake(lakeMotions);
+            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); }, OpenLake);
             Part<Image>("Pet").Source = image;
             Part<Border>("CommandIcon").Child = QuickPanel.Icon("invite", PanelTheme.Paint("#3859D9"), 18);
             Part<Border>("DigestIcon").Child = QuickPanel.Icon("mail", PanelTheme.Paint("#087D77"), 18);
@@ -120,8 +121,10 @@ namespace XiaobaDesktop
             if (current == PanelPage.Messages) reader.Leave();
             current = page;
             PanelTheme.Select(view, page);
+            SyncLake();
             Title = page == PanelPage.Messages ? "小巴 · 消息中心" :
-                page == PanelPage.Mind ? "小巴 · 感知与记忆" : "小巴 · 陪伴面板";
+                page == PanelPage.Mind ? "小巴 · 感知与记忆" :
+                page == PanelPage.Lake ? "小巴 · 星湖夜钓" : "小巴 · 陪伴面板";
         }
 
         internal void OpenMessages(string search = null, bool onlyUnread = false, bool attention = false, string id = null)
@@ -164,6 +167,7 @@ namespace XiaobaDesktop
             if (!IsActive) Activate();
             if (current == PanelPage.Home) input.Focus();
             else if (current == PanelPage.Messages) reader.FocusSearch();
+            else if (current == PanelPage.Lake) Part<Button>("LakeAction").Focus();
         }
 
         internal void Draft(string title)
@@ -356,6 +360,7 @@ namespace XiaobaDesktop
                         RequestBrief();
                         break;
                     case "mind": case "recall": OpenMind(cmd.Text); break;
+                    case "lake": OpenLake(); break;
                     case "remember":
                         error = StoreFact(cmd.Text, null);
                         if (error != null) { Reply(error, true); return; }

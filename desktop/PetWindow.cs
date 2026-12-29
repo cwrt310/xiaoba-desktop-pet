@@ -39,6 +39,7 @@ namespace XiaobaDesktop
         private readonly PetActivity activity = new PetActivity { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly Companion companion = new Companion();
         private readonly EventWaitHandle showCompanion;
+        private readonly EventWaitHandle showLake;
         private CompanionWindow desk;
         private long nextTick;
         private long nextRestore;
@@ -75,13 +76,14 @@ namespace XiaobaDesktop
         private string shownFile;
 
         internal PetWindow(EventWaitHandle recallEvent, EventWaitHandle centerEvent, EventWaitHandle companionEvent,
-            Dictionary<string, EventWaitHandle> playSignals)
+            EventWaitHandle lakeEvent, Dictionary<string, EventWaitHandle> playSignals)
         {
             context = new DesktopContext(options, DesktopSignals.Sample);
             signals = playSignals;
             recall = recallEvent;
             showCenter = centerEvent;
             showCompanion = companionEvent;
+            showLake = lakeEvent;
             Title = "小巴桌宠";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -199,7 +201,7 @@ namespace XiaobaDesktop
             if (desk == null)
             {
                 desk = new CompanionWindow(companion, motions["idle"].Frames[0], CompanionChanged,
-                    MarkRead, AfterRead, context, chats);
+                    MarkRead, AfterRead, context, chats, motions);
                 desk.Closed += delegate { desk = null; };
             }
             return desk;
@@ -209,6 +211,13 @@ namespace XiaobaDesktop
         {
             var panel = GetPanel();
             if (mind) panel.OpenMind(); else panel.Home();
+            panel.Present();
+        }
+
+        private void OpenLake()
+        {
+            var panel = GetPanel();
+            panel.OpenLake();
             panel.Present();
         }
 
@@ -378,6 +387,7 @@ namespace XiaobaDesktop
                 case "companion": OpenCompanion(); return;
                 case "messages": OpenCenter(null); return;
                 case "mind": OpenPanel(true); return;
+                case "lake": OpenLake(); return;
                 case "unread": ToggleRecent(); return;
                 case "exit": Close(); return;
                 case "recall": RecallPet(); return;
@@ -618,6 +628,7 @@ namespace XiaobaDesktop
             if (!pressed && recall.WaitOne(0)) RecallPet();
             if (showCenter.WaitOne(0)) OpenCenter(null);
             if (showCompanion.WaitOne(0)) OpenCompanion();
+            if (showLake.WaitOne(0)) OpenLake();
             if (!pressed && motion != "settle")
                 foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();

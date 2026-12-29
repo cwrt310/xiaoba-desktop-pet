@@ -5,6 +5,57 @@
       KeyboardNavigation.TabNavigation="Cycle">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
   <Border x:Name="Navigation"/>
+  <ScrollViewer Grid.Row="1" x:Name="LakeView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel MaxWidth="780" Margin="14,10,14,14">
+      <DockPanel Margin="3,0,3,10" Height="34">
+        <Button x:Name="LakePause" DockPanel.Dock="Right" Content="暂停" FontSize="12" Padding="11,4"
+                Margin="12,1,0,1" ToolTip="暂停或继续游戏"/>
+        <CheckBox x:Name="LakeHelp" Content="小巴帮忙" DockPanel.Dock="Right" FontSize="13"
+                  ToolTip="你来抛竿和提竿，我来自动收线"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Width="30" Height="30" CornerRadius="10" Background="#E4ECFF" Margin="0,0,8,0">
+            <Path Fill="#4664C4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Data="M10,1 A9,9 0 1 0 19,13 A9,9 0 0 1 10,1 M15,1 L16,4 L19,5 L16,6 L15,9 L14,6 L11,5 L14,4 Z"/>
+          </Border>
+          <TextBlock Text="星湖夜钓" FontSize="18" Style="{DynamicResource Heading}"/>
+          <TextBlock x:Name="LakeSession" Margin="10,0,0,0" FontSize="12" Foreground="#5B6B94" VerticalAlignment="Center"/>
+        </StackPanel>
+      </DockPanel>
+      <Grid x:Name="LakeBoard" Cursor="Hand" Background="Transparent">
+        <Viewbox x:Name="LakeFrame" Stretch="Uniform" MaxHeight="355"/>
+        <Border x:Name="LakeCurtain" Background="#C0192852" Visibility="Collapsed" CornerRadius="14">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock HorizontalAlignment="Center" Text="星湖已暂停" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
+            <TextBlock HorizontalAlignment="Center" Text="点一下继续，鱼还在等你" Margin="0,6,0,0" Foreground="#DEE8FF"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Border Style="{DynamicResource Pane}" Padding="13,10" Margin="0,9,0,0">
+        <DockPanel>
+          <Button x:Name="LakeAction" DockPanel.Dock="Right" Width="112" Height="47" Margin="11,0,0,0"
+                  FontSize="16" Style="{DynamicResource Primary}" ToolTip="鼠标或空格操作" AutomationProperties.AcceleratorKey="Space"/>
+          <StackPanel VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+            <TextBlock x:Name="LakeCall" FontWeight="SemiBold" FontSize="15" Foreground="#1B305C" TextWrapping="Wrap"/>
+            <TextBlock x:Name="LakeHint" Foreground="#50638A" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{DynamicResource Pane}" Margin="0,10,0,0" Padding="11,11,11,10">
+        <StackPanel>
+          <DockPanel Margin="3,0,3,9">
+            <TextBlock x:Name="LakeTotal" FontSize="12" DockPanel.Dock="Right" Foreground="#5B6B94" VerticalAlignment="Center"/>
+            <TextBlock Text="星湖图鉴" Style="{DynamicResource Heading}" DockPanel.Dock="Left" Margin="0,0,8,0"/>
+            <Border HorizontalAlignment="Left" CornerRadius="8" Padding="7,2" Background="#E9EFFF">
+              <TextBlock x:Name="LakeFound" FontSize="12" FontWeight="SemiBold" Foreground="#3155BF"/>
+            </Border>
+          </DockPanel>
+          <UniformGrid x:Name="LakeGallery" Rows="1" Columns="6"/>
+          <TextBlock x:Name="LakeDetail" Foreground="#4D6188" FontSize="12.5" TextWrapping="Wrap" Margin="3,9,3,0"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
   <Border x:Name="MessageHost" Grid.Row="1" Visibility="Collapsed"/>
   <ScrollViewer Grid.Row="1" x:Name="HomeView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="16,12,16,12">

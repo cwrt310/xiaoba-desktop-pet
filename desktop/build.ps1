@@ -51,11 +51,13 @@ $sources += 'DesktopSignals','DesktopContext','MemoryBook','MindPane','QuickPane
 $sources += 'UpdateFeed','UpdateSwap','PetUpdates'
 $sources += 'SourceRead','MessageMaintenance'
 $sources += 'WindowsToasts','ChatNotifications','ChatPane'
+$sources += 'LakeBook','LakeFish','LakeLandscape','LakeGame','LakeScene','LakePane'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
     $sources += 'SignalChecks','MemoryChecks','ContextChecks'
     $sources += 'FeedChecks','UpdateChecks','ReplyChecks','ChatChecks'
+    $sources += 'LakeBookChecks','LakeRulesChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

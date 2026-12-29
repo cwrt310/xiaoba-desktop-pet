@@ -40,6 +40,9 @@ internal static class RuntimeChecks
             else if (args[0] == "replies") ReplyChecks.Run();
             else if (args[0] == "backlog") ReplyChecks.CheckBacklog();
             else if (args[0] == "chat") ChatChecks.Run();
+            else if (args[0] == "lakebook") LakeBookChecks.Run();
+            else if (args[0] == "lake-rules") LakeRulesChecks.Run();
+            else if (args[0] == "lake") CheckLake(args.Length == 2 ? args[1] : null);
             else if (args[0] == "interaction") CheckInteraction();
             else if (args[0] == "priority") CheckPriority();
             else if (args[0] == "query") QueryChecks.Run();
@@ -673,6 +676,67 @@ internal static class RuntimeChecks
             list.Items.Cast<HistoryEntry>().Single(x=>x.Id=="002").Unread,"reading offset and new unread preserved");
         panel.Close();
         Require(app.Windows.Count==0,"close releases the only panel");
+    }
+
+    private static void CheckLake(string output)
+    {
+        Require(Profile.Home == Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
+            !Directory.EnumerateFileSystemEntries(Profile.Home).Any(), "private lake profile");
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var sprites = Animation.Load();
+        var panel = new CompanionWindow(new Companion(), sprites["idle"].Frames[0],
+            a=>{}, id=>{}, ids=>{}, lakeMotions:sprites);
+        var root = (Grid)panel.Content;
+        var entry = (TextBox)root.FindName("Input");
+        var action = (Button)root.FindName("LakeAction");
+        var gallery = (System.Windows.Controls.Primitives.UniformGrid)root.FindName("LakeGallery");
+        var help = (CheckBox)root.FindName("LakeHelp");
+        Action<string> click = name => ((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Action<int> step = ticks => { for (int i=0;i<ticks;i++) panel.TickLake(1.0/60); };
+        Action<LakePhase> until = phase => {
+            for (int i=0;i<480 && panel.Game.Phase!=phase;i++) step(1);
+            Require(panel.Game.Phase==phase,"lake reaches " + phase);
+        };
+        Require(panel.Game==null,"no lake on the home page");
+        entry.Text="一起钓鱼"; click("Send");
+        Require(panel.Title.Contains("星湖") && entry.Text=="" && gallery.Children.Count==6 &&
+            panel.Game!=null && !panel.Game.Help,"command opens one game, without auto-reeling");
+        Render(root,620,670,output,"lake");
+        Render(root,474,300,output,"lake-small");
+        Require(action.TranslatePoint(new Point(0,action.ActualHeight),root).Y <= 301 &&
+            action.ActualWidth>=95, "action fits the minimum panel");
+        ((Button)gallery.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(((TextBlock)root.FindName("LakeDetail")).Text.Contains("线索"),"locked book clue");
+        click("LakeAction"); step(24); Render(root,620,670,output,"lake-cast");
+        until(LakePhase.Wait); step(66); Render(root,620,670,output,"lake-wait");
+        until(LakePhase.Bite); step(12); Render(root,620,670,output,"lake-bite");
+        double age=panel.Game.Age;
+        click("LakePause"); step(360);
+        Require(panel.Game.Age==age,"pause keeps the bite");
+        click("LakePause"); click("BackHome"); entry.Text="保留我的草稿"; step(360);
+        click("MessagesTab"); step(180); click("LakeTab");
+        Require(panel.Game.Age==age && entry.Text=="保留我的草稿","other pages freeze time without losing drafts");
+        click("LakeAction"); step(5);
+        Require(panel.Game.Phase==LakePhase.Reel,"hook with a tap");
+        panel.Game.Press(); step(41);
+        Render(root,620,670,output,"lake-reel");
+        panel.Game.Release();
+        help.IsChecked=true;
+        help.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(panel.Game.Help,"voluntary help");
+        until(LakePhase.Landing); step(28); Render(root,620,670,output,"lake-jump");
+        until(LakePhase.Caught); step(12);
+        Require(panel.Game.Saved && panel.Game.Book.Total==1 && new LakeBook().Discovered==1 &&
+            ((TextBlock)root.FindName("LakeCall")).Text.Contains("橘子金鱼"),"first catch persisted and revealed");
+        Render(root,620,670,output,"lake-catch");
+        for (int i=0; i<8 && panel.Game.Book.Discovered<6; i++)
+        {
+            click("LakeAction"); until(LakePhase.Bite); click("LakeAction"); until(LakePhase.Caught);
+        }
+        Require(panel.Game.Book.Discovered==6 && panel.Game.Caught==new LakeBook().Total &&
+            !Messages.HasUnread(),"no duplicate catch or inbox noise");
+        Render(root,620,670,output,"lake-book");
+        panel.Close();
     }
 
     private static void CheckMind(string output)

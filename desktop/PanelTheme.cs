@@ -10,16 +10,16 @@ using System.Windows.Media;
 
 namespace XiaobaDesktop
 {
-    internal enum PanelPage { Home, Messages, Mind }
+    internal enum PanelPage { Home, Messages, Mind, Lake }
 
     // One navigation strip and resource dictionary for the entire window.
     internal static class PanelTheme
     {
-        private static readonly string[] Keys = { "BackHome", "MessagesTab", "Mind" };
-        private static readonly string[] Names = { "陪伴面板", "消息中心", "感知与记忆" };
-        private static readonly string[] Icons = { "companion", "messages", "mind" };
-        private static readonly string[] Inks = { "#3055CE", "#087D77", "#6944C5" };
-        private static readonly string[] Tints = { "#E8F0FF", "#E3F8F5", "#F1EDFF" };
+        private static readonly string[] Keys = { "BackHome", "MessagesTab", "Mind", "LakeTab" };
+        private static readonly string[] Names = { "陪伴面板", "消息中心", "感知与记忆", "一起玩" };
+        private static readonly string[] Icons = { "companion", "messages", "mind", "lake" };
+        private static readonly string[] Inks = { "#3055CE", "#087D77", "#6944C5", "#B55424" };
+        private static readonly string[] Tints = { "#E8F0FF", "#E3F8F5", "#F1EDFF", "#FFF0DF" };
 
         internal static Brush Paint(string hex)
         {
@@ -46,7 +46,7 @@ namespace XiaobaDesktop
             host.Background = Brushes.White;
             host.BorderThickness = new Thickness(0, 0, 0, 1);
             host.BorderBrush = Paint("#DFE6F5");
-            var strip = new UniformGrid { Rows = 1, Margin = new Thickness(9, 8, 9, 8), MaxWidth = 466 };
+            var strip = new UniformGrid { Rows = 1, Margin = new Thickness(9, 8, 9, 8), MaxWidth = 608 };
             host.Child = strip;
             for (int i = 0; i < Keys.Length; i++)
             {
@@ -66,6 +66,7 @@ namespace XiaobaDesktop
             ((ScrollViewer)root.FindName("HomeView")).Visibility = active == PanelPage.Home ? Visibility.Visible : Visibility.Collapsed;
             ((Border)root.FindName("MessageHost")).Visibility = active == PanelPage.Messages ? Visibility.Visible : Visibility.Collapsed;
             ((ScrollViewer)root.FindName("MindView")).Visibility = active == PanelPage.Mind ? Visibility.Visible : Visibility.Collapsed;
+            ((ScrollViewer)root.FindName("LakeView")).Visibility = active == PanelPage.Lake ? Visibility.Visible : Visibility.Collapsed;
             for (int i = 0; i < Keys.Length; i++)
             {
                 var button = (Button)root.FindName(Keys[i]);
@@ -83,9 +84,9 @@ namespace XiaobaDesktop
             }
         }
 
-        internal static void Connect(Window owner, Grid root, Action home, Action messages, Action mind)
+        internal static void Connect(Window owner, Grid root, Action home, Action messages, Action mind, Action lake)
         {
-            var actions = new[] { home, messages, mind };
+            var actions = new[] { home, messages, mind, lake };
             for (int i = 0; i < Keys.Length; i++)
             {
                 var run = actions[i];

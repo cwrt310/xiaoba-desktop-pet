@@ -217,6 +217,13 @@ class DesktopTests(unittest.TestCase):
             self.invoke("--play", action)
             self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
 
+    def test_lake_signal(self):
+        event = self.kernel.CreateEventW(None, False, False, self.channel + "-Lake")
+        self.assertTrue(event)
+        self.addCleanup(self.kernel.CloseHandle, event)
+        subprocess.run([str(self.exe), "--lake"], check=True, timeout=8)
+        self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
+
     def test_companion_signal(self):
         event = self.kernel.CreateEventW(None, False, False, self.channel + "-Companion")
         self.assertTrue(event)

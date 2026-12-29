@@ -7,6 +7,9 @@ namespace XiaobaDesktop
     // The backdrop, the live fish and pointer picking share these room coordinates.
     internal static class RoomFurniture
     {
+        internal const double TendDistance=104;
+        internal const double WaterContact=2.10;
+
         internal static Rect Aquarium(int slot)
         {
             if (slot == 1) return new Rect(433, 9, 126, 60);
@@ -42,6 +45,7 @@ namespace XiaobaDesktop
 
         private Vector Shift(Furnishing item) { return arrangement.Offsets[item]; }
         private double PotX { get { return 397+Shift(Furnishing.Plant).X; } }
+        private bool MirrorTending { get { return PotX < RoomFurniture.TendDistance+56; } }
         private static double XWithin(double x) { return Math.Max(55,Math.Min(545,x)); }
 
         internal double SeatX(string action)
@@ -58,7 +62,7 @@ namespace XiaobaDesktop
                     double side=Math.Max(0,Math.Min(1,(glass.Bottom+Shift(Furnishing.Tank).Y-138)/35));
                     return XWithin(middle+(middle<300 ? 86 : -86)*side);
                 case "light": return XWithin((pendantSlot==0 ? 557 : pendantSlot==1 ? 129 : 292)+Shift(Furnishing.Lamp).X);
-                case "tend": return XWithin(PotX+(PotX<110 ? 54 : -54));
+                case "tend": return PotX+(MirrorTending ? RoomFurniture.TendDistance : -RoomFurniture.TendDistance);
                 case "rugrest": return 292+Shift(Furnishing.Rug).X;
                 case "rain": return 281;
                 case "fishing": return 345;

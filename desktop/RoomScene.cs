@@ -17,10 +17,6 @@ namespace XiaobaDesktop
         private readonly Viewbox bowl;
         private readonly RoomWeather weather = new RoomWeather();
         private readonly RoomBloom flowers = new RoomBloom();
-        private int growth;
-        private double preview;
-        internal bool Watering { get { return flowers.Active; } }
-        internal int FlowerStage { get { return Math.Min(3,growth+(preview>0 ? 1 : 0)); } }
         private readonly RoomBed bed = new RoomBed();
         private readonly Ellipse shadow = new Ellipse { Width=86, Height=13, Fill=PanelTheme.Paint("#48342257") };
         private readonly RoomFeedback effects = new RoomFeedback();
@@ -166,21 +162,6 @@ namespace XiaobaDesktop
             effects.Earn(count,reward);
         }
 
-        internal void SetGrowth(int days)
-        {
-            if (growth!=days) preview=0;
-            growth=days;
-            flowers.Configure(Period,FlowerStage);
-        }
-
-        internal void Water()
-        {
-            flowers.Water();
-            preview=15;
-            flowers.Configure(Period,FlowerStage);
-            effects.Say(growth==3 ? "花儿喝饱啦" : "提前看看长大后的样子  ·  15 秒");
-        }
-
         private bool Waving { get { return activity=="waving" || activity=="greet"; } }
         private double Duration
         {
@@ -197,6 +178,8 @@ namespace XiaobaDesktop
 
         private void RequestAction(string name,bool restart=false)
         {
+            // Cancel before scrubbing through an outro, not when the next walk begins.
+            if (name!="tend") waterPending=false;
             if (name=="pat")
             {
                 Pats=(activity=="pat" || queued=="pat") ? Pats+1 : 1;
@@ -230,6 +213,8 @@ namespace XiaobaDesktop
         private void BeginAction(string name)
         {
             queued=null;
+            if (name!="tend") waterPending=false;
+            if (name=="play") EndFlowerPreview();
             firstVisit=null;
             JustFinished=null;
             if (name=="play")
@@ -260,12 +245,15 @@ namespace XiaobaDesktop
             DrawPet();
         }
 
+        internal void AdvanceEffects(double dt)
+        {
+            effects.Advance(dt);
+            AdvanceFlowers(dt);
+        }
+
         internal void Advance(double seconds,double? wallSeconds=null)
         {
-            double dt=wallSeconds ?? seconds;
-            effects.Advance(dt);
-            flowers.Advance(dt);
-            if (preview>0 && (preview-=dt)<=0) flowers.Configure(Period,FlowerStage);
+            AdvanceEffects(wallSeconds ?? seconds);
             elapsed+=seconds;
             fishTime+=seconds;
             if (fishTime>=.05) { weather.Advance(fishTime); tank.Advance(fishTime); fishTime=0; }
@@ -295,6 +283,8 @@ namespace XiaobaDesktop
                     return;
                 }
             }
+            if (waterPending && activity=="tend" && elapsed-walk>=RoomFurniture.WaterContact)
+                WaterReachedPot();
             if (Resting)
             {
                 if ((automatic || dayPlan.Pending) && elapsed>=rest) { NextGesture(); return; }
@@ -326,7 +316,7 @@ namespace XiaobaDesktop
             }
             if (!animate)
             {
-                bool mirror=activity=="tend" && PotX<110;
+                bool mirror=activity=="tend" && MirrorTending;
                 if (mirror!=(pose.RenderTransform is ScaleTransform))
                     pose.RenderTransform=mirror ? (Transform)new ScaleTransform(-1,1,50,54) : Transform.Identity;
                 pose.SetFrame(activity,elapsed-walk,DressedIdle());
@@ -400,7 +390,7 @@ namespace XiaobaDesktop
         internal void Hint(string key)
         {
             hint=key=="play" ? "小星星  ·  和我传星" : key=="come" ? "地毯  ·  叫我过来" :
-                key=="water" ? "窗边花  ·  浇点水" : key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
+                key=="water" ? "窗边花  ·  浇花" : key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
                 key=="light" ? "吊灯  ·  看看灯光" : key=="garden" ? "鱼缸  ·  看看小鱼" : key=="tea" ? "热茶  ·  喝一口" :
                 key=="rain" ? "窗边  ·  听雨" : key=="waving" ? "窗边  ·  挥挥手" : key=="pat" ? "摸摸头" : null;
             if (until<=clock) Show(hint);

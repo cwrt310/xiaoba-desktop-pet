@@ -147,6 +147,7 @@ namespace XiaobaDesktop
             Part<Button>("RoomLog").IsEnabled=!editingRoom;
             Part<Button>("RoomDecor").IsEnabled=!editingRoom && !RoomData.Unavailable && !roomStyle.Unavailable;
             SetLayoutPage();
+            RefreshFlowerPreview();
             if (editingRoom)
             {
                 Part<TextBox>("RoomName").Focus();
@@ -235,9 +236,13 @@ namespace XiaobaDesktop
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
             if (key=="play") { StartToss(); return; }
             EndToss();
-            if (key=="water") { interior.Water(); key="tend"; }
             if (key=="garden") { OpenGarden(); return; }
-            interior.Act(key);
+            if (key=="water")
+            {
+                interior.Water();
+                if (!floating) Part<Viewbox>("RoomFrame").BringIntoView();
+            }
+            else interior.Act(key);
             UpdateRoom(DateTime.UtcNow,key=="pat" || key=="tea" ? key : null);
         }
 
@@ -250,6 +255,14 @@ namespace XiaobaDesktop
         private void UpdateRoom(DateTime utc,string action=null)
         {
             if (current!=PanelPage.Room || interior==null) return;
+            // The regular panel heartbeat also runs while animation is paused.
+            // Let the preview expire in an unfocused window without moving the pet.
+            if ((!roomLive || interior.DraggingFurniture) && effectTimer.IsRunning &&
+                (interior.PreviewSeconds>0 || interior.Watering))
+            {
+                interior.AdvanceEffects(effectTimer.Elapsed.TotalSeconds);
+                effectTimer.Restart();
+            }
             var date=utc.ToLocalTime();
             var data=RoomData;
             int oldStars=data.Stars, oldLevel=data.Level, oldDays=data.TotalDays;
@@ -307,7 +320,6 @@ namespace XiaobaDesktop
             var day=data.Days.FirstOrDefault(d=>d.Date==date.Date);
             if (day==lastDay && day!=null) return;
             lastDay=day;
-            Label("RoomGrowth","窗边花 · "+FlowerNames[data.Growth]+"   "+data.Growth+"/3 天");
             Label("RoomStars","★  "+data.Stars+"  星光");
             int next=data.NextLevelAt;
             Label("RoomNext",next==0 ? "三件装饰都已点亮" : "再收集 "+(next-data.Stars)+" 颗，点亮"+Rewards[data.Level]);
@@ -333,6 +345,7 @@ namespace XiaobaDesktop
         private void UpdateRoomLine()
         {
             RefreshChapter();
+            RefreshFlowerPreview();
             if (interior.Playing) { DrawTossInfo(); return; }
             string key=interior.Walking ? "to-"+interior.Activity : interior.Activity;
             if (key=="pat" && interior.Pats>1) key="again";
@@ -342,6 +355,8 @@ namespace XiaobaDesktop
                 interior.JustFinished=="study" ? "read" :
                 interior.JustFinished=="nap" ? "awake" :
                 room!=null && room.TotalDays>1 ? "return"+interior.Period : "idle";
+            if (interior.WaterPending) key="fetch-can";
+            else if (key=="tend" && interior.PreviewSeconds>0) key="bloom"+interior.FlowerStage;
             if (key==roomPhrase) return;
             roomPhrase=key;
             string text=key=="pat" ? "再摸一下嘛，我把头低一点。" :
@@ -350,6 +365,10 @@ namespace XiaobaDesktop
                 key=="waving" ? "嗨！从这里也能看见你呀。" :
                 key=="to-watchfish" ? "我去鱼缸边看看，谁先游过来？" :
                 key=="watchfish" ? "瞧，小鱼又吐了一串泡泡。" :
+                key=="fetch-can" ? "我去给窗边花浇点水。" :
+                key=="bloom1" ? "看，叶子中间冒出了小花苞！" :
+                key=="bloom2" ? "第一朵粉色的花开啦！" :
+                key=="bloom3" ? "两朵橘色的小花也开了！" :
                 key=="to-tend" ? "让我看看那盆花。" :
                 key=="tend" ? "慢慢浇，让每一片叶子都喝到水。" :
                 key=="to-light" ? "我想站在灯光下面。" :

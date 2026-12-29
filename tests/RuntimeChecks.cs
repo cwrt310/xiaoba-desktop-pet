@@ -985,10 +985,50 @@ internal static class RuntimeChecks
         Require(scene.FlowerStage==2 && scene.Hit(new Point(391,186))=="water","plant hit area and past growth");
         int before=new RoomJournal().Stars;
         click("RoomWater"); scene.Advance(.64);
-        Require(scene.FlowerStage==3 && scene.Watering && new RoomJournal().Stars==before,"watering previews the bloom");
+        Require(scene.FlowerStage==2 && scene.WaterPending && !scene.Watering,"no bloom before water reaches the pot");
+        for(int i=0;i<150 && scene.WaterPending;i++) scene.Advance(.05);
+        Require(scene.Activity=="tend" && scene.FlowerStage==3 && scene.Watering && scene.PreviewSeconds==15 &&
+            new RoomJournal().Stars==before,"watering previews the bloom");
+        scene.Advance(1.65);
+        panel.Refresh(now);
+        var badge=(Border)root.FindName("FlowerPreview");
+        Require(badge.Visibility==Visibility.Visible && ((TextBlock)root.FindName("PreviewStages")).Text=="初开 → 盛开" &&
+            ((TextBlock)root.FindName("RoomGrowth")).Text.Contains("初开") &&
+            ((TextBlock)root.FindName("FlowerCountdown")).Text=="14 秒","flower preview and saved stage stay distinct");
         Render(root,620,670,output,"room-water");
+        var guide=(ToolTip)((TextBlock)root.FindName("RoomGrowth")).ToolTip;
+        Render((FrameworkElement)guide.Content,350,215,output,"flower-guide");
+        click("RoomFloat");
+        for (int i=0;i<3;i++)
+        {
+            int width=(int)panel.Width;
+            Render(root,width,(int)panel.Height,output,"flower-float-"+width);
+            var frame=(Viewbox)root.FindName("RoomFrame");
+            var shelf=scene.TranslatePoint(new Point(152,47),root);
+            Require(badge.TranslatePoint(new Point(),root).X>shelf.X && badge.ActualWidth<frame.ActualWidth,
+                "floating preview leaves the star reachable");
+            click("FloatSize");
+        }
+        click("FloatExpand");
+        click("RoomLog");
+        Require(badge.Visibility!=Visibility.Visible,"no preview over the diary");
+        click("RoomLog");
+        Require(badge.Visibility==Visibility.Visible,"preview visible on return");
+        click("RoomTimes");
+        panel.Refresh(now);
+        Require(badge.Visibility!=Visibility.Visible,"no overlapping timer and flower badges");
+        click("RoomChoiceClose");
         scene.Advance(.1,15);
-        Require(scene.FlowerStage==2 && !scene.Watering,"watering preview expires without extra credit");
+        scene.Advance(.8);
+        panel.Refresh(now);
+        Require(scene.FlowerStage==2 && !scene.Watering && badge.Visibility!=Visibility.Visible &&
+            new RoomJournal().Stars==before,"watering preview expires without extra credit");
+        scene.Advance(5);
+        click("RoomWater"); scene.Advance(2.5); panel.Refresh(now);
+        Require(badge.Visibility==Visibility.Visible,"watering can be repeated");
+        click("EndFlowerPreview");
+        Require(scene.FlowerStage==2 && badge.Visibility!=Visibility.Visible &&
+            ((Button)root.FindName("RoomWater")).IsEnabled,"close preview immediately");
         click("RoomTimes");
         Render(root,620,670,output,"room-options");
         click("RoomChoice1");

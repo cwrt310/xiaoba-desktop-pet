@@ -171,6 +171,11 @@ namespace XiaobaDesktop
             if (interior!=null && interior.CancelFurniture()) return true;
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
             else if (interior.Playing) EndToss();
+            else if (!readingDiary && interior.PreviewSeconds>0)
+            {
+                interior.EndFlowerPreview();
+                RefreshFlowerPreview();
+            }
             else if (floating) ExpandRoom();
             else if (readingDiary && albumOpen) HideAlbum();
             else if (readingDiary) ShowDiary();

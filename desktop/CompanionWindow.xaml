@@ -52,6 +52,22 @@
       <Grid x:Name="RoomStage" MaxHeight="350">
         <Viewbox x:Name="RoomFrame" Stretch="Uniform" ToolTipService.IsEnabled="False"
                  AutomationProperties.Name="小巴的小屋，传星时按空格接星星，按 Esc 结束"/>
+        <Border x:Name="FlowerPreview" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Background="#F4154647" BorderBrush="#85DCFFF3" BorderThickness="1" CornerRadius="17"
+                Margin="2,7,2,0" Padding="11,3,4,3">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="窗边花预览" Foreground="#BCF4DC" FontSize="13" VerticalAlignment="Center"/>
+            <TextBlock x:Name="PreviewStages" FontSize="14" Foreground="White" FontWeight="SemiBold"
+                       Margin="9,0,8,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            <Border CornerRadius="10" Background="#E5FFF5" Padding="6,2" VerticalAlignment="Center">
+              <TextBlock x:Name="FlowerCountdown" TextAlignment="Center" MinWidth="27" Foreground="#155D53" FontSize="12"/>
+            </Border>
+            <Button x:Name="EndFlowerPreview" ToolTip="结束预览，恢复当前花期  Esc" AutomationProperties.Name="结束窗边花预览"
+                    Background="Transparent" Margin="2,0,0,0" Padding="7">
+              <Path Stroke="#E2FFF6" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0,0 L9,9 M9,0 L0,9"/>
+            </Button>
+          </StackPanel>
+        </Border>
         <Border x:Name="RoomGameBar" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Margin="3,6,3,0" Padding="10,5,5,5" CornerRadius="15" Background="#F21E294A">
           <StackPanel Orientation="Horizontal">
@@ -136,15 +152,15 @@
               </Button>
               <Button x:Name="RoomClock" DockPanel.Dock="Right" Padding="9,3" Foreground="#0B6865" Background="#E0F6F2"/>
               <Button x:Name="RoomWater" DockPanel.Dock="Left" Padding="7,3" Foreground="#256F74" Background="#E4F6F3"
-                      ToolTip="浇水，提前看看下一阶段的花" AutomationProperties.Name="浇水">
+                      ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="给窗边花浇水">
                 <StackPanel Orientation="Horizontal">
                   <Path Margin="0,0,5,0" Stroke="#29807A" StrokeThickness="1.35" Fill="#94D8D3" StrokeLineJoin="Round"
                         VerticalAlignment="Center" Data="M6,1 C5,4 1,7 1,10 A5,5 0 1 0 11,10 C11,7 7,4 6,1 Z M4,10 L5,12"/>
-                  <TextBlock Text="浇水"/>
+                  <TextBlock Text="浇花"/>
                 </StackPanel>
               </Button>
               <TextBlock x:Name="RoomGrowth" Margin="9,0,6,0" Foreground="#3F6075" VerticalAlignment="Center"
-                         TextTrimming="CharacterEllipsis" FontSize="13" ToolTip="每天完成专注再回小屋，窗边花就会长大一点。隔天不来不会枯萎。"/>
+                         TextTrimming="CharacterEllipsis" FontSize="13" ToolTipService.InitialShowDelay="180" ToolTipService.ShowDuration="18000"/>
             </DockPanel>
             <Border Height="1" Background="#ECF0F9" Margin="0,0,0,8"/>
             <DockPanel>

@@ -2,7 +2,7 @@
 
 [**English**](README.md) · **中文**
 
-**[下载 Windows 2.0 预览版 v2.0.0-preview.7（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
+**[下载 Windows 2.0 预览版 v2.0.0-preview.8（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.8/Xiaoba-v2.0.0-preview.8-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.8/Xiaoba-v2.0.0-preview.8-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 **[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
@@ -100,7 +100,7 @@
 
 ![带有专注计时器的悬浮小屋](docs/room-float.png) ![专注结束后，可休息或再来一轮](docs/room-done-small.png)
 
-**一起养开窗边的花。** 完成一轮专注，当天回小屋看看，累计三天就能盛开。之前的小屋专注日也算，隔几天没来也不会掉进度。点[花盆或「浇水」](docs/room-water.png)，可以提前看 15 秒下一阶段的样子。
+**和小巴一起养花。** 完成一轮专注，当天回小屋看看，累计三天就能盛开。之前的小屋专注日也算，隔几天没来也不会掉进度。点[花盆或「浇花」](docs/room-water.png)。等水落进花盆，窗边花会预览下一阶段 15 秒，点 **×** 或按 **Esc** 可提前收起。鼠标停在花期进度上，可以并排看四个阶段。浇花不增加专注天数。[看 16 秒演示，小巴放下茶杯，走到窗边浇花](docs/xiaoba-water.mp4)。
 
 点窗户，小巴会慢慢挥手。点床，她会走过去[盖好星星被](docs/room-bed.png)。再摸摸头，爱心就会冒出来。窗外的小船也会随水波轻轻晃动，夜晚偶尔能看见流星。
 
@@ -250,7 +250,7 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.7`。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.8`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
 3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 

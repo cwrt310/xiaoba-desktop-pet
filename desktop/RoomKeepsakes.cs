@@ -81,9 +81,11 @@ namespace XiaobaDesktop
                 PetActivity.VisitHead(activity,t,out angle,out drop,out sink);
                 var head=Matrix.Identity;
                 head.RotateAt(angle,50,46);
+                head.Translate(0,drop+sink);
+                if (activity=="tend") head.Append(PetActivity.TendingPose(t));
                 var pin=head.Transform(new Point(x,y));
-                x=pin.X; y=pin.Y+drop+sink; tilt+=angle;
-                if (activity=="tend" && PotX<110) { x=100-x; tilt=-tilt; }
+                x=pin.X; y=pin.Y; tilt+=Math.Atan2(head.M12,head.M11)*180/Math.PI;
+                if (activity=="tend" && MirrorTending) { x=100-x; tilt=-tilt; }
             }
             else if (activity=="study" || activity=="tea")
             {

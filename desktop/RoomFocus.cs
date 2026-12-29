@@ -40,6 +40,7 @@ namespace XiaobaDesktop
                 });
             }
             ClickOn("RoomWater",delegate { Interact("water"); });
+            ClickOn("EndFlowerPreview",delegate { interior.EndFlowerPreview(); UpdateRoomLine(); });
         }
 
         internal bool CanShowRoomResult(TimerResult result,DateTime utc)
@@ -85,6 +86,7 @@ namespace XiaobaDesktop
             ShowPart("RoomPrompt",false);
             RefreshPlacementEnabled();
             TossMenu(false);
+            if (interior!=null) RefreshFlowerPreview();
         }
 
         private void ChooseTime(string command)
@@ -165,6 +167,7 @@ namespace XiaobaDesktop
             ShowPart("RoomPrompt",true);
             RefreshPlacementEnabled();
             TossMenu(true);
+            RefreshFlowerPreview();
             if (timerMenu!=TimerMenu.Result && !floating)
                 Part<Border>("RoomPrompt").BringIntoView();
         }

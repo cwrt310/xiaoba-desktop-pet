@@ -4,13 +4,46 @@ using System.Windows.Media;
 
 namespace XiaobaDesktop
 {
-    // The pot and large leaves are already in RoomArt. Only the flowers
-    // and the short watering sequence need a separate drawing layer.
+    // RoomArt owns the pot and foliage. The four shoots start just behind
+    // its foreground leaves, in the same coordinates as the pot.
     internal sealed class RoomBloom : FrameworkElement
     {
+        private sealed class Shoot
+        {
+            internal readonly Point Root, Bend, Tip;
+            internal readonly double Size, Tilt, Delay;
+            internal readonly int OpensAt;
+            internal double From, Phase;
+
+            internal Shoot(double x, double y, double cx, double cy, double tx, double ty,
+                           double size, double tilt, double delay, int opensAt)
+            {
+                Root = new Point(x,y);
+                Bend = new Point(cx,cy);
+                Tip = new Point(tx,ty);
+                Size = size;
+                Tilt = tilt;
+                Delay = delay;
+                OpensAt = opensAt;
+            }
+
+            // Continuous from leaf (0) through bud (1) to open flower (2).
+            internal double At(int growth) { return growth == 0 ? 0 : growth < OpensAt ? 1 : 2; }
+        }
+
+        private readonly Shoot[] shoots = {
+            new Shoot(385,178.3,386,164,376,157,.79,-32,.43,4), // stays in bud
+            new Shoot(401,185,404,176,401,168,1.12,9,0,2),
+            new Shoot(388,195,385,186,378,183,.94,-22,.15,3),
+            new Shoot(411.4,199,412,193,416,189,.86,25,.36,3)
+        };
+        private const double WaterTime = 2.95, ReturnTime = .72;
         private int lighting = -1, stage;
         private double elapsed;
-        private Drawing stems, bud, rose, peach, drop, glint;
+        private bool returning;
+        private Drawing sprout, bud, rosePetal, peachPetal, pollen, rose, peach, drop, glint;
+        private Pen stem, vein, ripple;
+        private Brush glow;
         internal bool Active { get; private set; }
 
         internal RoomBloom()
@@ -22,28 +55,62 @@ namespace XiaobaDesktop
 
         internal void Configure(int period, int growth)
         {
+            growth = Math.Max(0,Math.Min(3,growth));
             if (lighting == period && stage == growth) return;
             if (lighting != period)
             {
                 lighting = period;
                 MakeDrawings();
             }
-            stage = growth;
+            if (stage != growth)
+            {
+                stage = growth;
+                Active = false;
+                foreach (var s in shoots) s.Phase = s.At(stage);
+            }
             InvalidateVisual();
         }
 
-        internal void Water()
+        internal void Water(int nextStage) { Begin(nextStage,false); }
+        internal void Revert(int realStage) { Begin(realStage,true); }
+
+        private void Begin(int target, bool undo)
         {
+            stage = Math.Max(0,Math.Min(3,target));
+            returning = undo;
             elapsed = 0;
-            Active = true;
+            Active = !undo; // A fully grown plant still responds to water.
+            foreach (var s in shoots)
+            {
+                s.From = s.Phase;
+                if (s.From != s.At(stage)) Active = true;
+            }
             InvalidateVisual();
+        }
+
+        private static double Ease(double t)
+        {
+            return t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
+        }
+
+        private static double Pulse(double t)
+        {
+            return t <= 0 || t >= 1 ? 0 : Math.Sin(Math.PI*t);
         }
 
         internal void Advance(double dt)
         {
             if (!Active || !(dt > 0) || double.IsInfinity(dt)) return;
             elapsed += dt;
-            Active = elapsed < 2;
+            Active = elapsed < (returning ? ReturnTime : WaterTime);
+            foreach (var s in shoots)
+            {
+                // Fold back in reverse order, starting at the youngest shoot.
+                double t = returning ? (elapsed - (.43-s.Delay)*.32)/.57
+                                     : (elapsed - .09 - s.Delay)/1.06;
+                double target = s.At(stage);
+                s.Phase = !Active || t >= 1 ? target : s.From + (target-s.From)*Ease(t);
+            }
             InvalidateVisual();
         }
 
@@ -72,38 +139,61 @@ namespace XiaobaDesktop
             return group;
         }
 
-        private Drawing Flower(bool pink)
+        private Drawing Petal(bool pink)
         {
             return Draw(delegate(DrawingContext d) {
-                var petals = Geometry.Parse("M-4.9,-6.8 C-6.4,-11.3 -3,-14.6 0,-11.6 C3.6,-14.2 6.1,-11.3 4.9,-6.8 " +
-                    "C8.8,-9.6 12.9,-7.3 11,-3.6 C14.6,-1 12.7,2.3 8,2.6 C11.8,5.4 10.9,10 6.8,9.3 " +
-                    "C5.4,13.6 1.7,12.8 0,8.4 C-1.5,12.9 -6.2,13.5 -6.8,9.3 C-11.3,9.4 -11.6,5.6 -8,2.6 " +
-                    "C-12.7,2.6 -14.7,-1.7 -11,-3.6 C-12.4,-7.8 -8.9,-9.3 -4.9,-6.8Z");
-                var edge = new Pen(Ink(pink ? "A54665" : "B4574C"), 1.35) { LineJoin = PenLineJoin.Round };
-                d.DrawGeometry(pink ? Fade("FFF2E6","FF7196") : Fade("FFFFE7","FFAD72"), edge, petals);
-                d.DrawGeometry(Ink(pink ? "F46A88" : "F18A54"), null, Geometry.Parse(
-                    "M-5,-7 Q-4,-4 -1,-3 L2,-3 Q3,-6 5,-7 Q4,-5 3,-2 L3,1 Q6,1 8,2.6 Q5,2 3,3 " +
-                    "L1,4 Q1,7 0,8.5 Q0,6 -2,4 L-4,2 Q-7,3 -8,2.6 Q-5,2 -4,0 L-3,-2Z"));
-                d.DrawGeometry(null, new Pen(Ink("FFFCEE"),1.3), Geometry.Parse(
-                    "M-3.7,-8 Q-4,-12 -1,-11 M-9.7,-4 Q-10,-7 -6.8,-6.3 M6,-5.8 Q9,-7.4 9.6,-5"));
-                d.DrawEllipse(Fade("FFEB79","FFA42D"), new Pen(Ink("C36B3B"),1.05), new Point(0,0), 4, 3.8);
-                d.DrawEllipse(Ink("FFF9D0"), null, new Point(-1,-1.4), 1.5, .9);
-                d.DrawEllipse(Ink("FFF9D0"), null, new Point(1.7,-.3), .6, .6);
+                var shape = Geometry.Parse("M0,1 C-2,0 -6,-4 -5.8,-8 C-5.6,-12 -2.8,-14 0,-11.4 " +
+                    "C3,-14 6,-11.8 5.8,-8 C5.7,-4 2,0 0,1Z");
+                var edge = new Pen(Ink(pink ? "AE4B68" : "BA614E"),1.08) { LineJoin = PenLineJoin.Round };
+                d.DrawGeometry(pink ? Fade("FFF2E6","FF608A") : Fade("FFFFE7","FF994F"),edge,shape);
+                d.DrawGeometry(Ink(pink ? "F46188" : "F38646"),null,Geometry.Parse(
+                    "M-3,-3 Q-2,-4 -2,-7 Q-1,-5 0,-5 Q1,-5 2,-8 Q2,-5 3,-3 L0,0Z"));
+                d.DrawGeometry(null,new Pen(Ink("FFFCEE"),1.3),Geometry.Parse("M-4,-8 Q-4,-11 -1.6,-10.8"));
             });
+        }
+
+        private static readonly double[] Angles = { -144,144,-72,72,0 };
+
+        // The outside pair peel away first. Use the same artwork for the
+        // final cached flower, so the last frame is also the resting pose.
+        private void OpenFlower(DrawingContext d, Drawing petal, double open)
+        {
+            for (int i=0; i<Angles.Length; i++)
+            {
+                double spread = Ease((open-.045*i)/.82);
+                double length = .48 + .52*spread;
+                Place(d,petal,0,0,length,Angles[i]*(.21+.79*spread));
+            }
+            double center = Ease((open-.4)/.5);
+            if (center > 0) Place(d,pollen,0,0,center,0);
+        }
+
+        private Pen Stroke(string hex, double width)
+        {
+            var line = new Pen(Ink(hex),width) { StartLineCap=PenLineCap.Round, EndLineCap=PenLineCap.Round };
+            line.Freeze();
+            return line;
         }
 
         private void MakeDrawings()
         {
-            rose = Flower(true);
-            peach = Flower(false);
-            stems = Draw(delegate(DrawingContext d) {
-                // End each shoot at the contour of a foreground leaf.
-                var stalks = Geometry.Parse("M401,185 Q404,176 401,168 M388,195 Q385,186 378,183 " +
-                    "M411.4,199 Q412,193 416,189 M385,178.3 Q386,164 376,157");
-                d.DrawGeometry(null, new Pen(Ink("31776B"),3), stalks);
-                d.DrawGeometry(null, new Pen(Ink("94D481"),1), stalks);
-                d.DrawGeometry(null, new Pen(Ink("327878"),1), Geometry.Parse(
-                    "M399,182.6 Q401,184.5 402,187 M386,193.3 L389.8,196.5 M411,196 L411.4,201 M383,178.2 L387,178.5"));
+            stem = Stroke("31776B",3);
+            vein = Stroke("A2DD80",1.15);
+            ripple = Stroke("D3FAFF",1.35);
+            glow = new RadialGradientBrush(Color.FromArgb(158,255,238,136),Color.FromArgb(0,255,222,103));
+            glow.Freeze();
+            rosePetal = Petal(true);
+            peachPetal = Petal(false);
+            pollen = Draw(delegate(DrawingContext d) {
+                d.DrawEllipse(Fade("FFEB79","FFA42D"),new Pen(Ink("B56634"),1.05),new Point(0,0),4.1,3.9);
+                d.DrawEllipse(Ink("FFF9D0"),null,new Point(-1,-1.4),1.5,.9);
+                d.DrawEllipse(Ink("FFF9D0"),null,new Point(1.7,-.3),.6,.6);
+            });
+            rose = Draw(delegate(DrawingContext d) { OpenFlower(d,rosePetal,1); });
+            peach = Draw(delegate(DrawingContext d) { OpenFlower(d,peachPetal,1); });
+            sprout = Draw(delegate(DrawingContext d) {
+                d.DrawGeometry(Fade("CDEC81","59BB7E"),new Pen(Ink("31776B"),1),Geometry.Parse(
+                    "M0,0 Q-4,.4 -5,-4 Q-1,-4 0,-1 Q1,-4 5,-3.7 Q4,.2 0,0Z"));
             });
             bud = Draw(delegate(DrawingContext d) {
                 d.DrawGeometry(Fade("FFDCC9","FA6280"), new Pen(Ink("A2465B"),1.2),
@@ -119,7 +209,8 @@ namespace XiaobaDesktop
                 d.DrawEllipse(Brushes.White, null, new Point(-1.25,.55), .85, 1.4);
             });
             glint = Draw(delegate(DrawingContext d) {
-                d.DrawGeometry(Brushes.LightYellow, null, Geometry.Parse(
+                d.DrawEllipse(glow,null,new Point(),1.6,1.6);
+                d.DrawGeometry(Brushes.LightYellow,new Pen(Brushes.Goldenrod,.09),Geometry.Parse(
                     "M0,-1 Q.12,-.12 .82,0 Q.12,.12 0,1 Q-.12,.12 -.82,0 Q-.12,-.12 0,-1Z"));
             });
         }
@@ -135,53 +226,117 @@ namespace XiaobaDesktop
             d.Pop();
         }
 
-        private void Head(DrawingContext d, Drawing flower, double x, double y, double size, double tilt, double impact)
+        private void Grow(DrawingContext d, Shoot s)
         {
-            double t = elapsed - impact;
-            double nod = Active && t > 0 ? Math.Sin(t*14)*Math.Exp(-t*3.6) : 0;
-            Place(d,flower,x,y+nod*2.5,size,tilt+nod*8);
-        }
+            if (s.Phase <= 0) return;
+            double age = Active && !returning ? Math.Max(0,elapsed-s.Delay) : 0;
+            double motion = Ease(age/.3)*(1-Ease((age-1.15)/1.28));
+            double sway = Math.Sin(7.5*age)*motion;
+            double nod = Math.Sin(10*age)*motion;
 
-        private void Sprinkle(DrawingContext d, double x, double y, double delay, double size)
-        {
-            double t = (elapsed-delay)/.5;
-            if (t <= 0) return;
-            if (t < 1)
+            // Grow along the actual curve. Both control point and endpoint
+            // follow the breeze, keeping the head attached as the stem bends.
+            double length = Ease(s.Phase/.8);
+            Point bend = s.Root+(s.Bend-s.Root)*length;
+            Point tip = bend+((s.Bend+(s.Tip-s.Bend)*length)-bend)*length;
+            bend.Offset(.95*sway*length,0);
+            tip.Offset(2.8*sway*length,2.1*nod*length);
+            var stalk = new StreamGeometry();
+            using (var path = stalk.Open())
             {
-                double drift = x > 415 ? -6 : 8;
-                Place(d,drop,x+drift*(1-t),y-43*(1-t*t),size*Math.Min(1,t*5),drift*1.25);
+                path.BeginFigure(s.Root,false,false);
+                path.QuadraticBezierTo(bend,tip,true,true);
+            }
+            stalk.Freeze();
+            if (s.Phase < .22) d.PushOpacity(Ease(s.Phase/.22));
+            d.DrawGeometry(null,stem,stalk);
+            d.DrawGeometry(null,vein,stalk);
+            Place(d,sprout,s.Root.X,s.Root.Y,s.Size*Ease(s.Phase/.43),s.Tilt+5*sway);
+            if (s.Phase < .22) d.Pop();
+
+            double open = Math.Max(0,s.Phase-1);
+            double size = s.Size*Ease(s.Phase)*(1+.12*Pulse((age-.4)/1.1));
+            double tilt = s.Tilt+11*sway;
+            if (open < .46)
+            {
+                // Swell before parting, then let the sepals tuck underneath.
+                double swell = returning ? 1 : 1+.20*Pulse((s.Phase-.52)/.48)+.32*Pulse(open/.46);
+                Place(d,bud,tip.X,tip.Y,size*swell*(1-Ease((open-.22)/.24)),tilt);
+            }
+            if (open <= .1) return;
+            bool pink = s.OpensAt == 2;
+            if (open >= 1)
+            {
+                Place(d,pink ? rose : peach,tip.X,tip.Y,size,tilt);
                 return;
             }
-            t -= 1;
-            if (t < .6)
+            double spread = (open-.1)/.9;
+            double scale = returning ? size : size*(1+.22*Pulse((spread-.38)/.62));
+            var m = Matrix.Identity;
+            m.Scale(scale,scale);
+            m.Rotate(tilt);
+            m.Translate(tip.X,tip.Y);
+            d.PushTransform(new MatrixTransform(m));
+            if (spread < .22) d.PushOpacity(Ease(spread/.22));
+            OpenFlower(d,pink ? rosePetal : peachPetal,spread);
+            if (spread < .22) d.Pop();
+            d.Pop();
+        }
+
+        // The stream itself belongs to the watering can. These short arcs
+        // start at its landing point on the soil and stay inside the pot rim.
+        private void Splash(DrawingContext d)
+        {
+            for (int i=0; i<7; i++)
             {
-                double r = t/.6;
-                for (int side = -1; side <= 1; side += 2)
-                    Place(d,drop,x+side*9*r,y-31*r*(1-r),(.54-.54*r)*size,side*55);
+                double t = (elapsed-i*.396)/.56;
+                if (t <= 0 || t >= 1) continue;
+                double r = 1-(1-t)*(1-t);
+                d.PushOpacity(.86*(1-t));
+                d.DrawEllipse(null,ripple,new Point(397,216),1+18*r,.6+2.3*r);
+                d.Pop();
+                for (int side=-1; side<=1; side+=2)
+                {
+                    bool high = (i%2 == 0) == (side > 0);
+                    double x = 397+side*(high ? 16 : 11)*t;
+                    double y = 216-(high ? 55 : 33)*t*(1-t);
+                    Place(d,drop,x,y,(high ? .57 : .44)*Pulse(t),side*(22+128*t));
+                }
             }
-            if (t < 1.5)
-                Place(d,glint,x-2,y-10*t,6*size*Math.Sin(t*Math.PI/1.5),0);
+        }
+
+        private void Shine(DrawingContext d, double x, double y, double delay, double size)
+        {
+            double t = (elapsed-delay)/.74;
+            if (t <= 0 || t >= 1) return;
+            Place(d,glint,x+2*t,y-8*t,size*Pulse(t),22*t-11);
         }
 
         protected override void OnRender(DrawingContext d)
         {
             if (lighting < 0) return;
-            if (stage > 0)
+            bool wet = Active && !returning;
+            if (wet)
             {
-                d.DrawDrawing(stems);
-                Head(d,bud,376,157,.76,-32,.72);
-                Head(d,stage >= 2 ? rose : bud,401,168,1.05,9,.5);
-                Head(d,stage >= 3 ? peach : bud,378,183,.85,-22,.61);
-                Head(d,stage >= 3 ? peach : bud,416,189,.76,25,.82);
+                Splash(d);
+                double t = elapsed/2.1;
+                if (t < 1)
+                {
+                    d.PushOpacity(Pulse(t));
+                    d.DrawEllipse(glow,null,new Point(397,212-47*Ease(t*1.6)),36,26);
+                    d.Pop();
+                }
             }
-            if (!Active) return;
-            Sprinkle(d,401,165,0,1);
-            Sprinkle(d,378,179,.11,.92);
-            Sprinkle(d,stage == 0 ? 393 : 376,155,.22,.7);
-            Sprinkle(d,416,186,.32,.95);
-            Sprinkle(d,391,196,.46,.83);
-            Sprinkle(d,421,164,.61,.87);
-            Sprinkle(d,367,193,.74,.8);
+            foreach (var s in shoots) Grow(d,s);
+            if (!wet) return;
+            Shine(d,387,207,.13,4);
+            Shine(d,403,194,.42,4.8);
+            Shine(d,383,171,.78,6.2);
+            Shine(d,412,156,.95,7.4);
+            Shine(d,364,186,1.21,5.6);
+            Shine(d,426,180,1.46,6.8);
+            Shine(d,388,155,1.83,5.4);
+            Shine(d,409,170,2.11,4.2);
         }
     }
 }

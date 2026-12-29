@@ -2,7 +2,7 @@
 
 **English** · [**中文**](README.zh-CN.md)
 
-**[Download the 2.0 preview · v2.0.0-preview.7 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.7/Xiaoba-v2.0.0-preview.7-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Download the 2.0 preview · v2.0.0-preview.8 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.8/Xiaoba-v2.0.0-preview.8-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.8/Xiaoba-v2.0.0-preview.8-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
@@ -102,7 +102,7 @@ Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or 
 
 ![Floating room with a focus timer](docs/room-float.png) ![A completed focus session with options to rest or focus again](docs/room-done-small.png)
 
-**Grow a flower by the window.** Finish a focus session and visit the room that day. Do this on three different days to see it in full bloom. Earlier focus days in the room diary count too. Click the [flowerpot or 浇水](docs/room-water.png) for a 15-second peek at the next stage. Missed days never set you back.
+**Grow a flower by the window.** Finish a focus session and visit the room that day. Do this on three different days to see it in full bloom. Earlier focus days in the room diary count too. Click the [pot or 浇花](docs/room-water.png). When the water reaches the soil, the next stage unfolds for 15 seconds. Close the preview with **×** or **Esc**. Hover over the flower progress to compare all four stages. Watering leaves your focus record intact, and missed days never set you back. [Watch Xiaoba put down the cup, fetch the watering can and tend the flowers](docs/xiaoba-water.mp4).
 
 Click the window for a slower wave, the teacup for a drink, or the bed to tuck Xiaoba in. You can pat her again while the hearts are still rising. The [night scene](docs/room-bed.png) has a drifting sailboat and occasional shooting stars.
 
@@ -252,7 +252,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.7`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.8`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

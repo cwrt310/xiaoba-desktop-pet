@@ -29,6 +29,7 @@ internal static class RoomVisitsChecks
     internal static void Run(string output)
     {
         var motions = Animation.Load();
+        CheckWatering(NewRoom(motions),output);
         var room = NewRoom(motions);
         var design = new RoomDesign();
         design.Offsets[Furnishing.Tank] = new Vector(-150, 10);
@@ -84,6 +85,71 @@ internal static class RoomVisitsChecks
         Automatic(NewRoom(motions), 22, false, false, 2);
         Automatic(NewRoom(motions), 12, true, false, 0);
         Automatic(NewRoom(motions), 12, false, true, 0);
+    }
+
+    private static void CheckWatering(RoomScene room,string output)
+    {
+        for(int stage=0;stage<=3;stage++)
+        {
+            room.SetGrowth(stage);
+            var design=new RoomDesign();
+            design.Offsets[Furnishing.Plant]=new Vector(stage%2==0 ? -350 : 155,stage<2 ? -39 : 34);
+            room.SetFurniture(design);
+            room.Water();
+            room.Water();
+            while (room.Walking) room.Advance(.02);
+            Check(Math.Abs(Math.Abs(room.Position-(397+design.Offsets[Furnishing.Plant].X))-104)<.01,
+                "stand beside the plant at either edge");
+            room.Advance(2.04);
+            Check(room.WaterPending && room.PreviewSeconds==0 && room.FlowerStage==stage,
+                "no speculative bloom during the approach or lift");
+            room.Advance(.08);
+            Check(!room.WaterPending && room.PreviewSeconds==(stage<3 ? 15 : 0) &&
+                room.FlowerStage==Math.Min(3,stage+1) && room.Watering,"impact at the pot");
+            room.Advance(1.6);
+            room.SetGrowth(stage);
+            RuntimeChecks.Render(room,600,300,output,"watering-"+stage);
+            if(stage<3)
+            {
+                room.Water();
+                Check(room.PreviewSeconds==14 && room.ActualStage==stage && !room.WaterPending,
+                    "repeat click cannot extend or stack a preview");
+                double x=room.Position;
+                room.AdvanceEffects(15);
+                Check(!room.Watering && room.FlowerStage==stage && room.Position==x && room.Activity=="tend",
+                    "inactive window keeps wall-clock duration without moving the pet");
+            }
+            room.Advance(9);
+        }
+        room.SetGrowth(0);
+        room.SetFurniture(new RoomDesign());
+        room.Water();
+        room.Advance(.1);
+        room.Act("tea");
+        room.Advance(5);
+        Check(!room.WaterPending && room.FlowerStage==0 && room.Activity=="tea","tea interrupts the walk");
+        room.Water();
+        room.Advance(.2);
+        Check(room.Activity=="tea" && room.WaterPending && room.PreviewSeconds==0,"finish putting the cup down");
+        room.Act("pat");
+        room.Advance(1);
+        Check(!room.WaterPending && room.FlowerStage==0 && room.Activity=="pat","clear queued watering");
+        room.Advance(6);
+        room.Water();
+        while(room.Walking) room.Advance(.02);
+        room.Advance(2);
+        room.Act("study");
+        room.Advance(.4);
+        room.Advance(.5);
+        Check(room.Activity=="study" && room.FlowerStage==0 && !room.WaterPending,"no bloom during interrupted outro");
+        room.Advance(15);
+        room.Water();
+        while(room.Walking) room.Advance(.02);
+        room.Advance(2.4);
+        room.SetGrowth(1);
+        room.AdvanceEffects(30);
+        Check(room.ActualStage==1 && room.FlowerStage==1 && room.PreviewSeconds==0,
+            "a real focus day supersedes the preview");
     }
 
     private static void Automatic(RoomScene room, int hour, bool focus, bool onBreak, int expected)

@@ -16,10 +16,32 @@ namespace XiaobaDesktop
     {
         private static readonly Brush LampGlow = new RadialGradientBrush(
             Color.FromArgb(205,255,240,156), Color.FromArgb(0,255,182,68));
-        private static readonly Brush Enamel = new LinearGradientBrush(Colors.Honeydew, Colors.LightSeaGreen, 80);
+        private static readonly Brush Enamel = new LinearGradientBrush(
+            Color.FromRgb(88,241,214), Color.FromRgb(0,136,144), 76);
         private static readonly Geometry Spout = Geometry.Parse(
-            "M6,2 Q13,1 19,-8 L21,-6 Q16,4 6,6 Z M18,-9 L21,-11 24,-7 21,-5 Z");
-        private static readonly Geometry CanHandle = Geometry.Parse("M-7,-4 C-18,-9 -18,5 -7,4");
+            "M8,0 Q14,-.5 27,-12 L29,-9 Q19,3 10,7 Z");
+        private static readonly Geometry ShowerHead = Geometry.Parse("M25,-11 L28,-16 Q33,-14 33,-9 L28,-8 Z");
+        private static readonly Geometry CanHandle = Geometry.Parse(
+            "M-9,-6 C-23,-12 -23,10 -9,6 M-8,-7 C-9,-18 7,-18 7,-7");
+        private static readonly Geometry DaisyLeaves = Geometry.Parse(
+            "M-4,3 Q-6,-1 -9,1 Q-9,5 -4,3 M4,3 Q6,-1 9,1 Q9,5 4,3");
+        private static readonly Pen CanTrim = new Pen(Brushes.Aquamarine, 1.8);
+        private static readonly Pen StreamEdge = new Pen(Brushes.SteelBlue, 3.2);
+        private static readonly Pen StreamLight = new Pen(Brushes.PaleTurquoise, 2.1);
+
+        // Hold the boots in place while the upper body bends. Leave room at
+        // the right edge of the clip for the ends of the hair to swing down.
+        private static readonly Geometry Boots = new RectangleGeometry(new Rect(0, 88.8, 100, 20));
+        private static readonly Geometry BendingBody = Geometry.Parse("M-10,-10 H120 V99 H62 V89 H-10 Z");
+
+        internal static Matrix TendingPose(double seconds)
+        {
+            double lean = Ease((seconds - .33) / 1.55) * Ease((Duration("tend") - seconds - .35) / 1.42);
+            var body = Matrix.Identity;
+            body.RotateAt(lean * (13.2 + .6 * Math.Sin(seconds * 2.8)), 50, 89);
+            body.ScaleAt(1, 1 - .056 * lean, 50, 89);
+            return body;
+        }
 
         // The character and the optional bow must follow the same head pose.
         internal static void VisitHead(string name,double seconds,out double angle,out double drop,out double sink)
@@ -57,6 +79,11 @@ namespace XiaobaDesktop
             double follow = Math.Cos((time - 1.24) * 1.47);
             double tilt,nod,sink;
             VisitHead(scene,time,out tilt,out nod,out sink);
+            if (scene == "tend")
+            {
+                WaterCan(dc, show, reach, left, breath, tilt, nod);
+                return;
+            }
             LookDown(dc,tilt,nod);
             dc.PushOpacity(show);
             Dress(dc);
@@ -97,46 +124,89 @@ namespace XiaobaDesktop
                 }
                 dc.Pop();
             }
-            else WaterCan(dc, reach, left, breath);
             dc.Pop();
         }
 
-        private void WaterCan(DrawingContext dc, double reach, double left, double breath)
+        private void WaterCan(DrawingContext dc, double show, double reach, double left, double breath, double angle, double nod)
         {
-            double pour = Ease((time - 1.4) / .9) * Ease((left - 1.54) / .86);
-            var lift = new TranslateTransform(53 + 12 * reach, 68 - 11 * reach + breath * .48);
-            var tilt = new RotateTransform((35 + breath * 3) * pour);
-            Point grip = lift.Transform(tilt.Transform(new Point(-14, 0)));
-            Point baseAt = lift.Transform(tilt.Transform(new Point(4, 8)));
-            Arm(dc, -1, grip, -20, false);
-            Arm(dc, 1, baseAt, -157, false);
-            dc.PushTransform(lift);
-            dc.PushTransform(tilt);
+            double pour = Ease((time - 1.4) / .63) * Ease((left - 1.23) / .78);
+            var can = Matrix.Identity;
+            can.Rotate((41 + 2.3 * breath) * pour);
+            can.Translate(65 + 21 * reach + 1.5 * pour, 68 - 11 * reach + 5 * pour + .55 * breath);
+
+            dc.PushClip(Boots);
+            dc.DrawImage(pose, new Rect(0, 0, 100, 108));
+            dc.Pop();
+            var body = TendingPose(time);
+            dc.PushClip(BendingBody);
+            dc.PushTransform(new MatrixTransform(body));
+            LookDown(dc, angle, nod);
+            dc.PushOpacity(show);
+            Dress(dc);
+            // Both hands are fixed to the can. Map them back to the moving shoulders.
+            body.Invert();
+            var grip = new Point(-17.5, 4.5);
+            var support = new Point(-2, 9);
+            Arm(dc, -1, body.Transform(can.Transform(grip)), -165, false);
+            Arm(dc, 1, body.Transform(can.Transform(support)), -15, false);
+            dc.Pop(); dc.Pop(); dc.Pop();
+
+            dc.PushOpacity(show);
+            dc.PushTransform(new MatrixTransform(can));
             dc.DrawGeometry(null, HandleEdge, CanHandle);
-            dc.DrawGeometry(null, HandleLight, CanHandle);
+            dc.DrawGeometry(null, CanTrim, CanHandle);
             dc.DrawGeometry(Enamel, Outline, Spout);
-            dc.DrawRoundedRectangle(Enamel, Outline, new Rect(-9,-6,18,14), 3, 3);
-            dc.DrawEllipse(Brushes.Teal, Outline, new Point(0,-6), 8, 1.5);
-            for (int i = 0; i < 5; ++i)
+            dc.DrawLine(Piping, new Point(17,-2.4), new Point(26,-9.8));
+            dc.DrawGeometry(Scales, Outline, ShowerHead);
+            for (int i = 0; i < 3; ++i)
+                dc.DrawEllipse(Brushes.Teal, null, new Point(28 + i * 1.65, -13.5 + i * 1.8), .68, .68);
+            dc.DrawRoundedRectangle(Enamel, Outline, new Rect(-11,-7.5,22,17), 3, 3);
+            dc.DrawEllipse(Brushes.Teal, Outline, new Point(0,-7.5), 10, 1.8);
+            dc.DrawLine(CanTrim, new Point(-10,6.6), new Point(10,6.6));
+            dc.DrawGeometry(Brushes.GreenYellow, null, DaisyLeaves);
+            for (int i = 0; i < 6; ++i)
             {
-                double a = i * Math.PI * .4;
-                dc.DrawEllipse(Brushes.FloralWhite, null, new Point(2.45 * Math.Sin(a), 1 + 2.45 * Math.Cos(a)), 1.55, 1.55);
+                double a = i * Math.PI / 3;
+                dc.DrawEllipse(Brushes.FloralWhite, null, new Point(3.4 * Math.Sin(a), .5 + 3.4 * Math.Cos(a)), 1.85, 1.85);
             }
-            dc.DrawEllipse(Brushes.Orange, Gold, new Point(0, 1), 1.5, 1.5);
-            dc.DrawEllipse(Skin, HandEdge, new Point(-14, 0), 2.5, 2.9);
-            dc.DrawEllipse(Skin, HandEdge, new Point(4, 7.5), 3.4, 2.1);
+            dc.DrawEllipse(Brushes.Gold, Amber, new Point(0, .5), 2, 2);
+            dc.DrawEllipse(Skin, HandEdge, grip, 2.7, 3.1);
+            dc.DrawEllipse(Skin, HandEdge, support, 3.9, 2.2);
             dc.Pop(); dc.Pop();
-            // The falling beads are visual only. Never start the plant's growth
-            // preview, issue a reminder, or credit a manual watering.
-            Point tip = lift.Transform(tilt.Transform(new Point(23, -9)));
+            PourWater(dc, can.Transform(new Point(31, -12)));
+        }
+
+        private void PourWater(DrawingContext dc, Point tip)
+        {
+            const double fall = .26;
+            double end = Math.Min(1, 1 + (time - RoomFurniture.WaterContact) / fall);
+            double start = Math.Max(0, 1 + (time - 5) / fall);
+            if (start >= end) return;
+
+            // Convert the centre of the soil (397,216) to the pet's local frame.
+            // The room mirrors the entire pose, including the stream, at the left wall.
+            var soil = new Point(50 + RoomFurniture.TendDistance / 1.36, 108 - (245 - 216) / 1.36);
+            Vector span = soil - tip;
+            var speed = new Vector(span.X, span.Y * .22);
+            var gravity = span - speed;
+            Point from = tip + speed * start + gravity * (start * start);
+            Point to = tip + speed * end + gravity * (end * end);
+            var path = new StreamGeometry();
+            using (var curve = path.Open())
+            {
+                curve.BeginFigure(from, false, false);
+                curve.QuadraticBezierTo(from + (.5 * speed + gravity * start) * (end - start), to, true, false);
+            }
+            path.Freeze();
+            dc.DrawGeometry(null, StreamEdge, path);
+            dc.DrawGeometry(null, StreamLight, path);
             for (int i = 0; i < 3; ++i)
             {
-                double u = (time / .82 + i / 3.0) % 1;
-                dc.PushOpacity(Ease((pour - .65) / .35) * Math.Sin(Math.PI * u));
-                dc.PushTransform(new TranslateTransform(tip.X + u * (4 + 2 * (i - 1)), tip.Y + 3 + 21 * u * u));
-                dc.DrawGeometry(Water, RainEdge, Raindrop);
-                dc.DrawEllipse(Brushes.White, null, new Point(-.65, -.5), .55, .85);
-                dc.Pop(); dc.Pop();
+                double u = (time / fall + i / 3.0) % 1;
+                if (u < start || u > end) continue;
+                Point bead = tip + speed * u + gravity * (u * u);
+                dc.DrawEllipse(Water, RainEdge, bead, 1.55, 1.9);
+                dc.DrawEllipse(Brushes.White, null, bead - new Vector(.4, .5), .6, .8);
             }
         }
 

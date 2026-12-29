@@ -8,8 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 
-[assembly: AssemblyVersion("1.6.0.0")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -87,6 +87,7 @@ namespace XiaobaDesktop
                 bool openCenter = args.Length == 1 && args[0] == "--messages";
                 bool openCompanion = args.Length == 1 && args[0] == "--companion";
                 bool openLake = args.Length == 1 && args[0] == "--lake";
+                bool playroom = args.Length == 1 && args[0] == "--playroom";
                 bool codexStop = args.Length == 1 && args[0] == "--codex-stop";
                 bool json = args.Length == 1 && args[0] == "--notify-json";
                 bool play = args.Length == 2 && (args[0] == "--play" || args[0] == "--start-with");
@@ -101,7 +102,7 @@ namespace XiaobaDesktop
                     else Launch("--start-with " + args[1]);
                     return 0;
                 }
-                if (args.Length > 0 && !openCenter && !openCompanion && !openLake && !play)
+                if (args.Length > 0 && !openCenter && !openCompanion && !openLake && !playroom && !play)
                 {
                     Notice n;
                     if (json || codexStop)
@@ -142,6 +143,7 @@ namespace XiaobaDesktop
                 using (var center = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Messages"))
                 using (var companion = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Companion"))
                 using (var lake = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Lake"))
+                using (var room = new EventWaitHandle(false, EventResetMode.AutoReset, Instance + "-Playroom"))
                 {
                     var signals = new Dictionary<string, EventWaitHandle>();
                     try
@@ -154,13 +156,14 @@ namespace XiaobaDesktop
                         if (openCenter) center.Set();
                         if (openCompanion) companion.Set();
                         if (openLake) lake.Set();
+                        if (playroom) room.Set();
                         if (play) signals[args[1]].Set();
-                        if (!primary) { if (!openCenter && !openCompanion && !openLake && !play) recall.Set(); return 0; }
+                        if (!primary) { if (!openCenter && !openCompanion && !openLake && !playroom && !play) recall.Set(); return 0; }
                         try
                         {
                             Directory.CreateDirectory(Messages.Inbox);
                             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-                            return app.Run(new PetWindow(recall, center, companion, lake, signals));
+                            return app.Run(new PetWindow(recall, center, companion, lake, room, signals));
                         }
                         finally { mutex.ReleaseMutex(); }
                     }

@@ -26,6 +26,7 @@ namespace XiaobaDesktop
         private bool ended;
 
         private static readonly Dictionary<string, string> paths = new Dictionary<string, string> {
+            {"tank","M3,5 H21 M5,5 C-1,14 5,20 8,20 H16 C19,20 25,14 19,5 M4,10 Q8,8 12,10 Q16,12 20,10 M11,16 Q12,12 16,13 Q15,17 11,16 Z M8,14 L11,16 9,18"},
             {"lake","M8,5 H16 Q20,5 21,10 L22,16 C23,21 19,21 17,18 L15,15 H9 L7,18 C5,21 1,21 2,16 L3,10 Q4,5 8,5 Z M6,10 H10 M8,8 V12 M15,11 v.4 M18,9 v.4"},
             {"close","M6,6 L18,18 M18,6 L6,18"},
             {"back","M19,12 H5 M12,5 L5,12 12,19"},
@@ -121,7 +122,7 @@ namespace XiaobaDesktop
             button.Click+=delegate { Choose(key); };
             AutomationProperties.SetName(button,label);
             if(key=="fishing") button.ToolTip="浮漂旁出现金色感叹号时点小巴，可钓起金鱼";
-            if(key=="lake") button.ToolTip="星湖夜钓 · 和小巴一起收集六种鱼";
+            if(key=="lake") button.ToolTip="鱼群派对 · 星湖夜钓 · 水族箱";
             return button;
         }
 
@@ -250,7 +251,7 @@ namespace XiaobaDesktop
             var palette=new[]{"#DB8353","#1A87A2","#DE607F","#6266C4"};
             int index=0;
             foreach(string key in new[]{"waving","lake","pat","nap"})
-                quick.Add(Tile(key,key=="lake"?"一起钓鱼":Program.Actions[key],key,palette[index++],"#F6F8FD",false));
+                quick.Add(Tile(key,key=="lake"?"一起玩":Program.Actions[key],key,palette[index++],"#F6F8FD",false));
             foreach(var item in Program.Actions)
             {
                 var button=Tile(item.Key,item.Value,item.Key,"#4163BF","#F5F8FF",true);

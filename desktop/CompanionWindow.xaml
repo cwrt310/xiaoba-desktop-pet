@@ -8,6 +8,123 @@
   <ScrollViewer Grid.Row="1" x:Name="LakeView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel MaxWidth="780" Margin="14,10,14,14">
+      <Border Background="#E6ECF9" CornerRadius="13" Padding="4" Margin="0,0,0,10">
+        <UniformGrid Rows="1" Height="34">
+          <Button x:Name="PartyTab" Padding="4,1"/>
+          <Button x:Name="FishingTab" Padding="4,1"/>
+          <Button x:Name="GardenTab" Padding="4,1"/>
+        </UniformGrid>
+      </Border>
+      <StackPanel x:Name="PartyPage" Visibility="Collapsed">
+        <DockPanel>
+        <DockPanel x:Name="PartyHeading" DockPanel.Dock="Top" Margin="1,0,1,10" Height="34">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="DailyShoal" Content="每日挑战" ToolTip="今天的棋盘固定，明天换新" Padding="12,4"/>
+            <Button x:Name="FreeShoal" Content="自由玩" ToolTip="每局随机，进度单独保存" Padding="12,4" Margin="5,0,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="PartyDate" FontSize="17" FontWeight="SemiBold" Foreground="#172E57" VerticalAlignment="Center" Margin="3,0,10,0"/>
+          <TextBlock x:Name="PartyBest" FontSize="12.5" Foreground="#4E6485" VerticalAlignment="Center"/>
+        </DockPanel>
+          <Grid x:Name="PartyFrame" Height="380" HorizontalAlignment="Center">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="12"/><ColumnDefinition Width="200"/></Grid.ColumnDefinitions>
+            <Viewbox Stretch="Uniform">
+            <Grid Width="380" Height="380">
+            <Border x:Name="PartyGrid"/>
+            <Border x:Name="PartyResult" Visibility="Collapsed" Background="#CB14294C" CornerRadius="18">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock x:Name="ResultTitle" Foreground="White" FontWeight="SemiBold" FontSize="22" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="ResultScore" Foreground="#FFDD80" FontSize="46" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="ResultNote" Foreground="#EFFAFF" Margin="0,5,0,21" FontSize="15" HorizontalAlignment="Center"/>
+                <Button x:Name="PlayAgain" FontWeight="SemiBold" FontSize="16" Foreground="#154D52" Background="#91F1DD" Padding="24,10"/>
+              </StackPanel>
+            </Border>
+            </Grid>
+            </Viewbox>
+            <Border x:Name="PartySide" Grid.Column="2" CornerRadius="17" BorderThickness="1" BorderBrush="#D4E2F6" Padding="12,12,12,11">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint=".32,1">
+                  <GradientStop Offset="0" Color="#E4F9FF"/><GradientStop Offset=".65" Color="#F4F6FF"/><GradientStop Offset="1" Color="White"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <StackPanel>
+                  <UniformGrid Rows="1">
+                    <StackPanel><TextBlock Foreground="#466389" HorizontalAlignment="Center" Text="得分" FontSize="13"/>
+                      <TextBlock x:Name="PartyScore" HorizontalAlignment="Center" FontSize="29" FontWeight="Bold" Foreground="#203C78"/></StackPanel>
+                    <StackPanel><TextBlock Foreground="#466389" HorizontalAlignment="Center" Text="剩余步数" FontSize="13"/>
+                      <TextBlock x:Name="PartyMoves" HorizontalAlignment="Center" FontSize="29" FontWeight="Bold" Foreground="#08756B"/></StackPanel>
+                  </UniformGrid>
+                  <StackPanel x:Name="PartyStars" HorizontalAlignment="Center" Orientation="Horizontal" Margin="0,6,0,4"/>
+                  <TextBlock x:Name="PartyTarget" FontSize="12" Foreground="#4D6281" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <Grid x:Name="PartyMascot" Grid.Row="1" Margin="0,5,0,8" ClipToBounds="True">
+                  <Ellipse Fill="#DFE8FF" Width="111" Height="24" VerticalAlignment="Bottom" Margin="0,0,0,9"/>
+                  <Ellipse Stroke="#C9D9FA" Width="142" Height="37" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                  <Path Fill="#F9BE56" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,29,0,0" Data="M8,0 Q9,7 16,8 Q9,9 8,16 Q7,9 0,8 Q7,7 8,0 Z"/>
+                  <Path Fill="#73BCD7" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,15,0" Data="M6,0 Q7,5 12,6 Q7,7 6,12 Q5,7 0,6 Q5,5 6,0 Z"/>
+                  <Image x:Name="PlayPet" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Grid>
+                <StackPanel Grid.Row="2">
+                  <Border x:Name="PartyBubble" CornerRadius="10" Background="White" BorderBrush="#DCE8F6" BorderThickness="1" Height="57" Padding="7,2">
+                    <TextBlock x:Name="PartyTip" TextWrapping="Wrap" TextAlignment="Center" FontSize="13" VerticalAlignment="Center"
+                               Foreground="#314C74" AutomationProperties.LiveSetting="Polite"/>
+                  </Border>
+                  <Grid Margin="0,9,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="68"/></Grid.ColumnDefinitions>
+                    <Button x:Name="PartyHint" Content="小巴提示" Background="#107F80" Style="{DynamicResource Primary}" Height="37" Padding="1"/>
+                    <Button x:Name="PartyUndo" Grid.Column="1" Content="撤销" Padding="1" Margin="6,0,0,0" ToolTip="每局可撤销一次，结算后不可撤销"/>
+                  </Grid>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
+        </DockPanel>
+        <Border Style="{DynamicResource Pane}" Padding="14,11" Margin="0,11,0,0">
+          <StackPanel>
+            <TextBlock Text="点掉上下左右相连的同类鱼，至少 2 条。连到 5 条，全盘同类一起消！" Foreground="#283F68" TextWrapping="Wrap" FontSize="13.5"/>
+            <DockPanel Margin="0,9,0,0">
+              <Button x:Name="VisitTank" DockPanel.Dock="Right" Content="去水族箱  →" Background="#E0F5F0" Foreground="#086B69" Padding="10,5"/>
+              <TextBlock x:Name="PartyPrize" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#50688B" Margin="0,0,8,0"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="GardenPage" Visibility="Collapsed">
+        <DockPanel Margin="3,0,3,10" Height="34">
+          <Button x:Name="GardenFeed" DockPanel.Dock="Right" Content="喂食" Width="72" Padding="3,1" Background="#087D77" Style="{DynamicResource Primary}"/>
+          <TextBlock x:Name="GardenCount" FontWeight="SemiBold" FontSize="17" Foreground="#172E57" VerticalAlignment="Center"/>
+          <TextBlock Text="点水面撒鱼食" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#516D8C" FontSize="12.5"/>
+        </DockPanel>
+        <Border x:Name="Tank" Height="254" Background="#11375D" CornerRadius="14"/>
+        <Border Style="{DynamicResource Pane}" Padding="14,13" Margin="0,11,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="GardenTimer" Style="{DynamicResource Primary}" Padding="13,7" Height="38"/>
+              <Button x:Name="GardenEnd" Padding="12,7" Height="38" Content="结束" Margin="6,0,0,0" ToolTip="提前结束不计入统计"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="GardenClock" FontSize="18" Foreground="#204979" FontWeight="SemiBold"/>
+              <TextBlock x:Name="GardenSummary" FontSize="12.5" Foreground="#4C6483" Margin="0,3,5,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Style="{DynamicResource Pane}" Margin="0,11,0,0" Padding="14,11">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="GardenFish" Content="去钓鱼  →" DockPanel.Dock="Right" Padding="10,5"/>
+              <TextBlock x:Name="GardenResidents" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="#304972" Margin="0,0,8,0"/>
+            </DockPanel>
+            <Border Height="1" Background="#E5EAF7" Margin="0,10,0,9"/>
+            <TextBlock Text="今日装饰" Foreground="#253D60" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,7"/>
+            <UniformGrid Rows="1">
+              <Button x:Name="GardenStar" Margin="0,0,4,0" Padding="3,6" FontSize="12.5" ToolTip="去鱼群派对"/>
+              <Button x:Name="GardenPearl" Margin="4,0,0,0" Padding="3,6" FontSize="12.5" ToolTip="去陪伴面板查看专注计时"/>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="FishingPage" Visibility="Collapsed">
       <DockPanel Margin="3,0,3,10" Height="34">
         <Button x:Name="LakePause" DockPanel.Dock="Right" Content="暂停" FontSize="12" Padding="11,4"
                 Margin="12,1,0,1" ToolTip="暂停或继续游戏"/>
@@ -54,6 +171,7 @@
           <TextBlock x:Name="LakeDetail" Foreground="#4D6188" FontSize="12.5" TextWrapping="Wrap" Margin="3,9,3,0"/>
         </StackPanel>
       </Border>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
   <Border x:Name="MessageHost" Grid.Row="1" Visibility="Collapsed"/>

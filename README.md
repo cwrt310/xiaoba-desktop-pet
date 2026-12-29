@@ -1,96 +1,179 @@
-# 小巴桌宠 · Xiaoba Desktop Pet
+# Xiaoba Desktop Pet · 小巴桌宠
 
-**[⬇ 直接下载 Windows 最新版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [最新版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+**English** · [**中文**](README.zh-CN.md)
 
-完整解压后，双击 `Windows/XiaobaDesktop.exe` 即可启动，无需安装 Codex。
+**[Download for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 checksum](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Latest release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-从 v1.5.0 开始，小巴会自动检查新版本。收到提醒后，点 **更新并重启** 即可完成升级，也可以右键小巴，在「偏好设置」中手动检查或关闭自动检查。
+<img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
-<img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴桌宠 Xiaoba Desktop Pet 的待机动画">
+Pat Xiaoba on the head, take her fishing under the stars, then watch your catch swim by while you focus. She lives on your Windows desktop and works offline. Connect Codex if you’d like her to tell you when a reply is ready and take you back to the conversation.
 
-**小巴是一只可以独立运行的 Windows 桌面宠物。** 点点头、拖着她跑两步，或和她去星湖钓鱼。接入 Codex 后，她会用气泡提醒你回复已完成，点一下就能回到原对话。消息中心支持中文搜索，记录保存在本机。
+**To start, extract the entire ZIP and double-click `Windows/XiaobaDesktop.exe`.** The app uses .NET Framework 4.8. You can skip the `Codex` folder.
 
-Xiaoba is an open-source Windows desktop pet with interactive animations, a fishing minigame, context-aware notifications, editable local memory, a focus timer, reminders and optional Codex integration. It runs offline without Codex. A separate Codex pet sprite sheet is included.
+The app’s menus, commands and [full Windows guide](desktop/README.md) are in Simplified Chinese. This page pairs the on-screen labels with English instructions. You can paste the Chinese examples directly into the app.
 
-[快速开始](#快速开始) · [消息接入和动作指令](desktop/README.md) · [动作总览](outputs/xiaoba/completed-contact.png) · [更新记录](CHANGELOG.md)
+[Quick start](#quick-start) · [Play with Xiaoba](#play-with-xiaoba) · [Integrations](#connect-other-apps) · [Build and test](#build-and-test) · [Changelog](CHANGELOG.md)
 
-## 和小巴一起去星湖夜钓
+## Quick start
 
-右键小巴选「一起钓鱼」，或在面板按 `Ctrl+4` 打开「一起玩」。点画面、点按钮或按空格抛竿，看到金色感叹号再按一下提竿。
+Click Xiaoba’s head for a heart, click her body for a wave, or double-click to make her jump. Drag her to a new spot and she’ll remember it next time. Double-click the tray icon to bring her back into view.
 
-<img src="docs/lake.png" width="520" alt="Windows 独立版「一起玩」里的星湖夜钓">
+![Xiaoba beside the quick menu with shortcuts for messages, games and desktop actions](docs/quick-desktop.png)
 
-收线时，按住让白点往右走，松开往左走，尽量让它留在绿色区域。想轻松点，就点「小巴帮忙」让她收线。湖里有 6 种鱼，图鉴会在本机记下每种鱼钓了多少条、最长有多少厘米。
+- **Right-click** Xiaoba or the tray icon to open the quick menu. Choose **全部动作** for all 15 desktop actions or the top-right **偏好设置** button for preferences.
+- **Hold Ctrl and scroll** over Xiaoba to resize her from 100% to 200%. The menu’s − and + buttons do the same. Click the percentage to reset to 125%.
+- **Middle-click** Xiaoba to open the Companion panel. All four tabs share one window. Closing it leaves Xiaoba and any active timer running.
 
-[看看钓上来的鱼](docs/lake-catch.png) · [玩法与存档](desktop/README.md#星湖夜钓) · [Steam 和 GitHub 上的设计参考](docs/lake-notes.md)
+| Shortcut in the panel | Tab | What you can do |
+| --- | --- | --- |
+| `Ctrl+1` | 陪伴面板 · Companion | Start a timer, set reminders and manage tasks |
+| `Ctrl+2` | 消息中心 · Messages | Search notifications and turn one into a task |
+| `Ctrl+3` | 感知与记忆 · Context & memory | Check why alerts are quiet and edit saved notes |
+| `Ctrl+4` | 一起玩 · Play | Return to the puzzle, fishing or your aquarium |
 
-## 快速开始
+[Unread messages](docs/recent-4.png) · [Message center](docs/center.png) · [All actions](docs/quick-actions.png) · [Preferences](docs/quick-settings.png)
 
-Windows 独立版与 Codex 外观可以分开用。摸头、拖动松手、探头、犯困和消息中心均由 Windows 独立版提供。仅需 Codex 外观时，阅读包内 `README.txt` 后运行 `Codex/安装小巴.ps1`。
+## Play with Xiaoba
 
-**Windows 快捷操作** 右键小巴或托盘图标打开快捷菜单。中键点小巴直达陪伴面板，按住 Ctrl 滚动滚轮调整大小。右上角的设置按钮可以修改提醒和主动互动偏好。
+Right-click Xiaoba and choose **一起玩** (Play), or launch with `--playroom`. In v1.7.0, Play replaces the fishing shortcut and opens with Shoal Party. Use the three buttons at the top to switch activities. Press `Ctrl+4` to return to your last activity in this window. All three work offline without extra permissions.
 
-![小巴旁边的快捷菜单](docs/quick-desktop.png)
+[<img src="docs/shoal.png" width="320" alt="Shoal Party’s 6 × 6 fish puzzle with Xiaoba beside the score and remaining moves">](docs/shoal.png) [<img src="docs/garden.png" width="320" alt="The aquarium with feeding and focus timer controls">](docs/garden.png)
 
-[未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
+### Shoal Party · 鱼群派对
 
-**四个页面共用一个窗口。** 点顶部导航或按 `Ctrl+1` 到 `Ctrl+4`，依次切到「陪伴面板」「消息中心」「感知与记忆」「一起玩」。用右键菜单选页或点消息气泡正文，也会在这个窗口打开相应内容。关闭窗口后，小巴仍在桌面，右键即可重新打开。
+On the 6 × 6 board, click a group of two or more matching fish connected horizontally or vertically. A group of five or more clears that species across the whole board. You have **10 moves and no time limit**. Score 300, 500 or 700 points for one, two or three stars. Choose **小巴提示** for a hint. You can use **撤销** (Undo) once per round before your final move.
 
-试试在消息中心选中一条消息，点「转为待办」，在陪伴面板改好标题。按 `Ctrl+2` 可回到原来的搜索结果和消息详情，再按 `Ctrl+1` 继续编辑草稿，点「发送」才会保存待办。
+**每日挑战** (Daily) keeps the same opening board until local midnight. **自由玩** (Free play) gives you a random board each round. Both save separately in `shoal.json` so you can close the panel and pick up where you left off.
 
-**清理消息**　右下角「全部已读」一次处理所有来源，支持撤销。相同 Codex 对话的标准回复提醒只显示最新一条。「近期消息」显示最近 7 天的记录，并保留更早的未读、失败和待处理项。查找旧消息可直接搜索或选「全部历史」。[了解如何接入外部已读信号](desktop/README.md#联动来源的已读状态)。
+### Aquarium · 水族箱
 
-<img src="docs/companion.png" width="320" alt="专注、指令、消息简报和待办清单"> <img src="docs/mind.png" width="320" alt="桌面感知和本机记忆">
+One fish of each species you’ve caught lives in the aquarium. A goldfish visits until your first catch. Click the water to feed them, or start, pause, resume or end the same focus timer you use in the Companion panel.
 
-进入「感知与记忆」可以查看静默原因。Windows 报告不宜打扰或电脑空闲 5 分钟后，小巴停止主动动作，静默收件。在系统支持时也跟随 Windows 专注和通知限制。回来后，[简报](docs/return-digest.png)按来源汇总未读提醒，点击「查看需关注」就能找到失败和待处理的任务。系统无法识别所有共享屏幕场景，重要演示前请开启手动免打扰。
+Finish all 10 moves in either puzzle mode with at least one star to earn a pink starfish. Complete a focus session to earn a pearl shell. Both decorations stay until local midnight.
 
-**QQ 和微信**　在「感知与记忆 → 聊天通知」中单独开启，默认关闭。需要 Windows 通知访问权限。只有进入系统通知中心的提醒才可接入，每个应用合并为一条。若客户端只弹自己的窗口，可试试微软「手机连接」转发。小巴不保存联系人或聊天正文。[接入步骤、权限和兼容性](desktop/README.md#qq-和微信通知)
+[Controls and saves](desktop/README.md#一起玩) · [Play design notes](docs/playroom-notes.md)
 
-右键「陪伴面板」，输入 `长期记住 默认专注40分钟`，再试试 `开始专注`。明确指定 `陪我专注25分钟 写报告` 时会按这次的时长执行。点「下一步」可以看一条基于计时、未读和待办的建议。点击倒计时可暂停或继续，点信封仍可看未读。原来的桌面钓鱼保留在「全部动作 → 钓鱼」，钓到的金鱼单独计数，不进星湖图鉴。
+### Night fishing at Star Lake
 
-默认大小为 125%，用快捷菜单底部的 − / + 在 100% 到 200% 间调节，点百分比恢复默认。点信封 →「搜索全部消息」，输入「今天失败的」「昨天未读的」或「来自 Codex 的未读消息」。筛选「需关注」可找出未读的失败与待处理任务。中文指令、检索和排序在本机完成，不需要模型密钥。
+Choose **星湖夜钓** in Play or use `--lake` to go straight to the dock.
 
-![小巴写笔记、喝茶和钓起金鱼的 Windows 动画](docs/xiaoba-activities.gif)
+<img src="docs/lake.png" width="520" alt="Xiaoba fishing from a wooden dock at Star Lake under a crescent moon">
 
-[感知与记忆预览](docs/mind.png) · [专注时查看相关记忆](docs/mind-focus.png) · [陪伴面板预览（演示消息）](docs/companion.png) · [五款 Steam 作品和通知、可控记忆研究给小巴的启发](docs/research-1.3.0.md)
+1. Click the water, click **抛竿** (Cast), or press `Space`.
+2. When a gold exclamation mark appears, click or press `Space` again to set the hook. If you miss, wait for another bite.
+3. Hold the left mouse button or `Space` to move the white dot right. Release to move it left. Keep it in the green zone to reel in your catch. Turn on **小巴帮忙** if you’d like Xiaoba to reel it in for you.
 
-**从 v1.4.3 或更早版本升级** 需要手动更新一次。从托盘退出小巴，用解压后的新 EXE 替换原文件并启动。此后可直接在桌宠内升级。[查看检查频率、更新范围和失败处理](desktop/README.md#检查更新)。
+Switching tabs or windows pauses fishing. Closing the panel ends the round. Your catch count and longest fish in centimeters for each of six species stay in `fishing.json` on this PC.
 
-卸载时退出程序并移除自己配置的消息回调，再删除程序文件即可。需要保留记录时请保留 `%LOCALAPPDATA%\XiaobaDesktop` 中的消息目录。
+[Reeling in](docs/lake-reel.png) · [A catch](docs/lake-catch.png) · [Fish collection](docs/lake-book.png) · [Rules and saves](desktop/README.md#星湖夜钓) · [Design notes](docs/lake-notes.md)
 
-## 接入 Codex 和其他软件
+For a quick game on the desktop, choose **全部动作 → 钓鱼** and click Xiaoba when the gold exclamation mark appears. Those goldfish have their own counter that resets when you quit.
 
-Windows 独立版支持用 `--play` 点播动作，用 `--notify-json` 推送消息，用 `--codex-stop` 接收 Codex 回复完成提醒。[查看配置示例](desktop/README.md)。
+![Xiaoba writing, sipping tea and catching a goldfish on the desktop](docs/xiaoba-activities.gif)
 
-**Codex 本地图集**位于 [`work/xiaoba/native`](work/xiaoba/native)，包含 `pet.json` 和 `spritesheet.webp`。v2 图集为 8 列 × 11 行，单格 192×208，包含歪头眨眼待机等九种动画状态及十六个注视方向。宿主决定动作触发时机和播放速度。使用账号同步的宠物时，本地安装和账号更新是两步独立操作。
+## Focus, tasks and reminders
 
-Windows 上运行 `work/安装小巴.ps1`，会将小巴复制到当前用户的 `.codex/pets/xiaoba`（设置了 `CODEX_HOME` 时使用该目录），并在 `config.toml` 中选中、显示小巴。首次实际修改已有配置时，脚本会将原配置备份到 `config.before-xiaoba.toml`，后续不会覆盖这份备份。安装后如未立即显示，在 Codex 的 Settings > Mini & Pets 中刷新。
+On **陪伴面板**, paste one command at a time and press `Enter` or click **发送** (Send). Xiaoba processes commands and searches locally without an API key.
 
-从源码安装 Codex 本地外观时，保留 `work/Update-XiaobaConfig.ps1`、安装脚本和 `work/xiaoba/native/` 的相对位置。然后在仓库根目录运行下面的命令。
+| Paste this | What happens |
+| --- | --- |
+| `长期记住 默认专注40分钟` | Save 40 minutes as your default focus time |
+| `开始专注` | Start a session using the default you saved |
+| `陪我专注25分钟 写报告` | Focus on writing a report for 25 minutes, overriding the default for this session |
+| `10分钟后提醒我喝水` | Get a reminder to drink water in 10 minutes |
+| `记住 明天交图` | Add a task to submit the artwork tomorrow |
+| `一起玩`, `鱼群派对` or `消除` | Open Shoal Party |
+| `一起钓鱼` | Open Star Lake |
+| `看鱼` or `水族箱` | Open the aquarium |
+
+Click the countdown beside Xiaoba to return to the panel, then choose **暂停** (Pause) or **继续** (Resume). During focus, messages arrive quietly. Click **下一步** (Next step) for a suggestion based on your timer, unread messages and tasks.
+
+<img src="docs/companion.png" width="320" alt="Companion panel with a focus timer, sample notifications and a task list"> <img src="docs/mind.png" width="320" alt="Quiet mode, chat notification controls and editable local memory">
+
+### Find a message or turn it into a task
+
+Click the envelope and choose **搜索全部消息** (Search all messages). Try `今天失败的` for today’s failures, `昨天未读的` for yesterday’s unread items or `来自 Codex 的未读消息` for unread Codex replies.
+
+- **近期消息** (Recent) covers the last seven days plus older unread, failed or pending items. Search or choose **全部历史** (All history) for older records.
+- **需关注** (Needs attention) shows unread failed or pending tasks. **全部已读** (Mark all as read) applies across sources. Click **撤销** (Undo) to reverse the last batch.
+- Select a message and click **转为待办** (Make a task). Edit the title, press `Ctrl+2` to check the message, then press `Ctrl+1` to return to your draft. Click **发送** to save it.
+
+### Quiet mode and local data
+
+By default, Xiaoba pauses spontaneous actions and collects messages quietly after five minutes of inactivity or when Windows asks apps to hold notifications. She also follows Windows focus and notification restrictions where supported. Some screen-sharing sessions go undetected, so choose **免打扰 1 小时** before a presentation. On your return, the [digest](docs/return-digest.png) groups unread alerts by source. **查看需关注** opens the tasks that need attention.
+
+**感知与记忆** shows why Xiaoba is quiet and lets you edit or delete [saved memories](docs/mind-focus.png). Only notes you explicitly save become long-term memories. Xiaoba keeps messages, preferences and game records under `%LOCALAPPDATA%\XiaobaDesktop`. Tasks and memories are plain text, so leave out sensitive details.
+
+**QQ and WeChat** are opt-in under **感知与记忆 → 聊天通知**. Windows grants access to system notifications as a whole. Xiaoba filters them locally, groups alerts by app and saves no contacts or chat text. If a client uses its own pop-ups, try forwarding notifications with Phone Link (**手机连接**). [Setup and compatibility](desktop/README.md#qq-和微信通知)
+
+## Connect other apps
+
+Open PowerShell in the extracted `Windows` folder to try these commands.
 
 ```powershell
-& '.\work\安装小巴.ps1'
+.\XiaobaDesktop.exe --play waving
+.\XiaobaDesktop.exe --playroom
+.\XiaobaDesktop.exe --lake
+.\XiaobaDesktop.exe --notify "Build" "Tests passed" "The report is ready." review
 ```
 
-仓库的 **Code → Download ZIP** 下载的是工程源码。历史素材 ZIP 也不包含当前 Windows 程序。给朋友分享时请使用发行包。
+Scripts can also send a UTF-8 JSON object to `--notify-json` on standard input. Include `source` and `title`. The optional fields are `text`, `state` and `url`. [Actions](desktop/README.md#让其他软件点播动作) · [Notification examples](desktop/README.md#让其他软件发消息)
 
-## 构建、验证和发版
+**Codex reply alerts** work through a `Stop` hook that calls `XiaobaDesktop.exe --codex-stop`. Put the EXE in a permanent location before registering it. When a session ID is available, use the alert to reopen the conversation. Xiaoba keeps only the latest standard completion alert per conversation. [Hook configuration](desktop/README.md#codex-回答完成提醒) · [Optional read status from Codex and GitHub](desktop/README.md#联动来源的已读状态)
 
-[v1.4.0 桌面感知、记忆与设计依据](docs/desktop-intelligence.md) · [v1.3.0 调研与验证方法](docs/research-1.3.0.md) · [v1.2.0 工程检查记录](docs/review-1.2.0.md)
+### Optional Codex pet
 
-在 Windows 上使用 Python 3.11 以上版本。构建 Windows 单文件只需运行 `./desktop/build.ps1`。打包程序会检查版本号、图集尺寸、十六个注视方向、SHA-256、ZIP 文件清单和内容。它还会解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 CODEX_HOME 试装 Codex 本地外观。验证通过后输出到 `dist`。
+If you only want Xiaoba in Codex, read `README.txt` in the extracted ZIP and run the following from that folder in PowerShell.
+
+```powershell
+& '.\Codex\安装小巴.ps1'
+```
+
+The installer copies the local pet to `%USERPROFILE%\.codex\pets\xiaoba` and selects it in `config.toml`. If you set `CODEX_HOME`, it uses that directory as the root. The first time it changes an existing configuration it saves `config.before-xiaoba.toml` and preserves that backup on subsequent runs. Refresh **Settings → Mini & Pets** if needed.
+
+Codex controls animation timing. The local installer leaves notification hooks and account-synced pets untouched. The games, focus timer and message center run in the Windows app.
+
+## Updates and removal
+
+Since v1.5.0, Xiaoba checks GitHub for releases automatically. Choose **更新并重启** (Update and restart) to install one. In **偏好设置**, use **检查更新** to check manually or turn off **自动检查更新**. Updates replace the Windows EXE in place and preserve your local data. [Update behavior and recovery](desktop/README.md#检查更新)
+
+For v1.4.3 or earlier, quit from the tray and replace the old EXE once with the new one from the extracted ZIP. Use the release ZIP when sharing Xiaoba. GitHub’s **Code → Download ZIP** contains source files.
+
+To remove the Windows app, quit Xiaoba, remove any hooks you configured and delete the app files. Keep `%LOCALAPPDATA%\XiaobaDesktop` if you want your history.
+
+## Build and test
+
+Use 64-bit Windows with .NET Framework 4.8 and PowerShell. The [build script](desktop/build.ps1) compiles the WPF app and embeds its artwork in `outputs/xiaoba/desktop/XiaobaDesktop.exe`. Run it from the repository root.
+
+```powershell
+.\desktop\build.ps1
+```
+
+Tests and packaging require Python 3.11 or later.
 
 ```powershell
 python -m unittest discover -s tests -v
 python work/release.py
 ```
 
-以 [Program.cs](desktop/Program.cs) 的 AssemblyVersion 为版本来源，AssemblyFileVersion 与之保持一致。两处均填写四段版本号，末段为 0。在 [CHANGELOG.md](CHANGELOG.md) 顶部填写相同版本的三段式标题，例如 `## v1.1.0`。更换原生图集时，先校验动作图，再同步更新安装脚本中的 SHA-256。
+The installer tests use temporary homes and Python’s `tomllib` to check configuration, first backups and repeat installs. They use Windows PowerShell 5.1 by default. Set `$env:XIAOBA_TEST_POWERSHELL = 'pwsh'` to test with PowerShell 7. The test processes use `-ExecutionPolicy Bypass` without changing system policy. Installing the pet requires no Python.
 
-[GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。只有向远端推送与版本一致的 `vX.Y.Z` 标签才会触发正式发布。发布任务复核 SHA-256 后，将同一个安装包分别以带版本号的文件名和固定文件名 `Xiaoba-Windows-Codex.zip` 上传，并为两者附上各自的校验文件。GitHub 将新版本标记为 Latest 后，本页顶部的下载和校验链接会自动指向该版本。
+### Local pet assets and installer
 
-安装脚本支持带注释或引号的 `[desktop]` 表、缩进和带引号的设置项，以及没有末尾换行的配置。其他设置和多行字符串会保留；重复安装不会重写相同配置。配置通过同目录临时文件替换，首次备份仍保留。如果配置使用根级 `desktop.xxx` 或内联表写法，脚本会在复制宠物前提示改为 `[desktop]` 表；重复表、重复设置项及不支持的多行目标值也会停止安装。
+The [v2 sprite sheet and metadata](work/xiaoba/native) contain nine animation states and 16 gaze directions in an 8-column, 11-row grid of 192 × 208 pixel cells. To regenerate the [animation overview](outputs/xiaoba/completed-contact.png) with Pillow, run the following command.
 
-开发者可用 Python 3.11+ 运行安装回归测试：`python -m unittest discover -s tests -v`。测试只操作临时目录，用 `tomllib` 检查配置结果，并检查首次备份与重复安装行为。默认使用 Windows PowerShell 5.1；设置 `XIAOBA_TEST_POWERSHELL=pwsh` 可切换 PowerShell 7。测试进程单独使用 `-ExecutionPolicy Bypass` 来执行临时复制的本项目脚本，不修改系统执行策略。安装本身不依赖 Python。
+```powershell
+python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs/xiaoba/completed-contact.png
+```
 
-[`outputs/xiaoba/completed-contact.png`](outputs/xiaoba/completed-contact.png) 是九种动作的总览，可用 `python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs/xiaoba/completed-contact.png` 重新生成。
+After replacing the artwork, review the animation frames and update the SHA-256 in [the installer](work/安装小巴.ps1). To install from source, run `& '.\work\安装小巴.ps1'` from the repository root. Keep `Update-XiaobaConfig.ps1` and `xiaoba/native/` alongside the installer.
+
+The installer handles quoted keys and table names, indentation and files without a final newline. It preserves comments and unrelated multiline strings, uses temporary files in the same directory and skips unchanged configuration. Convert root-level `desktop.xxx` keys or inline tables to a `[desktop]` table before installing. Duplicate desktop tables, repeated pet settings and unsupported multiline values for those settings stop installation.
+
+### Prepare a release
+
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Start [CHANGELOG.md](CHANGELOG.md) with the matching `## vX.Y.Z` heading.
+2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
+3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. Pushing a matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. The download links above follow GitHub’s latest release.
+
+[Desktop context and memory](docs/desktop-intelligence.md) · [Research and validation](docs/research-1.3.0.md) · [Engineering review](docs/review-1.2.0.md)

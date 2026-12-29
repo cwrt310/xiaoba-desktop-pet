@@ -40,6 +40,7 @@ namespace XiaobaDesktop
         private readonly Companion companion = new Companion();
         private readonly EventWaitHandle showCompanion;
         private readonly EventWaitHandle showLake;
+        private readonly EventWaitHandle showPlayroom;
         private CompanionWindow desk;
         private long nextTick;
         private long nextRestore;
@@ -76,7 +77,7 @@ namespace XiaobaDesktop
         private string shownFile;
 
         internal PetWindow(EventWaitHandle recallEvent, EventWaitHandle centerEvent, EventWaitHandle companionEvent,
-            EventWaitHandle lakeEvent, Dictionary<string, EventWaitHandle> playSignals)
+            EventWaitHandle lakeEvent, EventWaitHandle playroomEvent, Dictionary<string, EventWaitHandle> playSignals)
         {
             context = new DesktopContext(options, DesktopSignals.Sample);
             signals = playSignals;
@@ -84,6 +85,7 @@ namespace XiaobaDesktop
             showCenter = centerEvent;
             showCompanion = companionEvent;
             showLake = lakeEvent;
+            showPlayroom = playroomEvent;
             Title = "小巴桌宠";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -214,10 +216,10 @@ namespace XiaobaDesktop
             panel.Present();
         }
 
-        private void OpenLake()
+        private void OpenLake(bool fishing = true)
         {
             var panel = GetPanel();
-            panel.OpenLake();
+            if (fishing) panel.OpenLake(); else panel.OpenPlayroom();
             panel.Present();
         }
 
@@ -387,7 +389,7 @@ namespace XiaobaDesktop
                 case "companion": OpenCompanion(); return;
                 case "messages": OpenCenter(null); return;
                 case "mind": OpenPanel(true); return;
-                case "lake": OpenLake(); return;
+                case "lake": OpenLake(false); return;
                 case "unread": ToggleRecent(); return;
                 case "exit": Close(); return;
                 case "recall": RecallPet(); return;
@@ -629,6 +631,7 @@ namespace XiaobaDesktop
             if (showCenter.WaitOne(0)) OpenCenter(null);
             if (showCompanion.WaitOne(0)) OpenCompanion();
             if (showLake.WaitOne(0)) OpenLake();
+            if (showPlayroom.WaitOne(0)) OpenLake(false);
             if (!pressed && motion != "settle")
                 foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();

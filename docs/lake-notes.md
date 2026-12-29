@@ -21,6 +21,6 @@
 <details>
 <summary>提前看看集齐六种鱼的图鉴</summary>
 
-![星湖图鉴和月牙斗鱼](lake-book.png)
+![钓起极光鳐，集齐星湖图鉴](lake-book.png)
 
 </details>

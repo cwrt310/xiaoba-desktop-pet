@@ -40,12 +40,11 @@ namespace XiaobaDesktop
         {
             sprites = shared;
             lakePage = Part<ScrollViewer>("LakeView");
+            InitPlayroom();
             lakeAction = Part<Button>("LakeAction");
-            lakePage.SizeChanged += delegate {
-                Part<Viewbox>("LakeFrame").MaxHeight = Math.Max(103, Math.Min(355, lakePage.ActualHeight - 141));
-            };
+            lakePage.SizeChanged += delegate { LayoutPlayroom(); };
             Activated += delegate { SyncLake(); };
-            Deactivated += delegate { StopLake(); };
+            Deactivated += delegate { if (activity!=Activity.Garden) StopLake(); };
             StateChanged += delegate { SyncLake(); };
             IsVisibleChanged += delegate { SyncLake(); };
             Closed += delegate { StopLake(); };
@@ -68,7 +67,7 @@ namespace XiaobaDesktop
             // Invoking through accessibility or Enter is a tap. Mouse and Space also support holding.
             lakeAction.Click += delegate { if (Game != null && !Game.Held) { LakePress(); LakeRelease(); } };
             PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
-                if (current != PanelPage.Lake || e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None) return;
+                if (current != PanelPage.Lake || activity != Activity.Fishing || e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None) return;
                 if (!lakeAction.IsKeyboardFocused && Keyboard.FocusedElement is ButtonBase) return;
                 e.Handled = true;
                 if (e.IsRepeat || lakeMouse != null || lakeKey) return;
@@ -86,8 +85,8 @@ namespace XiaobaDesktop
         {
             if (Game == null)
             {
-                Game = new LakeGame(new LakeBook(), new Random());
-                scene = new LakeScene(Game, sprites ?? Animation.Load());
+                Game = new LakeGame(Collection, new Random());
+                scene = new LakeScene(Game, PlaySprites);
                 Part<Viewbox>("LakeFrame").Child = scene;
                 var gallery = Part<UniformGrid>("LakeGallery");
                 for (int i = 0; i < tiles.Length; i++)
@@ -101,16 +100,13 @@ namespace XiaobaDesktop
                 PopulateBook();
                 RefreshLake();
             }
-            SelectTab(PanelPage.Lake);
-            lakePage.ScrollToTop();
-            lakeAction.Focus();
+            ShowActivity(Activity.Fishing);
         }
 
         private void SyncLake()
         {
-            if (Game == null) return;
-            if (closed || current != PanelPage.Lake || !IsActive || !IsVisible ||
-                WindowState == WindowState.Minimized || lakePaused)
+            if (closed || current != PanelPage.Lake || (!IsActive && activity!=Activity.Garden) || !IsVisible ||
+                WindowState == WindowState.Minimized || (activity == Activity.Fishing && lakePaused))
             {
                 StopLake();
                 return;
@@ -133,14 +129,17 @@ namespace XiaobaDesktop
         {
             double elapsed = lakeTime.Elapsed.TotalSeconds;
             // Keep idle scenery inexpensive, and respond to active casts at display cadence.
-            if (!lakeLive || elapsed < (Game.Active ? .009 : .038)) return;
+            bool fast = activity == Activity.Fishing ? Game.Active : activity == Activity.Party && board.Animating;
+            if (!lakeLive || elapsed < (fast ? .009 : IsActive ? .031 : .075)) return;
             lakeTime.Restart();
-            TickLake(elapsed);
+            if (activity == Activity.Garden) tank.Advance(Math.Min(elapsed,.1));
+            else if (activity == Activity.Party) TickParty(elapsed);
+            else TickLake(elapsed);
         }
 
         internal void TickLake(double seconds)
         {
-            if (lakePaused || current != PanelPage.Lake) return;
+            if (lakePaused || current != PanelPage.Lake || activity != Activity.Fishing) return;
             var old = Game.Phase;
             Game.Advance(seconds);
             scene.InvalidateVisual();

@@ -47,7 +47,7 @@ namespace XiaobaDesktop
             InitChat(chatBridge ?? new ChatBridge());
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
             InitLake(lakeMotions);
-            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); }, OpenLake);
+            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); }, OpenPlayroom);
             Part<Image>("Pet").Source = image;
             Part<Border>("CommandIcon").Child = QuickPanel.Icon("invite", PanelTheme.Paint("#3859D9"), 18);
             Part<Border>("DigestIcon").Child = QuickPanel.Icon("mail", PanelTheme.Paint("#087D77"), 18);
@@ -124,7 +124,7 @@ namespace XiaobaDesktop
             SyncLake();
             Title = page == PanelPage.Messages ? "小巴 · 消息中心" :
                 page == PanelPage.Mind ? "小巴 · 感知与记忆" :
-                page == PanelPage.Lake ? "小巴 · 星湖夜钓" : "小巴 · 陪伴面板";
+                page == PanelPage.Lake ? PlayTitle : "小巴 · 陪伴面板";
         }
 
         internal void OpenMessages(string search = null, bool onlyUnread = false, bool attention = false, string id = null)
@@ -167,7 +167,7 @@ namespace XiaobaDesktop
             if (!IsActive) Activate();
             if (current == PanelPage.Home) input.Focus();
             else if (current == PanelPage.Messages) reader.FocusSearch();
-            else if (current == PanelPage.Lake) Part<Button>("LakeAction").Focus();
+            else if (current == PanelPage.Lake) FocusPlayroom();
         }
 
         internal void Draft(string title)
@@ -198,6 +198,7 @@ namespace XiaobaDesktop
         {
             var c = model.Clock;
             UpdateEnvironment();
+            UpdatePlayroom(utc);
             string stats = "今日 " + c.TodayRounds(utc) + " 轮  ·  " + c.TodayMinutes(utc) + " 分钟";
             if (lastStats != stats) { Part<Button>("Stats").Content = stats; lastStats = stats; }
             ShowPart("Presets", !c.Active);
@@ -361,6 +362,8 @@ namespace XiaobaDesktop
                         break;
                     case "mind": case "recall": OpenMind(cmd.Text); break;
                     case "lake": OpenLake(); break;
+                    case "party": OpenParty(); break;
+                    case "garden": OpenGarden(); break;
                     case "remember":
                         error = StoreFact(cmd.Text, null);
                         if (error != null) { Reply(error, true); return; }

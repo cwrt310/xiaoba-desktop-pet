@@ -224,6 +224,13 @@ class DesktopTests(unittest.TestCase):
         subprocess.run([str(self.exe), "--lake"], check=True, timeout=8)
         self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
 
+    def test_playroom_signal(self):
+        event = self.kernel.CreateEventW(None, False, False, self.channel + "-Playroom")
+        self.assertTrue(event)
+        self.addCleanup(self.kernel.CloseHandle, event)
+        self.invoke("--playroom")
+        self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
+
     def test_companion_signal(self):
         event = self.kernel.CreateEventW(None, False, False, self.channel + "-Companion")
         self.assertTrue(event)

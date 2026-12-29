@@ -69,7 +69,11 @@ namespace XiaobaDesktop
                 phrase.EndsWith("休息", StringComparison.Ordinal) ? "break" : "";
             switch (phrase)
             {
-                case "一起钓鱼": case "陪我钓鱼": case "星湖夜钓": case "一起玩":
+                case "一起玩": case "鱼群派对": case "消除":
+                    return new CompanionCommand("party");
+                case "水族箱": case "看鱼":
+                    return new CompanionCommand("garden");
+                case "一起钓鱼": case "陪我钓鱼": case "星湖夜钓":
                     return new CompanionCommand("lake");
                 case "我的记忆": case "长期记忆": case "环境感知": case "感知与记忆": case "你记得什么":
                     return new CompanionCommand("mind");

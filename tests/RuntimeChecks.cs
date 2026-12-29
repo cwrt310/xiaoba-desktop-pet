@@ -42,6 +42,8 @@ internal static class RuntimeChecks
             else if (args[0] == "chat") ChatChecks.Run();
             else if (args[0] == "lakebook") LakeBookChecks.Run();
             else if (args[0] == "lake-rules") LakeRulesChecks.Run();
+            else if (args[0] == "shoal-rules") ShoalChecks.Run();
+            else if (args[0] == "playroom") CheckPlayroom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "lake") CheckLake(args.Length == 2 ? args[1] : null);
             else if (args[0] == "interaction") CheckInteraction();
             else if (args[0] == "priority") CheckPriority();
@@ -676,6 +678,89 @@ internal static class RuntimeChecks
             list.Items.Cast<HistoryEntry>().Single(x=>x.Id=="002").Unread,"reading offset and new unread preserved");
         panel.Close();
         Require(app.Windows.Count==0,"close releases the only panel");
+    }
+
+    private static void CheckPlayroom(string output)
+    {
+        Require(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
+            !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated playroom profile");
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var state=new Companion();
+        var sprites=Animation.Load();
+        var panel=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
+        var root=(Grid)panel.Content;
+        Action<string> click = name => ((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Action settle = () => { for(int i=0;i<34;i++) panel.TickParty(1.0/60); };
+        var entry=(TextBox)root.FindName("Input");
+        entry.Text="暂存的文字";
+        click("LakeTab");
+        var journal=panel.Party;
+        Require(panel.Title.Contains("派对") && journal.Daily && panel.Game==null,"playroom starts on puzzle only");
+        Render(root,620,670,output,"shoal");
+        Render(root,474,300,output,"shoal-small");
+        foreach (var name in new[]{"PartyGrid","PartyUndo","PartyHint"})
+        {
+            var item=(FrameworkElement)root.FindName(name);
+            var at=item.TranslatePoint(new Point(item.ActualWidth,item.ActualHeight),root);
+            Require(at.Y<=301 && at.X<=474 && item.ActualHeight>30,"minimum layout fits "+name);
+        }
+        click("PartyHint");
+        Render(root,620,670,output,"shoal-hint");
+        Require(journal.Game.MovesLeft==10,"hint is free");
+        panel.PlayFish(journal.Game.Hint());
+        panel.PlayFish(journal.Game.Hint());
+        panel.TickParty(.09); panel.TickParty(.09);
+        Render(root,620,670,output,"shoal-drop");
+        Require(journal.Game.MovesLeft==9,"no repeated tap during fall");
+        settle();
+        click("PartyUndo");
+        Require(!journal.CanUndo && journal.Game.MovesLeft==10,"undo in panel");
+        click("FreeShoal");
+        panel.PlayFish(journal.Game.Hint()); settle();
+        click("DailyShoal");
+        Require(journal.Game.MovesLeft==10,"separate free board");
+        click("GardenTab");
+        Render(root,620,670,output,"garden-start");
+        Require(((TextBlock)root.FindName("GardenCount")).Text.Contains("做客") && new LakeBook().Total==0,"a guest without fake catch");
+        click("GardenTimer");
+        Require(state.Clock.Active && !state.Clock.IsBreak,"garden shares home focus");
+        click("GardenTimer"); Require(state.Clock.Paused,"garden pause");
+        click("GardenTimer"); Require(!state.Clock.Paused,"garden resume");
+        click("GardenEnd"); Require(!state.Clock.Active && state.Clock.TotalRounds==0,"no premature focus credit");
+        click("GardenFish"); click("LakeAction"); panel.TickLake(.05);
+        double age=panel.Game.Age;
+        click("PartyTab"); panel.TickLake(.1);
+        Require(panel.Game.Age==age && panel.Game.Phase==LakePhase.Cast,"subpage freezes fishing");
+        for(int i=0;i<10;i++) {panel.PlayFish(journal.Game.Hint()); settle();}
+        Require(journal.Game.Finished && ((Border)root.FindName("PartyResult")).Visibility==Visibility.Visible,"round ends and shows result");
+        Render(root,620,670,output,"shoal-end");
+        click("PlayAgain");
+        Require(journal.Game.MovesLeft==10 && new ShoalJournal(DateTime.Today).DayBest==journal.DayBest,"replay retains record");
+        click("FreeShoal");
+        Require(journal.Game.MovesLeft==9,"free progress survives restart of daily");
+        click("BackHome"); click("LakeTab");
+        Require(entry.Text=="暂存的文字" && panel.Party.Game.MovesLeft==9,"preserve drafts and progress on return");
+        panel.Close();
+
+        // Populate the private profile as a returning player for the aquarium view.
+        var book=new LakeBook();
+        for(int i=0;i<LakeBook.Species;i++) Require(book.Record(i,13+i),"populate demo species");
+        var utc=DateTime.UtcNow;
+        state.Clock.Start(1,"",false,utc.AddMinutes(-1));
+        Require(state.Clock.FinishIfDue(utc),"focus session completed");
+        panel=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
+        root=(Grid)panel.Content;
+        ((TextBox)root.FindName("Input")).Text="水族箱"; click("Send");
+        Require(panel.Title.Contains("水族箱") && ((Button)root.FindName("GardenPearl")).Content.ToString().Contains("已点亮") &&
+            ((TextBlock)root.FindName("GardenCount")).Text.Contains("6 / 6"),"real collection and focus rewards");
+        Render(root,620,670,output,"garden");
+        click("GardenFeed");
+        var tank=(FishGarden)((Border)root.FindName("Tank")).Child;
+        for(int i=0;i<25;i++) tank.Advance(1.0/30);
+        Render(root,620,670,output,"garden-feed");
+        Render(root,474,300,output,"garden-small");
+        Require(!Messages.HasUnread(),"playroom does not send messages");
+        panel.Close();
     }
 
     private static void CheckLake(string output)

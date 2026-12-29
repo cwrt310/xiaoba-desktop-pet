@@ -15,16 +15,73 @@ internal static class MotionChecks
     internal static void Run(Dictionary<string, Animation> motions)
     {
         foreach (var pair in motions)
+        {
             foreach (var frame in pair.Value.Frames)
                 Check(frame.IsFrozen, pair.Key + " has a mutable frame");
+            int end = pair.Value.DurationMs(pair.Key);
+            Check(pair.Value.FrameAt(pair.Key, end - 1) == pair.Value.Frames.Length - 1 &&
+                pair.Value.FrameAt(pair.Key, end) == pair.Value.Frames.Length, pair.Key + " duration and playback disagree");
+        }
         var idle = motions["idle"];
         Check(idle.Frames[0] == idle.Frames[1], "repeated idle samples allocated twice");
         Check(idle.FrameAt("idle", 4335) == idle.Frames.Length, "idle cycle drift");
-        Check(motions["waving"].FrameAt("waving", 2671) == 136, "wave ended early");
+        CheckWave(motions["waving"], idle);
         Check(motions["jumping"].FrameAt("jumping", 1932) == 115, "jump duration changed");
         foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 }) CheckJump(motions["jumping"], scale);
         CheckGait(motions["running-left"]);
         CheckGait(motions["running-right"]);
+    }
+
+    private static double FrameChange(BitmapSource frame, int stride, ref byte[] previous, ref byte[] current)
+    {
+        frame.CopyPixels(current, stride, 0);
+        int delta = 0;
+        for (int j = 0; j < current.Length; ++j) delta += Math.Abs(current[j] - previous[j]);
+        var swap = previous;
+        previous = current;
+        current = swap;
+        return (double)delta / current.Length;
+    }
+
+    private static void CheckWave(Animation wave, Animation idle)
+    {
+        int duration = wave.DurationMs("waving");
+        Check(duration == 3100, "wave duration changed");
+        var rest = new FormatConvertedBitmap(idle.Frames[0], PixelFormats.Pbgra32, null, 0);
+        int stride = rest.PixelWidth * 4;
+        var previous = new byte[stride * rest.PixelHeight];
+        var current = new byte[previous.Length];
+        rest.CopyPixels(previous, stride, 0);
+        double peak = 0;
+        for (int tick = 0; tick < wave.Frames.Length; ++tick)
+        {
+            long frame = wave.FrameAt("waving", tick * 1000 / 60);
+            Check(frame == tick, "wave repeated or skipped a pose at 60 Hz");
+            double delta = FrameChange(wave.Frames[frame], stride, ref previous, ref current);
+            Check(tick == 0 ? delta == 0 : delta > 0, "wave entry or repeated frame " + tick);
+            peak = Math.Max(peak, delta);
+        }
+        Console.WriteLine("Wave: {0} ms, {1} poses, peak channel change {2:F3}", duration, wave.Frames.Length, peak);
+        Check(peak < 1.6, "abrupt wave transition");
+        Check(wave.Frames[0] == wave.Frames[wave.Frames.Length - 1], "wave does not return to rest");
+
+        // Starting in the middle of either the breath or the blink must not
+        // snap to the neutral pose. Include the join to the shared timeline.
+        double entryPeak = 0;
+        foreach (var pose in new HashSet<BitmapSource>(idle.Frames))
+        {
+            var entry = wave.WaveEntry(pose);
+            Check(entry[0] == pose && entry.Length == wave.FrameAt("waving", 100), "wave interrupts idle");
+            new FormatConvertedBitmap(pose, PixelFormats.Pbgra32, null, 0).CopyPixels(previous, stride, 0);
+            for (int i = 1; i <= entry.Length; ++i)
+            {
+                var frame = i < entry.Length ? entry[i] : wave.Frames[i];
+                Check(frame.IsFrozen, "mutable wave transition");
+                entryPeak = Math.Max(entryPeak, FrameChange(frame, stride, ref previous, ref current));
+            }
+        }
+        Console.WriteLine("Idle to wave: peak channel change {0:F3}", entryPeak);
+        Check(entryPeak < 1.4, "abrupt idle-to-wave transition");
     }
 
     // Measure the rendered silhouette, including resampling and the placement matrix.
@@ -88,6 +145,7 @@ internal static class MotionChecks
     private static void CheckGait(Animation gait)
     {
         var first = gait.Frames[0];
+        Check(gait.LoopLength == 112 && gait.Frames[gait.LoopLength] == first, "gait must skip the duplicated closing pose");
         int stride = first.PixelWidth * 4;
         var previous = new byte[stride * first.PixelHeight];
         var current = new byte[previous.Length];
@@ -96,13 +154,8 @@ internal static class MotionChecks
         {
             var frame = gait.Frames[i];
             Check(frame.Format == PixelFormats.Pbgra32, "gait requires premultiplied pixels");
-            frame.CopyPixels(current, stride, 0);
-            int delta = 0;
-            for (int j = 0; j < current.Length; ++j) delta += Math.Abs(current[j] - previous[j]);
-            Check(delta > 0 && delta < 8 * current.Length, "repeated or abrupt gait frame " + i);
-            var swap = previous;
-            previous = current;
-            current = swap;
+            double delta = FrameChange(frame, stride, ref previous, ref current);
+            Check(delta > 0 && delta < 8, "repeated or abrupt gait frame " + i);
         }
     }
 }

@@ -280,16 +280,22 @@ namespace XiaobaDesktop
 
         private void GardenControl(string text)
         {
+            gardenError=PlayTimerControl(text);
+            Refresh(DateTime.UtcNow);
+        }
+
+        private string PlayTimerControl(string text)
+        {
             var now=DateTime.UtcNow;
             try
             {
-                gardenError=model.Control(CompanionCommand.Parse(text,now.ToLocalTime()),now);
-                if (gardenError==null)
+                string error=model.Control(CompanionCommand.Parse(text,now.ToLocalTime()),now);
+                if (error==null)
                     changed(!model.Clock.Active || model.Clock.Paused ? "idle" : model.Clock.IsBreak ? "tea" : "study");
+                return error;
             }
-            catch (System.IO.IOException) { gardenError="计时暂时无法保存，请重试。"; }
-            catch (UnauthorizedAccessException) { gardenError="无法写入计时文件，请检查权限。"; }
-            Refresh(now);
+            catch (System.IO.IOException) { return "计时暂时无法保存，请重试。"; }
+            catch (UnauthorizedAccessException) { return "无法写入计时文件，请检查权限。"; }
         }
 
         private void GardenStats(DateTime now)

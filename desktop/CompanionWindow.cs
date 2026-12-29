@@ -76,6 +76,7 @@ namespace XiaobaDesktop
                     if (reader.DropDownOpen || Part<ComboBox>("IdleMinutes").IsDropDownOpen) return;
                     e.Handled = true;
                     if (e.IsRepeat) return;
+                    if (current==PanelPage.Room && BackFromRoom()) return;
                     if (current == PanelPage.Home && Part<UniformGrid>("Examples").Visibility == Visibility.Visible) ShowExamples(false);
                     else Close();
                 }
@@ -118,6 +119,7 @@ namespace XiaobaDesktop
 
         private void SelectTab(PanelPage page)
         {
+            if (floating && page!=PanelPage.Room) ExpandRoom();
             if (current == page) return;
             if (current == PanelPage.Messages) reader.Leave();
             current = page;

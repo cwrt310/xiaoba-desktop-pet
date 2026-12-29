@@ -14,16 +14,24 @@ namespace XiaobaDesktop
     internal sealed class RoomScene : Canvas
     {
         private readonly Image background = new Image { Width=600, Height=300 };
+        private readonly RoomWeather weather = new RoomWeather();
+        private readonly RoomBed bed = new RoomBed();
+        private readonly Ellipse shadow = new Ellipse { Width=86, Height=13, Fill=PanelTheme.Paint("#48342257") };
+        private readonly RoomFeedback effects = new RoomFeedback();
         private readonly FishGarden tank = new FishGarden { Width=560, Height=245, IsHitTestVisible=false };
         private readonly Grid pet = new Grid { Width=100, Height=108, IsHitTestVisible=false };
         private readonly PetActivity pose = new PetActivity();
         private readonly Image sprite = new Image { Stretch=Stretch.Fill };
         private readonly TranslateTransform movement = new TranslateTransform();
         private readonly Dictionary<string,Animation> motions;
+        private BitmapSource[] waveEntry;
         private readonly Action<string> interact;
         private int backdrop = -1, routine;
         private double elapsed, fishTime, walk, origin, target, rest=6;
         private bool automatic, focusing;
+        private string queued;
+        private double exitFrom,exitElapsed;
+        internal int Pats { get; private set; }
         private string activity = "idle";
         internal int Period { get; private set; }
         internal double Position { get; private set; }
@@ -40,10 +48,11 @@ namespace XiaobaDesktop
             UseLayoutRounding = false;
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
             Children.Add(background);
+            Children.Add(weather);
             var bowl = new Viewbox { Child=tank, Width=126, Height=60, Stretch=Stretch.Fill, IsHitTestVisible=false };
             Children.Add(bowl);
             SetLeft(bowl,433); SetTop(bowl,66);
-            var shadow = new Ellipse { Width=86, Height=13, Fill=PanelTheme.Paint("#48342257"), RenderTransform=movement };
+            shadow.RenderTransform=movement;
             Children.Add(shadow);
             SetLeft(shadow,-43); SetTop(shadow,259);
             pet.Children.Add(sprite); pet.Children.Add(pose);
@@ -52,15 +61,22 @@ namespace XiaobaDesktop
             transform.Children.Add(movement);
             pet.RenderTransform = transform;
             Children.Add(pet);
+            Children.Add(bed);
+            Children.Add(effects);
             SetLeft(pet,-50); SetTop(pet,161);
             Position=target=origin=292;
             MouseMove += delegate(object s, MouseEventArgs e) {
-                Cursor = Hit(e.GetPosition(this)) == null ? Cursors.Arrow : Cursors.Hand;
+                string key=Hit(e.GetPosition(this));
+                Cursor=key==null ? Cursors.Arrow : Cursors.Hand;
+                effects.Hint(key);
             };
+            MouseLeave+=delegate { effects.Hint(null); };
+            IsHitTestVisibleChanged+=delegate { if (!IsHitTestVisible) effects.Hint(null); };
             MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 var action = Hit(e.GetPosition(this));
                 if (action==null) return;
                 e.Handled=true;
+                effects.Hint(null);
                 interact(action);
             };
             DrawPet();
@@ -68,9 +84,11 @@ namespace XiaobaDesktop
 
         internal string Hit(Point p)
         {
+            if (bed.Visibility==Visibility.Visible && bed.TouchArea.Contains(p)) return "pat";
             if (new Rect(425,59,143,73).Contains(p)) return "garden";
-            if (new Rect(Position-45,123,90,150).Contains(p)) return "pat";
+            if (bed.Visibility!=Visibility.Visible && new Rect(Position-45,123,90,150).Contains(p)) return "pat";
             if (new Rect(197,120,48,53).Contains(p)) return "tea";
+            if (new Rect(187,22,217,137).Contains(p)) return "waving";
             if (p.X<193 && p.Y>=91 && p.Y<=264) return "study";
             if (p.X>=418 && p.Y>=142 && p.Y<=253) return "nap";
             return null;
@@ -88,6 +106,7 @@ namespace XiaobaDesktop
             focusing=focus;
             var key=Period*12 + rug*4 + level;
             if (backdrop==key) return;
+            weather.Configure(Period,level);
             var layer = new DrawingVisual();
             using (var d=layer.RenderOpen())
                 d.DrawImage(RoomArt.Image(Period,rug,level),new Rect(0,0,600,300));
@@ -98,11 +117,55 @@ namespace XiaobaDesktop
             backdrop=key;
         }
 
+        internal void Celebrate(int count,string reward)
+        {
+            effects.Earn(count,reward);
+        }
+
+        private double Duration
+        {
+            get { return activity=="waving" ? motions["waving"].DurationMs("waving")/1000.0 : PetActivity.Duration(activity); }
+        }
+
         internal void Act(string name)
         {
-            if (name==activity && !Resting) return;
+            if (name=="pat")
+            {
+                Pats=(activity=="pat" || queued=="pat") ? Pats+1 : 1;
+                if (bed.Visibility==Visibility.Visible)
+                    effects.Heart(bed.TouchArea.Left+bed.TouchArea.Width*.5,Pats);
+                else if (Pats>1) effects.Heart(Position,Pats);
+            }
+            if (queued!=null) { queued=name; return; }
+            if (name==activity && !Resting)
+            {
+                if (name=="pat") elapsed=Math.Min(elapsed,.94);
+                return;
+            }
+            // Put the book/cup away, or sit up first. Advance the natural outro
+            // instead of instantly switching from a horizontal pose to a walk.
+            if (!Walking && (activity=="nap" || activity=="tea" || activity=="study"))
+            {
+                double t=elapsed-walk;
+                if (t>.06 && Duration-t>.06)
+                {
+                    queued=name;
+                    exitFrom=t;
+                    exitElapsed=0;
+                    return;
+                }
+            }
+            BeginAction(name);
+        }
+
+        private void BeginAction(string name)
+        {
+            queued=null;
+            waveEntry=name=="waving" && Resting && sprite.Source!=motions["idle"].Frames[0]
+                ? motions["waving"].WaveEntry((BitmapSource)sprite.Source) : null;
             origin = Position;
-            target = name=="study" ? 146 : name=="nap" ? 475 : name=="pat" ? origin : 292;
+            target = name=="study" ? 146 : name=="nap" ? 475 : name=="tea" ? 235 :
+                name=="pat" || name=="waving" ? origin : 292;
             double distance=Math.Abs(target-origin);
             walk=distance<2 ? 0 : .5 + distance/123;
             activity=name;
@@ -114,7 +177,7 @@ namespace XiaobaDesktop
         {
             if (focusing) return "study";
             int turn=routine++%4;
-            if (turn==1) return "invite";
+            if (turn==1) return routine%8==2 ? "waving" : "invite";
             if (turn==2) return Period==3 ? "tea" : "study";
             if (turn==3) return Period==0 ? "study" : "nap";
             return Period==3 ? "nap" : Period==1 ? "study" : "tea";
@@ -122,14 +185,36 @@ namespace XiaobaDesktop
 
         internal void Advance(double seconds)
         {
+            effects.Advance(seconds);
             elapsed+=seconds;
             fishTime+=seconds;
-            if (fishTime>=.065) { tank.Advance(fishTime); fishTime=0; }
+            if (fishTime>=.05) { weather.Advance(fishTime); tank.Advance(fishTime); fishTime=0; }
+            if (queued!=null)
+            {
+                double duration=activity=="nap" ? .75 : .34;
+                exitElapsed+=seconds;
+                if (exitElapsed>=duration)
+                {
+                    double remainder=exitElapsed-duration;
+                    BeginAction(queued);
+                    elapsed=remainder;
+                }
+                else
+                {
+                    double t=exitElapsed/duration;
+                    double end=exitFrom<Duration*.5 ? 0 : Duration;
+                    double start=exitFrom;
+                    if (activity=="nap") start=end==0 ? Math.Min(start,1.75) : Math.Max(start,end-1.75);
+                    elapsed=walk+start+(end-start)*t*t*(3-2*t);
+                    DrawPet();
+                    return;
+                }
+            }
             if (Resting)
             {
                 if (automatic && elapsed>=rest) { Act(Next()); return; }
             }
-            else if (elapsed>=walk+PetActivity.Duration(activity))
+            else if (elapsed>=walk+Duration)
             {
                 activity="idle";
                 elapsed=walk=0;
@@ -140,20 +225,113 @@ namespace XiaobaDesktop
 
         private void DrawPet()
         {
-            bool animate=Walking || Resting;
+            bool asleep=activity=="nap" && !Walking;
+            bool animate=Walking || Resting || activity=="waving";
             sprite.Visibility=animate ? Visibility.Visible : Visibility.Collapsed;
-            pose.Visibility=animate ? Visibility.Collapsed : Visibility.Visible;
+            pose.Visibility=animate || asleep ? Visibility.Collapsed : Visibility.Visible;
+            shadow.Visibility=asleep ? Visibility.Hidden : Visibility.Visible;
+            bed.Visibility=asleep ? Visibility.Visible : Visibility.Collapsed;
             double fraction=Walking ? elapsed/walk : 1;
             movement.X=Position=origin+(target-origin)*fraction*fraction*(3-2*fraction);
+            if (asleep)
+            {
+                bed.SetFrame(Math.Max(0,elapsed-walk),motions["idle"],Period);
+                return;
+            }
             if (!animate)
             {
                 pose.SetFrame(activity,elapsed-walk,motions["idle"]);
                 return;
             }
-            string key=Walking ? (target>origin ? "running-right" : "running-left") : "idle";
+            string key=Walking ? (target>origin ? "running-right" : "running-left") : activity;
             var animation=motions[key];
-            long frame=animation.FrameAt(key,(long)(elapsed*(Walking ? 840 : 1000)));
-            sprite.Source=animation.Frames[frame%animation.Frames.Length];
+            // Anchor the gait to travelled distance; slow feet while arriving.
+            // The final sample of each two-step cycle repeats the first.
+            long frame=Walking ? (long)(Math.Abs(Position-origin)/170*animation.LoopLength) :
+                animation.FrameAt(key,(long)(elapsed*1000));
+            if (waveEntry!=null && frame>=waveEntry.Length) waveEntry=null;
+            sprite.Source=waveEntry!=null ? waveEntry[frame] : animation.Frames[frame%(Walking ? animation.LoopLength : animation.Frames.Length)];
+        }
+    }
+
+    // Reuse one unobtrusive status label and a bounded set of tiny particles.
+    internal sealed class RoomFeedback : Canvas
+    {
+        private readonly TextBlock caption=new TextBlock { Foreground=Brushes.White,FontSize=14,FontWeight=FontWeights.SemiBold };
+        private readonly Border badge;
+        private readonly Path[] hearts=new Path[5];
+        private readonly double[] started=new double[5];
+        private readonly double[] at=new double[5];
+        private int serial;
+        private double clock,until;
+        private string hint;
+
+        internal RoomFeedback()
+        {
+            Width=600; Height=300; IsHitTestVisible=false;
+            badge=new Border { Background=PanelTheme.Paint("#DD192340"),CornerRadius=new CornerRadius(13),
+                Padding=new Thickness(12,5,12,5),Child=caption,Visibility=Visibility.Hidden };
+            Children.Add(badge);
+            SetLeft(badge,15); SetTop(badge,13);
+            var shape=Geometry.Parse("M0,7 C-22,-6 -6,-16 0,-8 C6,-16 22,-6 0,7 Z");
+            shape.Freeze();
+            for (int i=0;i<hearts.Length;i++)
+            {
+                var heart=new Path { Data=shape,Fill=PanelTheme.Paint(i%2==0 ? "#FF6991" : "#FF9FB3"),
+                    Stroke=Brushes.White,StrokeThickness=1.25, Visibility=Visibility.Hidden };
+                Children.Add(heart);
+                hearts[i]=heart;
+            }
+        }
+
+        internal void Heart(double x,int count)
+        {
+            int slot=serial++%hearts.Length;
+            started[slot]=clock;
+            at[slot]=x+(count%2==0 ? 37 : -37);
+            hearts[slot].Visibility=Visibility.Visible;
+            Advance(0);
+        }
+
+        internal void Earn(int count,string reward)
+        {
+            until=clock+2.35;
+            Show("★  +"+count+(reward==null ? "  星光" : "    点亮了"+reward));
+        }
+
+        internal void Hint(string key)
+        {
+            hint=key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
+                key=="garden" ? "鱼缸  ·  去喂鱼" : key=="tea" ? "热茶  ·  喝一口" :
+                key=="waving" ? "窗边  ·  挥挥手" : key=="pat" ? "摸摸头" : null;
+            if (until<=clock) Show(hint);
+        }
+
+        private void Show(string text)
+        {
+            caption.Text=text;
+            badge.Opacity=1;
+            badge.Visibility=text==null ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        internal void Advance(double dt)
+        {
+            clock+=dt;
+            if (until>0)
+            {
+                if (until<=clock) { until=0; Show(hint); }
+                else badge.Opacity=Math.Min(1,(until-clock)*4);
+            }
+            for (int i=0;i<hearts.Length;i++)
+            {
+                var heart=hearts[i];
+                if (heart.Visibility!=Visibility.Visible) continue;
+                double t=(clock-started[i])/1.12;
+                if (t>=1) { heart.Visibility=Visibility.Hidden; continue; }
+                heart.Opacity=Math.Min(1,(1-t)*2);
+                SetLeft(heart,at[i]+8*Math.Sin(t*5+i));
+                SetTop(heart,145-54*t);
+            }
         }
     }
 }

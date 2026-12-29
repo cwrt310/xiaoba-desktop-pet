@@ -53,7 +53,7 @@ $sources += 'SourceRead','MessageMaintenance'
 $sources += 'WindowsToasts','ChatNotifications','ChatPane'
 $sources += 'LakeBook','LakeFish','LakeLandscape','LakeGame','LakeScene','LakePane'
 $sources += 'ShoalGame','ShoalJournal','ShoalBoard','FishGarden','Playroom'
-$sources += 'RoomArt','RoomScene','RoomPane','RoomJournal'
+$sources += 'RoomArt','RoomScene','RoomPane','RoomJournal','RoomFloat','RoomWeather','RoomBed'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'

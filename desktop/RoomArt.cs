@@ -222,6 +222,7 @@ namespace XiaobaDesktop
                     Box(Fade("FFF2B0", "D58551"), x, -3.5, 3.4, 10, 1.5, Brass, .7);
             }
 
+            // RoomWeather supplies the moving details over this still landscape.
             private void Lake()
             {
                 Box(Fade(At("9199E0", "42B1F1", "7879CE", "111B52"),
@@ -239,19 +240,12 @@ namespace XiaobaDesktop
                     }
                     Glow("7BFFF6A7", sun, y, 41, 41);
                     Shape(Fade("FFFFF8", "FFF29B"), "M310,39 A15,15 0 1 0 324,58 A14,14 0 0 1 310,39Z");
-                    Glint("FFFFDC", 318, 46, 3.7);
-                    Glint("FFEEAC", 274, 57, 4);
-                    Glint("FFFFED", 234, 36, 2.2);
-                    Glint("FFEC8A", 352, 37, 3.3);
-                    Shape(new LinearGradientBrush(Tint("FFFFFFFF"), Tint("003BC7FF"), 0), "M256,46 L302,22 257,47Z");
-                    Glint("FFFFFF", 256, 46, 2.4);
                 }
                 else
                 {
                     Glow("D2FFFAAD", sun, y, 60, 60);
                     Oval(Ink("4CFFF39E"), sun, y, 20, 20);
                     Oval(Fade("FFFFF3", "FFF293"), sun, y, 14, 14);
-                    Stroke("86636492", 1.1, "M258,54 Q262,53 264,57 Q265,54 269,54 M273,48 Q276,48 277,50 Q278,47 281,47");
                 }
                 Brush clouds = Fade(At("EFFFF9E8", "FBFFFFFF", "FFFED2", "97757EC8"),
                                     At("B5FFDECB", "A4ECFCFF", "89FFAB77", "8AFCBACE"));
@@ -290,15 +284,6 @@ namespace XiaobaDesktop
                     Oval(Ink(i < 18 ? "CDFFFFD7" : i % 3 == 1 ? "50FBFFFF" : "34245587"),
                         x, 114.8 + 44 * depth * depth, rnd.Next(1, 9), .35 + depth * .32);
                 }
-                Glint("FFFFFF", sun + 6, 130, 3.7);
-                Glint("FFFCCB", sun - 3, 141, 2.6);
-                Glint("FFFFEE", 358, 136, 2.6);
-                // A tiny sailing boat on the lake.
-                Patch("52436487", "M260,130 H281 L276,132 H263Z M270,132 L272,146 265,134Z");
-                Patch("583460", "M261,126 H280 L276,129 H265Z");
-                Line("9E595C", .9, 271, 110, 271, 126);
-                Patch("FFF8DD", "M270,111 V125 H262Z");
-                Patch("FF9078", "M272,114 L278,124 H272Z M271,110 L266,111 271,113Z");
             }
 
             private void Garland()

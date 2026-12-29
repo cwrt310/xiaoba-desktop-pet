@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Microsoft.Win32;
@@ -22,6 +23,7 @@ namespace XiaobaDesktop
         private readonly Dictionary<string, Animation> motions = Animation.Load();
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Image character = new Image();
+        private BitmapSource[] waveEntry;
         private readonly MatrixTransform placement = new MatrixTransform(Animation.Rest);
         private readonly PetMood mood = new PetMood();
         private readonly DragMotion drag = new DragMotion();
@@ -562,6 +564,8 @@ namespace XiaobaDesktop
         {
             if (closed) return;
             idleWake.Stop();
+            waveEntry = name == "waving" && motion == "idle" && character.Source != motions["idle"].Frames[0]
+                ? motions[name].WaveEntry((BitmapSource)character.Source) : null;
             motion = name;
             started = clock.ElapsedMilliseconds;
             if (name == "idle") nextGesture = started + random.Next(16000, 31001);
@@ -572,7 +576,7 @@ namespace XiaobaDesktop
             character.Visibility = scene ? Visibility.Hidden : Visibility.Visible;
             AutomationProperties.SetItemStatus(character, name == "settle" ? "站稳" : Program.Actions[name]);
             if (scene) activity.SetFrame(name, 0, motions["idle"], dragDirection);
-            else character.Source = motions[name].Frames[0];
+            else character.Source = waveEntry == null ? motions[name].Frames[0] : waveEntry[0];
             if (name == "idle") ScheduleIdleFrame(0);
             else SetRendering(true);
         }
@@ -695,8 +699,10 @@ namespace XiaobaDesktop
                 Play(choice);
                 return;
             }
-            var next = animation.Frames[frame % animation.Frames.Length];
-            if (motion == "jumping") placement.Matrix = animation.Placement((int)(frame % animation.Frames.Length));
+            int index = (int)(frame % (dragging ? animation.LoopLength : animation.Frames.Length));
+            if (waveEntry != null && index >= waveEntry.Length) waveEntry = null;
+            var next = waveEntry == null ? animation.Frames[index] : waveEntry[index];
+            if (motion == "jumping") placement.Matrix = animation.Placement(index);
             if (character.Source != next) character.Source = next;
             if (motion == "idle") ScheduleIdleFrame(elapsed);
         }

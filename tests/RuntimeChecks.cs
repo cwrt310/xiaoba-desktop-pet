@@ -672,6 +672,16 @@ internal static class RuntimeChecks
         WaitForView(()=>reading.VerticalOffset>170,"long article scrolled");
         double offset = reading.VerticalOffset;
         navigate("BackHome"); navigate("Mind");
+        navigate("RoomTab");
+        ((Button)root.FindName("RoomFloat")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.UpdateLayout();
+        Require(panel.Topmost && panel.ActualWidth<=365 && panel.ActualHeight<=220 &&
+            app.Windows.Count==1 && hwnd==handle.Handle,"floating room uses same native window");
+        var mini=(Viewbox)root.FindName("RoomFrame");
+        Require(mini.ActualHeight>=174 && mini.TranslatePoint(new Point(0,mini.ActualHeight),root).Y<=root.ActualHeight,
+            "floating room is fully visible");
+        navigate("BackHome");
+        Require(!panel.Topmost && panel.WindowStyle==WindowStyle.SingleBorderWindow,"tab restores normal panel");
         File.WriteAllText(Path.Combine(Messages.History,"002.json"),
             @"{""source"":""Build"",""state"":""waiting"",""title"":""稍后查看"",""text"":""新消息""}");
         navigate("MessagesTab");
@@ -706,9 +716,38 @@ internal static class RuntimeChecks
         var saved=new RoomJournal();
         Require(saved.TotalDays==5 && saved.Stars==log.Stars+3 && saved.Days.First().Species==3 &&
             saved.Days.First().Tea && saved.Days.First().Pat,"repeat interactions give one daily star");
+        Require(room.Pats==2,"second pat has feedback");
+        room.Advance(.47);
+        Render(root,620,670,output,"room-reaction");
         room.Advance(2.5);
+        panel.Refresh(DateTime.UtcNow);
         Render(root,620,670,output,"room");
         Render(root,474,300,output,"room-small");
+        Require(room.Hit(new Point(278,77))=="waving","window greeting");
+        click("RoomWave"); room.Advance(1.43);
+        Require(room.Activity=="waving" && !room.Walking,"room wave");
+        Render(root,620,670,output,"room-wave");
+        room.Advance(1.8);
+        Require(room.Resting,"wave finishes");
+        click("RoomFloat");
+        Require(panel.Topmost && panel.WindowStyle==WindowStyle.None && panel.Width==364 &&
+            ((Border)root.FindName("Navigation")).Visibility==Visibility.Collapsed,"compact single window");
+        click("FloatClock");
+        Require(((Button)root.FindName("FloatClock")).ToolTip.ToString().Contains("暂停"),"start timer from floating room");
+        Render(root,(int)panel.Width,(int)panel.Height,output,"room-float");
+        click("FloatClock");
+        Require(((Button)root.FindName("FloatClock")).ToolTip.ToString().Contains("继续"),"pause timer from floating room");
+        click("FloatSize"); click("FloatSize");
+        Render(root,(int)panel.Width,(int)panel.Height,output,"room-tiny");
+        Require(panel.Width==288 && ((Viewbox)root.FindName("RoomFrame")).ActualHeight>=137 &&
+            ((ScrollViewer)root.FindName("RoomView")).ScrollableHeight<2,"compact room fits at smallest size");
+        click("FloatExpand");
+        Require(!panel.Topmost && panel.Width>=490 && ((Border)root.FindName("Navigation")).Visibility==Visibility.Visible,
+            "restore panel chrome");
+        click("RoomFloat"); click("FloatClock"); click("FloatClock"); click("BackHome");
+        Require(!panel.Topmost && panel.Title.Contains("陪伴") && ((Button)root.FindName("Pause")).Content.ToString().Contains("继续"),
+            "timer and full layout survive tab navigation");
+        click("End"); click("RoomTab");
         click("RoomLog");
         Render(root,620,670,output,"room-diary");
         Require(((StackPanel)root.FindName("RoomEntries")).Children.Count==5,"diary summary");
@@ -734,6 +773,18 @@ internal static class RuntimeChecks
         Render(root,620,670,output,"room-morning");
         click("RoomNap"); room.Advance(4);
         Require(!room.Walking && room.Position==475 && room.Activity=="nap","walk to bed");
+        room.Advance(2.6); panel.Refresh(DateTime.UtcNow);
+        Render(root,620,670,output,"room-bed");
+        Require(room.Hit(new Point(529,180))=="pat","tucked-in pet can be patted");
+        click("RoomPat");
+        Require(room.Activity=="nap","no instant pop to standing");
+        room.Advance(.79);
+        Require(room.Activity=="pat","wakes before pat");
+        room.Advance(3); room.Advance(2.45);
+        click("RoomWave");
+        room.Advance(.12);
+        Require(room.Activity=="waving" && !room.Walking,"wave from the current rest pose");
+        room.Advance(3.2);
         room.Configure(18,0,3,false,false); room.Advance(8); room.Advance(15);
         Require(room.Period==2 && room.Resting,"automatic disabled");
         room.Configure(21,1,3,true,true); room.Advance(.1);

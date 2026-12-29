@@ -2,7 +2,7 @@
 
 这是一份自愿填写的试用单。小巴不会自动收集这些答案。可以只写一句最想保留的体验，或一个最想解决的问题。无需提交真实消息、昵称、桌面截图或本地存档。
 
-[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.1/Xiaoba-v2.0.0-preview.1-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.2/Xiaoba-v2.0.0-preview.2-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
 | 什么时候 | 试试看 | 记下一个感受 |
 | --- | --- | --- |

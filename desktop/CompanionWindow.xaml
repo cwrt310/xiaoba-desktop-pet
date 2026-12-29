@@ -10,7 +10,11 @@
     <StackPanel x:Name="RoomShell" MaxWidth="728" Margin="14,11,14,14">
       <DockPanel x:Name="RoomFloatBar" Visibility="Collapsed" Height="36" Margin="4,0,0,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="FloatClock" Padding="8,3" FontSize="12" Foreground="#B8F2E9" Background="#284354" Margin="0,0,7,0"/>
+          <Button x:Name="FloatClock" Padding="5,3" FontSize="12" Foreground="#B8F2E9" Background="#284354"/>
+          <Button x:Name="FloatTimes" Padding="4,3" Background="Transparent" Margin="0,0,3,0"
+                  ToolTip="选择专注与休息时长" AutomationProperties.Name="计时选项">
+            <Path Stroke="#AFD6DC" StrokeLineJoin="Round" StrokeThickness="1.6" Data="M0,1 L4,5 8,1"/>
+          </Button>
           <Button x:Name="FloatSize" Padding="4" Margin="0,0,3,0" Background="#35415E" ToolTip="切换小、中、大三档" AutomationProperties.Name="切换小屋大小"/>
           <Button x:Name="FloatExpand" Padding="4" Margin="0,0,3,0" Background="#35415E" ToolTip="展开面板  Esc" AutomationProperties.Name="展开面板"/>
           <Button x:Name="FloatClose" Padding="4" Background="Transparent" ToolTip="关闭面板，保留桌面小巴" AutomationProperties.Name="关闭小屋"/>
@@ -41,9 +45,31 @@
         </Grid>
       </DockPanel>
       <TextBlock x:Name="RoomError" Visibility="Collapsed" Foreground="#A83352" Margin="4,0,0,7" TextWrapping="Wrap"/>
-      <Viewbox x:Name="RoomFrame" Stretch="Uniform" MaxHeight="350" ToolTipService.IsEnabled="False"/>
+      <Grid x:Name="RoomStage" MaxHeight="350">
+        <Viewbox x:Name="RoomFrame" Stretch="Uniform" ToolTipService.IsEnabled="False"/>
+        <Border x:Name="RoomTimerTrack" Visibility="Collapsed" IsHitTestVisible="False" Margin="15,0,15,5"
+                VerticalAlignment="Bottom" Height="4" Background="#7F2D2945" CornerRadius="2">
+          <Grid x:Name="RoomTimerMeter">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Border x:Name="RoomTimerFill" Background="#75F2D5" CornerRadius="2"/>
+          </Grid>
+        </Border>
+        <Border x:Name="RoomPrompt" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Background="#F51B2947" CornerRadius="13" Padding="9,6,5,6" Margin="3,7,3,0" MaxWidth="470">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="RoomPromptText" Foreground="#F4F7FF" FontSize="13" FontWeight="SemiBold" Margin="2,0,6,0"
+                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="RoomChoice1" FontSize="12" Background="#A8ECDD" Foreground="#123B43" FontWeight="SemiBold" Padding="8,4"/>
+            <Button x:Name="RoomChoice2" FontSize="12" Background="#354769" Foreground="White" Padding="8,4" Margin="5,0,0,0"/>
+            <Button x:Name="RoomChoice3" FontSize="12" Background="#354769" Foreground="White" Padding="8,4" Margin="5,0,0,0"/>
+            <Button x:Name="RoomChoiceClose" ToolTip="收起" AutomationProperties.Name="收起计时选项" Background="Transparent" Padding="7">
+              <Path Stroke="#DCE4F2" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0,0 L9,9 M9,0 L0,9"/>
+            </Button>
+          </StackPanel>
+        </Border>
+      </Grid>
       <StackPanel x:Name="RoomLiving">
-        <Border Style="{DynamicResource Pane}" Padding="11,10,11,11" Margin="0,10,0,0">
+        <Border Style="{DynamicResource Pane}" Padding="11,9,11,10" Margin="0,8,0,0">
           <StackPanel>
             <DockPanel Margin="4,0,3,9">
               <TextBlock x:Name="RoomPeriod" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#796490" FontSize="12.5" Margin="6,0,0,0"/>
@@ -59,13 +85,30 @@
             </UniformGrid>
           </StackPanel>
         </Border>
-        <Border Style="{DynamicResource Pane}" Padding="15,12" Margin="0,10,0,0">
+        <Border Style="{DynamicResource Pane}" Padding="15,10" Margin="0,8,0,0">
           <StackPanel>
+            <DockPanel Margin="0,0,0,9" Height="31">
+              <Button x:Name="RoomTimes" DockPanel.Dock="Right" Margin="3,0,0,0" Padding="8,3" ToolTip="选择专注与休息时长" AutomationProperties.Name="计时选项">
+                <Path Stroke="#4B5E97" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M0,1 L4,5 8,1"/>
+              </Button>
+              <Button x:Name="RoomClock" DockPanel.Dock="Right" Padding="9,3" Foreground="#0B6865" Background="#E0F6F2"/>
+              <Button x:Name="RoomWater" DockPanel.Dock="Left" Padding="7,3" Foreground="#256F74" Background="#E4F6F3"
+                      ToolTip="浇水，提前看看下一阶段的花" AutomationProperties.Name="浇水">
+                <StackPanel Orientation="Horizontal">
+                  <Path Margin="0,0,5,0" Stroke="#29807A" StrokeThickness="1.35" Fill="#94D8D3" StrokeLineJoin="Round"
+                        VerticalAlignment="Center" Data="M6,1 C5,4 1,7 1,10 A5,5 0 1 0 11,10 C11,7 7,4 6,1 Z M4,10 L5,12"/>
+                  <TextBlock Text="浇水"/>
+                </StackPanel>
+              </Button>
+              <TextBlock x:Name="RoomGrowth" Margin="9,0,6,0" Foreground="#3F6075" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" FontSize="13" ToolTip="每天完成专注再回小屋，窗边花就会长大一点。隔天不来不会枯萎。"/>
+            </DockPanel>
+            <Border Height="1" Background="#ECF0F9" Margin="0,0,0,8"/>
             <DockPanel>
               <TextBlock x:Name="RoomNext" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="13" Foreground="#54678B"/>
               <TextBlock x:Name="RoomStars" Style="{DynamicResource Heading}" Foreground="#9C5615"/>
             </DockPanel>
-            <Grid Height="6" Margin="0,10,0,11">
+            <Grid Height="5" Margin="0,7,0,9">
               <Border CornerRadius="3" Background="#F4EFEA"/>
               <Grid x:Name="RoomMeter">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>

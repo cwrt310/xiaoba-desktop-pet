@@ -53,14 +53,14 @@ $sources += 'SourceRead','MessageMaintenance'
 $sources += 'WindowsToasts','ChatNotifications','ChatPane'
 $sources += 'LakeBook','LakeFish','LakeLandscape','LakeGame','LakeScene','LakePane'
 $sources += 'ShoalGame','ShoalJournal','ShoalBoard','FishGarden','Playroom'
-$sources += 'RoomArt','RoomScene','RoomPane','RoomJournal','RoomFloat','RoomWeather','RoomBed'
+$sources += 'RoomArt','RoomScene','RoomPane','RoomJournal','RoomFloat','RoomPlacement','RoomWeather','RoomBed','RoomBloom','RoomFocus'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
     $sources += 'SignalChecks','MemoryChecks','ContextChecks'
     $sources += 'FeedChecks','UpdateChecks','ReplyChecks','ChatChecks'
     $sources += 'LakeBookChecks','LakeRulesChecks','ShoalChecks'
-    $sources += 'RoomJournalChecks'
+    $sources += 'RoomJournalChecks','RoomPlacementChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

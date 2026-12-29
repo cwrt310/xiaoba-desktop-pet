@@ -45,7 +45,7 @@ class RuntimeTests(unittest.TestCase):
             fr'internal static readonly string Channel = @"Local\XiaobaTest-{uuid.uuid4().hex}"; '
             '}}', encoding="utf-8")
         for checks in ("Runtime", "Motion", "Query", "Command", "Focus", "Activity", "Companion",
-                       "Signal", "Memory", "Context", "Feed", "Update", "Reply", "Chat", "LakeBook", "LakeRules", "Shoal", "RoomJournal"):
+                       "Signal", "Memory", "Context", "Feed", "Update", "Reply", "Chat", "LakeBook", "LakeRules", "Shoal", "RoomJournal", "RoomPlacement"):
             shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
         if result.returncode:
@@ -85,6 +85,12 @@ class RuntimeTests(unittest.TestCase):
 
     def test_room_scene(self):
         self.check_runtime("room")
+
+    def test_room_placement(self):
+        self.check_runtime("room-placement")
+
+    def test_room_focus(self):
+        self.check_runtime("room-focus")
 
     def test_inbox_previews_search_and_batch(self):
         self.check_runtime("inbox")

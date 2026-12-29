@@ -2,13 +2,13 @@
 
 这是一份自愿填写的试用单。小巴不会自动收集这些答案。可以只写一句最想保留的体验，或一个最想解决的问题。无需提交真实消息、昵称、桌面截图或本地存档。
 
-[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.2/Xiaoba-v2.0.0-preview.2-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
 | 什么时候 | 试试看 | 记下一个感受 |
 | --- | --- | --- |
 | 第一次打开 | 右键小巴进入「小屋」，点点桌上的茶杯，选一块地毯。 | 哪一步让你停下来找按钮？ |
-| 第二天 | 按平时习惯使用电脑。想起来才打开小屋。 | 什么让你想再见她一次？如果没打开，也可以写下原因。 |
-| 第 3 到 6 天 | 自选一次专注或鱼群派对，回小屋看看。也可以只让她待在桌面。 | 小巴在什么时候刚好能帮上忙，什么时候会打断你？ |
+| 第二天 | 悬浮小屋，挪到桌角，切一下大小。关闭面板后再悬浮。 | 位置合适吗？开着其他应用时，能找到计时器吗？ |
+| 第 3 到 6 天 | 在小屋开始专注，看看窗边花的变化。到点后选休息，或者不点提示。 | 到点提示是在帮忙还是会打断你？花的进度好懂吗？ |
 | 第七天 | 回看日记和房间里的变化，决定是否继续留下小巴。 | 想留下的一个细节是什么？最想关掉的功能是什么？ |
 
 ## 如果愿意分享

@@ -4,7 +4,7 @@
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-**[Try v2.0.0-preview.2 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.2/Xiaoba-v2.0.0-preview.2-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.2/Xiaoba-v2.0.0-preview.2-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Try v2.0.0-preview.3 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
@@ -46,9 +46,13 @@ Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or 
 
 [<img src="docs/room.png" width="320" alt="Xiaoba in her room with a desk, a bed and an aquarium">](docs/room.png) [<img src="docs/room-diary.png" width="320" alt="Room diary with daily visits and milestones">](docs/room-diary.png)
 
-**Keep the room beside your work.** Choose **悬浮** to turn the same panel into a small window that stays on top. Drag the name to move it. The overlapping squares cycle through three sizes. Click the timer to start, pause or resume a focus session. Press `Esc` or double-click the name to return to the full panel.
+**Keep the room beside your work.** Choose **悬浮** to pin the room above other windows. Drag the name to move it. The overlapping squares cycle through three sizes. Xiaoba remembers your choice and where you put the room. Double-click the name to return to the full panel.
 
-![Floating room with a focus timer](docs/room-float.png)
+**Work at your own pace.** Click the timer to start, pause or resume. Use the arrow beside it for a shorter session, a longer one or a break. When time is up, choose what comes next right in the room. The prompt closes after two minutes and never starts a new timer on its own. The report stays in the message center.
+
+![Floating room with a focus timer](docs/room-float.png) ![A completed focus session with options to rest or focus again](docs/room-done-small.png)
+
+**Grow a flower by the window.** Finish a focus session and visit the room that day. Do this on three different days to see it in full bloom. Earlier focus days in the room diary count too. Click the [flowerpot or 浇水](docs/room-water.png) for a 15-second peek at the next stage. Missed days never set you back.
 
 Click the window for a slower wave, the teacup for a drink, or the bed to tuck Xiaoba in. You can pat her again while the hearts are still rising. The [night scene](docs/room-bed.png) has a drifting sailboat and occasional shooting stars.
 
@@ -198,7 +202,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.2`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.3`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

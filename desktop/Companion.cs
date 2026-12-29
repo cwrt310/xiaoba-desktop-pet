@@ -79,12 +79,30 @@ namespace XiaobaDesktop
     }
 
     // One writer (the desktop GUI). No polling of other apps, keystrokes or clipboard.
+    internal sealed class TimerResult
+    {
+        internal readonly bool WasBreak;
+        internal readonly int Minutes;
+        internal readonly DateTime DueUtc;
+        internal TimerResult(bool rest,int minutes,DateTime due)
+        {
+            WasBreak=rest; Minutes=minutes; DueUtc=due;
+        }
+
+        internal bool Fresh(DateTime utc)
+        {
+            return utc>=DueUtc && (utc-DueUtc).TotalMinutes<2;
+        }
+    }
+
     internal sealed class Companion
     {
         private static readonly string PathName = Path.Combine(Profile.Home, "companion.json");
         private const int Limit = 32;
         private List<Memo> items = new List<Memo>();
         internal readonly FocusClock Clock = new FocusClock();
+        internal TimerResult RoomResult { get; private set; }
+        internal void DismissResult() { RoomResult=null; }
         internal bool Unavailable { get; private set; }
         private bool listBusy;
         internal bool Finishing { get; private set; }
@@ -201,6 +219,7 @@ namespace XiaobaDesktop
                 case "break": case "focus":
                     if (Clock.Active) return "已有计时，结束这一轮后就能重新开始。";
                     Clock.Start(command.Minutes, command.Text, command.Kind == "break", utc);
+                    DismissResult();
                     break;
                 case "pause":
                     if (!Clock.Active || Clock.Paused) return "当前没有运行中的计时。";
@@ -219,7 +238,7 @@ namespace XiaobaDesktop
             return null;
         }
 
-        internal async Task<bool> FinishAsync(DateTime utc)
+        internal async Task<bool> FinishAsync(DateTime utc, Func<TimerResult,bool> canShowInRoom=null)
         {
             if (Finishing || !Clock.Active || Clock.Paused || Clock.RemainingSeconds(utc) > 0) return false;
             if (listBusy && !Clock.IsBreak) return false;
@@ -243,8 +262,14 @@ namespace XiaobaDesktop
                 string title = rest ? "休息结束" : "已专注 " + Clock.Minutes + " 分钟";
                 var n = new Notice { source = "小巴", title = title, text = detail, state = "review" };
                 var token = new Guid(BitConverter.GetBytes(start.Ticks).Concat(BitConverter.GetBytes(due.Ticks)).ToArray());
-                Messages.SaveNotice(n, due, token, false);
-                return Clock.FinishIfDue(utc);
+                // Decide on the dispatcher after the asynchronous scan. Keep the
+                // report in history either way, with only one visible reminder.
+                var result = new TimerResult(rest,Clock.Minutes,due);
+                bool inline=canShowInRoom!=null && canShowInRoom(result);
+                Messages.SaveNotice(n, due, token, inline);
+                if (!Clock.FinishIfDue(utc)) return false;
+                RoomResult=inline ? result : null;
+                return true;
             }
             finally { Finishing = false; }
         }

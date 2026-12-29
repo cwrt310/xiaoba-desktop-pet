@@ -12,12 +12,10 @@ namespace XiaobaDesktop
     // Compact mode reuses the current window, timer, render loop and data.
     internal sealed partial class CompanionWindow
     {
-        private static readonly int[] RoomWidths = { 288, 364, 456 };
-        private int roomSize = 1;
-        private bool floating, restoreMaximized;
+        private RoomPlacement roomPlacement;
+        private bool floating, restoreMaximized, draggingRoom;
         private Rect panelBounds;
         private Brush panelBackground;
-        private Point? floatPosition;
         private string timerError;
 
         private void InitRoomFloat()
@@ -29,21 +27,36 @@ namespace XiaobaDesktop
             ClickOn("FloatExpand",ExpandRoom);
             ClickOn("FloatClose",Close);
             ClickOn("FloatSize",delegate {
-                roomSize=(roomSize+1)%RoomWidths.Length;
-                SizeRoom(new Point(Left,Top));
+                if (!floating) return;
+                roomPlacement.NextSize();
+                SizeRoom();
             });
-            ClickOn("FloatClock",delegate {
-                var c=model.Clock;
-                if (model.Finishing || c.Unavailable) return;
-                timerError=PlayTimerControl(!c.Active ? "专注"+preferences.Focus+"分钟" : c.Paused ? "继续" : "暂停");
-                Refresh(DateTime.UtcNow);
-            });
+            SourceInitialized+=delegate {
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=RoomDisplayChanged;
+                SystemParameters.StaticPropertyChanged+=RoomWorkAreaChanged;
+            };
+            Closed+=delegate {
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=RoomDisplayChanged;
+                SystemParameters.StaticPropertyChanged-=RoomWorkAreaChanged;
+            };
+            DpiChanged+=RoomDisplayChanged;
+            StateChanged+=RoomDisplayChanged;
             Part<Border>("FloatGrip").MouseLeftButtonDown+=delegate(object sender, MouseButtonEventArgs e) {
                 e.Handled=true;
                 if (e.ClickCount>1) { ExpandRoom(); return; }
-                if (e.LeftButton!=MouseButtonState.Pressed || !IsVisible) return;
-                DragMove();
-                if (floating) SizeRoom(new Point(Left,Top));
+                if (e.LeftButton!=MouseButtonState.Pressed || !IsVisible || !floating) return;
+                var start=new Point(Left,Top);
+                draggingRoom=true;
+                try { DragMove(); }
+                finally { draggingRoom=false; }
+                if (closed || !floating || WindowState!=WindowState.Normal) return;
+                var at=new Point(Left,Top);
+                if (at!=start)
+                {
+                    var screen=Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
+                    roomPlacement.Move(screen.DeviceName,PanelWorkArea(screen),at);
+                }
+                SizeRoom();
             };
         }
 
@@ -54,27 +67,43 @@ namespace XiaobaDesktop
                 StrokeLineJoin=PenLineJoin.Round, Data=Geometry.Parse(data) };
         }
 
-        private Rect PanelWorkArea()
+        private Rect PanelWorkArea(Forms.Screen target=null)
         {
             var src=PresentationSource.FromVisual(this);
             if (src==null || src.CompositionTarget==null) return SystemParameters.WorkArea;
-            var screen=Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).WorkingArea;
+            var screen=(target ?? Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle)).WorkingArea;
             var toDip=src.CompositionTarget.TransformFromDevice;
             return new Rect(toDip.Transform(new Point(screen.Left,screen.Top)),toDip.Transform(new Point(screen.Right,screen.Bottom)));
         }
 
-        private void SizeRoom(Point at)
+        private void RoomDisplayChanged(object sender, EventArgs e)
         {
-            var area=PanelWorkArea();
-            Width=Math.Min(area.Width,RoomWidths[roomSize]);
-            Height=42+(Width-12)*.5;
-            var pos=PetLayout.Fit(area,Width,Height,at.X,at.Y);
-            Left=pos.X; Top=pos.Y;
+            Dispatcher.BeginInvoke(new Action(delegate {
+                if (!closed && floating && !draggingRoom && WindowState==WindowState.Normal) SizeRoom();
+            }));
+        }
+
+        private void RoomWorkAreaChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName=="WorkArea") RoomDisplayChanged(sender,e);
+        }
+
+        private void SizeRoom()
+        {
+            // If a screen disappears, use this window's nearest work area.
+            // Leave the saved monitor and margins intact for reconnection.
+            var screen=Array.Find(Forms.Screen.AllScreens,s=>s.DeviceName==roomPlacement.Display);
+            var bounds=roomPlacement.Bounds(PanelWorkArea(screen));
+            Width=bounds.Width; Height=bounds.Height;
+            Left=bounds.Left; Top=bounds.Top;
+            if (timerMenu!=TimerMenu.None) ShowTimerMenu();
+            FloatStatus();
         }
 
         private void FloatRoom()
         {
             if (floating || editingRoom || readingDiary || current!=PanelPage.Room) return;
+            if (roomPlacement==null) roomPlacement=new RoomPlacement();
             restoreMaximized=WindowState==WindowState.Maximized;
             if (WindowState!=WindowState.Normal) WindowState=WindowState.Normal;
             var work=PanelWorkArea();
@@ -91,7 +120,7 @@ namespace XiaobaDesktop
             MinWidth=MinHeight=0;
             ResizeMode=ResizeMode.NoResize;
             WindowStyle=WindowStyle.None;
-            SizeRoom(floatPosition ?? new Point(work.Right-RoomWidths[roomSize]-20,work.Top+28));
+            SizeRoom();
             Topmost=true;
             ChangeRoomPage();
             UpdateRoom(DateTime.UtcNow);
@@ -101,7 +130,6 @@ namespace XiaobaDesktop
         private void ExpandRoom()
         {
             if (!floating) return;
-            floatPosition=new Point(Left,Top);
             floating=false;
             Topmost=false;
             if (WindowState==WindowState.Minimized) WindowState=WindowState.Normal;
@@ -124,26 +152,22 @@ namespace XiaobaDesktop
             Part<Button>("RoomFloat").Focus();
         }
 
-        private void FloatStatus(DateTime utc)
+        private void FloatStatus()
         {
-            var clock=model.Clock;
-            var timer=Part<Button>("FloatClock");
-            timer.IsEnabled=!model.Finishing && !clock.Unavailable;
-            string title=!clock.Active ? "▶ 专注" : clock.Paused ? "▶ 继续" : clock.IsBreak ? "Ⅱ 休息" : "Ⅱ 专注";
-            timer.Content=clock.Unavailable ? "计时不可用" : title+"  "+Time(clock.Active ? clock.RemainingSeconds(utc) : preferences.Focus*60);
-            timer.ToolTip=!clock.Active ? "开始一轮专注" : clock.Paused ? "继续计时" : "暂停计时";
-            System.Windows.Automation.AutomationProperties.SetName(timer,(string)timer.ToolTip);
             var grip=Part<Border>("FloatGrip");
             var warning=timerError ?? (room.Saved ? roomFailure : "小屋记录未保存，请展开面板查看");
             var caption=Part<TextBlock>("FloatName");
-            caption.Text=warning==null ? PetName+"的小屋" : "未能保存";
+            caption.Text=warning!=null ? (Width<340 ? "未保存" : "未能保存") :
+                Width<340 ? PetName : PetName+"的小屋";
             Part<Ellipse>("FloatLight").Fill=warning==null ? PanelTheme.Paint("#87E4CB") : PanelTheme.Paint("#FFAD86");
-            grip.ToolTip=warning ?? "拖动小屋，双击展开";
+            grip.ToolTip=warning ?? (roomPlacement.Saved ? "拖动小屋，双击展开" :
+                "悬浮位置和大小仅本次生效，请检查 room-placement.txt。");
         }
 
         private bool BackFromRoom()
         {
-            if (floating) ExpandRoom();
+            if (timerMenu!=TimerMenu.None) HideTimerMenu();
+            else if (floating) ExpandRoom();
             else if (readingDiary) ShowDiary();
             else if (editingRoom)
             {

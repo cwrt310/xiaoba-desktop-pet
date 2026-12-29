@@ -286,8 +286,9 @@ namespace XiaobaDesktop
                 try { delivered = companion.Deliver(utc); }
                 catch (IOException) { RetryCompanion(); }
                 catch (UnauthorizedAccessException) { RetryCompanion(); }
-                bool finished = await companion.FinishAsync(utc);
+                bool finished = await companion.FinishAsync(utc, CanShowRoomResult);
                 if (closed) return;
+                if (finished) utc=DateTime.UtcNow;
                 if (finished || delivered)
                 {
                     dirty = true;
@@ -316,6 +317,12 @@ namespace XiaobaDesktop
             catch (IOException) { RetryCompanion(); }
             catch (UnauthorizedAccessException) { RetryCompanion(); }
             finally { ticking = false; }
+        }
+
+        private bool CanShowRoomResult(TimerResult result)
+        {
+            return !closed && !Quiet && !context.Suppress && desk!=null &&
+                desk.CanShowRoomResult(result,DateTime.UtcNow);
         }
 
         private void RetryCompanion()
@@ -433,6 +440,7 @@ namespace XiaobaDesktop
                             var until=Quiet ? DateTime.MinValue : DateTime.UtcNow.AddHours(1);
                             Messages.SetQuiet(until);
                             quietUntil=until;
+                            if (desk!=null) desk.RoomQuietChanged(until);
                             if (Quiet) { Dismiss(); Play("idle"); }
                         }
                         CompanionChanged(null);

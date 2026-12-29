@@ -45,6 +45,8 @@ internal static class RuntimeChecks
             else if (args[0] == "shoal-rules") ShoalChecks.Run();
             else if (args[0] == "playroom") CheckPlayroom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room-journal") RoomJournalChecks.Run();
+            else if (args[0] == "room-placement") RoomPlacementChecks.Run();
+            else if (args[0] == "room-focus") CheckRoomFocus(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room") CheckRoom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "lake") CheckLake(args.Length == 2 ? args[1] : null);
             else if (args[0] == "interaction") CheckInteraction();
@@ -789,6 +791,14 @@ internal static class RuntimeChecks
         Require(room.Period==2 && room.Resting,"automatic disabled");
         room.Configure(21,1,3,true,true); room.Advance(.1);
         Require(room.Activity=="study","focus time favors reading");
+        room.Advance(15); room.Advance(12);
+        Require(room.Resting,"extra breathing room while focusing");
+        room.Advance(20); room.Advance(15); room.Advance(30); room.Advance(15); room.Advance(30);
+        Require(room.Activity=="tea","occasionally have tea during focus");
+        room.Advance(15); room.Configure(21,1,3,true,false,true); room.Advance(2);
+        Require(room.Activity=="tea","break starts with a drink");
+        room.Advance(15); room.Advance(25);
+        Require(room.Activity=="nap","break alternates with a nap");
         click("RoomTank");
         Require(panel.Title.Contains("水族箱"),"shared aquarium");
         click("RoomTab"); click("StarPlay");
@@ -814,6 +824,110 @@ internal static class RuntimeChecks
         Require(afterMidnight.Date==tomorrow && !afterMidnight.Pat && !afterMidnight.Tea && !afterMidnight.PuzzleStar,
             "new local day starts with fresh interactions");
         retry.Close();
+    }
+
+    private static void CheckRoomFocus(string output)
+    {
+        Require(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
+            !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated focus room");
+        var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var state=new Companion();
+        var sprites=Animation.Load();
+        var panel=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
+        var root=(Grid)panel.Content;
+        var today=DateTime.Today;
+        var now=today.AddHours(11).ToUniversalTime();
+        Action<string> click=name=>((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var prompt=(Border)root.FindName("RoomPrompt");
+        var journal=new RoomJournal();
+        Require(journal.Visit(today.AddDays(-4),15,0,false) && journal.Visit(today.AddDays(-1),25,0,false) &&
+            journal.Growth==2 && journal.FocusDays==2,"earlier focus days grow flowers");
+        click("RoomTab");
+        panel.Refresh(now);
+        var scene=(RoomScene)((Viewbox)root.FindName("RoomFrame")).Child;
+        Require(scene.FlowerStage==2 && scene.Hit(new Point(391,186))=="water","plant hit area and past growth");
+        int before=new RoomJournal().Stars;
+        click("RoomWater"); scene.Advance(.64);
+        Require(scene.FlowerStage==3 && scene.Watering && new RoomJournal().Stars==before,"watering previews the bloom");
+        Render(root,620,670,output,"room-water");
+        scene.Advance(.1,15);
+        Require(scene.FlowerStage==2 && !scene.Watering,"watering preview expires without extra credit");
+        click("RoomTimes");
+        Render(root,620,670,output,"room-options");
+        click("RoomChoice1");
+        Require(state.Clock.Active && state.Clock.Minutes==15 && !state.Clock.IsBreak,"start short focus");
+        click("RoomClock");
+        Require(state.Clock.Paused,"full room pauses");
+        click("RoomTimes"); click("RoomChoice2");
+        Require(state.Clock.Active && prompt.Visibility==Visibility.Visible,"early end requires confirmation");
+        click("RoomChoice1");
+        Require(state.Clock.Active && state.Clock.Paused,"cancel early end");
+        click("RoomTimes"); click("RoomChoice2"); click("RoomChoice2");
+        Require(!state.Clock.Active && state.RoomResult==null && state.Clock.TodayRounds(now)==0,"cancelled timer never blooms");
+
+        // A simulated deadline is deterministic even when the wall clock is near midnight.
+        state.Clock.Start(25,"",false,now.AddMinutes(-25));
+        panel.Refresh(now.AddMinutes(-9));
+        scene.Advance(6.2);
+        Render(root,620,670,output,"room-study");
+        click("RoomFloat"); click("FloatSize"); click("FloatSize");
+        panel.Refresh(now.AddMinutes(-9));
+        Render(root,(int)panel.Width,(int)panel.Height,output,"room-clock-small");
+        var pending=state.FinishAsync(now,r=>r.Fresh(now));
+        WaitForView(()=>pending.IsCompleted,"report saved");
+        Require(pending.GetAwaiter().GetResult() && state.RoomResult!=null && !state.RoomResult.WasBreak &&
+            state.RoomResult.Minutes==25 && !state.RoomResult.Fresh(now.AddMinutes(2)),"short-lived completion");
+        panel.Refresh(now);
+        Require(prompt.Visibility==Visibility.Visible && new RoomJournal().Growth==3 &&
+            new RoomJournal().Stars==before+1,"finish grows a permanent flower");
+        Render(root,(int)panel.Width,(int)panel.Height,output,"room-done-small");
+        Require(prompt.ActualWidth<=panel.Width-16 && prompt.ActualHeight<52 &&
+            prompt.Child.DesiredSize.Width<panel.Width-28,"small choices fit");
+        Require((!Directory.Exists(Messages.Inbox) || Directory.GetFiles(Messages.Inbox,"*.json").Length==0) &&
+            Directory.GetFiles(Messages.History,"*.json").Length==1 && Messages.HasUnread(),"inline completion keeps a single unread report");
+        panel.Refresh(now.AddMinutes(3));
+        Require(prompt.Visibility!=Visibility.Visible && !state.Clock.Active && state.RoomResult==null,"stale result never auto-starts");
+        panel.Close();
+
+        var live=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites) {
+            ShowActivated=false,ShowInTaskbar=false,Opacity=0,WindowStartupLocation=WindowStartupLocation.Manual,
+            Left=0,Top=0,Width=620,Height=480
+        };
+        root=(Grid)live.Content;
+        prompt=(Border)root.FindName("RoomPrompt");
+        live.OpenRoom(); live.Show(); live.UpdateLayout(); click("RoomFloat"); live.UpdateLayout();
+        Require(live.Width==288,"floating size survives reopening");
+        var deadline=DateTime.UtcNow;
+        var result=new TimerResult(false,25,deadline);
+        Require(live.CanShowRoomResult(result,deadline) && !live.CanShowRoomResult(result,deadline.AddHours(1)),"inactive room can show only fresh completions");
+        Messages.SetQuiet(deadline.AddHours(1));
+        live.Refresh(deadline.AddSeconds(-8));
+        live.Refresh(deadline);
+        Require(!live.CanShowRoomResult(result,deadline),"respect quiet time even while a compact room is visible");
+        Messages.SetQuiet(DateTime.MinValue);
+        state.Clock.Start(1,"",false,deadline.AddMinutes(-1));
+        pending=state.FinishAsync(deadline,r=>live.CanShowRoomResult(r,deadline));
+        WaitForView(()=>pending.IsCompleted,"background focus done");
+        Require(pending.GetAwaiter().GetResult(),"visible room completion");
+        live.Refresh(deadline); live.UpdateLayout();
+        Require(prompt.Visibility==Visibility.Visible && !state.Clock.Active,"offer break without auto-start");
+        Require((string)((Button)root.FindName("RoomChoice2")).Tag=="专注1分钟","repeat uses the duration that just finished");
+        click("RoomChoice1");
+        Require(state.Clock.Active && state.Clock.IsBreak && state.Clock.Minutes==5 && state.RoomResult==null,"start preferred break");
+        DateTime end=state.Clock.DueUtc;
+        click("RoomChoice1");
+        Require(state.Clock.DueUtc==end && !state.Clock.Paused,"ignore repeat click on dismissed action");
+        Require(state.FinishAsync(end,r=>live.CanShowRoomResult(r,end)).GetAwaiter().GetResult(),"break completes");
+        live.Refresh(end); live.UpdateLayout();
+        Require(prompt.Visibility==Visibility.Visible && state.RoomResult.WasBreak,"offer a fresh focus");
+        click("RoomChoiceClose");
+        Require(state.RoomResult==null && !state.Clock.Active,"dismiss stays idle");
+        click("FloatTimes"); click("RoomChoice3");
+        Require(state.Clock.Active && state.Clock.IsBreak,"quick break shortcut");
+        state.Clock.Cancel();
+        live.Close();
+        Require(app.Windows.Count==0,"floating timer closes cleanly");
     }
 
     private static void CheckPlayroom(string output)

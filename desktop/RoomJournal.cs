@@ -52,6 +52,8 @@ namespace XiaobaDesktop
         internal int TotalDays { get { return visits.Count; } }
         internal DateTime? StartDate { get { return TotalDays == 0 ? (DateTime?)null : DateOf(visits[0]); } }
         internal int Stars { get; private set; }
+        internal int FocusDays { get; private set; }
+        internal int Growth { get { return Math.Min(3,FocusDays); } }
         internal int Level { get { return Stars >= 18 ? 3 : Stars >= 8 ? 2 : Stars >= 3 ? 1 : 0; } }
         internal int NextLevelAt { get { return Level == 0 ? 3 : Level == 1 ? 8 : Level == 2 ? 18 : 0; } }
         internal bool Unavailable { get { return blocked || !loaded; } }
@@ -129,6 +131,7 @@ namespace XiaobaDesktop
             visits = stamps;
             recent = rows;
             Stars = stars;
+            FocusDays = stamps.Count(v=>(v.Events & RoomDay.FocusBit)!=0);
         }
 
         private static JavaScriptSerializer Serializer()

@@ -15,6 +15,11 @@ namespace XiaobaDesktop
     {
         private readonly Image background = new Image { Width=600, Height=300 };
         private readonly RoomWeather weather = new RoomWeather();
+        private readonly RoomBloom flowers = new RoomBloom();
+        private int growth;
+        private double preview;
+        internal bool Watering { get { return flowers.Active; } }
+        internal int FlowerStage { get { return Math.Min(3,growth+(preview>0 ? 1 : 0)); } }
         private readonly RoomBed bed = new RoomBed();
         private readonly Ellipse shadow = new Ellipse { Width=86, Height=13, Fill=PanelTheme.Paint("#48342257") };
         private readonly RoomFeedback effects = new RoomFeedback();
@@ -28,7 +33,8 @@ namespace XiaobaDesktop
         private readonly Action<string> interact;
         private int backdrop = -1, routine;
         private double elapsed, fishTime, walk, origin, target, rest=6;
-        private bool automatic, focusing;
+        private bool automatic, focusing, takingBreak;
+        private int quietTurn;
         private string queued;
         private double exitFrom,exitElapsed;
         internal int Pats { get; private set; }
@@ -49,6 +55,7 @@ namespace XiaobaDesktop
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
             Children.Add(background);
             Children.Add(weather);
+            Children.Add(flowers);
             var bowl = new Viewbox { Child=tank, Width=126, Height=60, Stretch=Stretch.Fill, IsHitTestVisible=false };
             Children.Add(bowl);
             SetLeft(bowl,433); SetTop(bowl,66);
@@ -88,6 +95,7 @@ namespace XiaobaDesktop
             if (new Rect(425,59,143,73).Contains(p)) return "garden";
             if (bed.Visibility!=Visibility.Visible && new Rect(Position-45,123,90,150).Contains(p)) return "pat";
             if (new Rect(197,120,48,53).Contains(p)) return "tea";
+            if (new Rect(355,148,82,67).Contains(p) || new Rect(374,216,48,38).Contains(p)) return "water";
             if (new Rect(187,22,217,137).Contains(p)) return "waving";
             if (p.X<193 && p.Y>=91 && p.Y<=264) return "study";
             if (p.X>=418 && p.Y>=142 && p.Y<=253) return "nap";
@@ -99,11 +107,18 @@ namespace XiaobaDesktop
             tank.SetFish(species.Length==0 ? new[]{0} : species);
         }
 
-        internal void Configure(int hour,int rug,int level,bool play,bool focus)
+        internal void Configure(int hour,int rug,int level,bool play,bool focus,bool onBreak=false)
         {
             Period=hour<6 || hour>=19 ? 3 : hour<11 ? 0 : hour<17 ? 1 : 2;
             automatic=play;
+            if (focus!=focusing || onBreak!=takingBreak)
+            {
+                quietTurn=0;
+                // Finish the current gesture before settling into a new routine.
+                if (Resting) rest=Math.Min(rest,elapsed+1.2);
+            }
             focusing=focus;
+            takingBreak=onBreak;
             var key=Period*12 + rug*4 + level;
             if (backdrop==key) return;
             weather.Configure(Period,level);
@@ -120,6 +135,21 @@ namespace XiaobaDesktop
         internal void Celebrate(int count,string reward)
         {
             effects.Earn(count,reward);
+        }
+
+        internal void SetGrowth(int days)
+        {
+            if (growth!=days) preview=0;
+            growth=days;
+            flowers.Configure(Period,FlowerStage);
+        }
+
+        internal void Water()
+        {
+            flowers.Water();
+            preview=15;
+            flowers.Configure(Period,FlowerStage);
+            effects.Say(growth==3 ? "花儿喝饱啦" : "提前看看长大后的样子  ·  15 秒");
         }
 
         private double Duration
@@ -175,7 +205,8 @@ namespace XiaobaDesktop
 
         private string Next()
         {
-            if (focusing) return "study";
+            if (focusing) return ++quietTurn%4==0 ? "tea" : "study";
+            if (takingBreak) return ++quietTurn%2==1 ? "tea" : "nap";
             int turn=routine++%4;
             if (turn==1) return routine%8==2 ? "waving" : "invite";
             if (turn==2) return Period==3 ? "tea" : "study";
@@ -183,9 +214,12 @@ namespace XiaobaDesktop
             return Period==3 ? "nap" : Period==1 ? "study" : "tea";
         }
 
-        internal void Advance(double seconds)
+        internal void Advance(double seconds,double? wallSeconds=null)
         {
-            effects.Advance(seconds);
+            double dt=wallSeconds ?? seconds;
+            effects.Advance(dt);
+            flowers.Advance(dt);
+            if (preview>0 && (preview-=dt)<=0) flowers.Configure(Period,FlowerStage);
             elapsed+=seconds;
             fishTime+=seconds;
             if (fishTime>=.05) { weather.Advance(fishTime); tank.Advance(fishTime); fishTime=0; }
@@ -218,7 +252,7 @@ namespace XiaobaDesktop
             {
                 activity="idle";
                 elapsed=walk=0;
-                rest=5 + (routine*3%7);
+                rest=focusing ? 18+(quietTurn*5%11) : takingBreak ? 12+(quietTurn*3%8) : 5+(routine*3%7);
             }
             DrawPet();
         }
@@ -295,13 +329,18 @@ namespace XiaobaDesktop
 
         internal void Earn(int count,string reward)
         {
+            Say("★  +"+count+(reward==null ? "  星光" : "    点亮了"+reward));
+        }
+
+        internal void Say(string text)
+        {
             until=clock+2.35;
-            Show("★  +"+count+(reward==null ? "  星光" : "    点亮了"+reward));
+            Show(text);
         }
 
         internal void Hint(string key)
         {
-            hint=key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
+            hint=key=="water" ? "窗边花  ·  浇点水" : key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
                 key=="garden" ? "鱼缸  ·  去喂鱼" : key=="tea" ? "热茶  ·  喝一口" :
                 key=="waving" ? "窗边  ·  挥挥手" : key=="pat" ? "摸摸头" : null;
             if (until<=clock) Show(hint);

@@ -11,7 +11,7 @@ namespace XiaobaDesktop
 {
     // Coordinates are shared with RoomArt. The room is a static two-density
     // layer; only the small aquarium and character repaint on animation ticks.
-    internal sealed class RoomScene : Canvas
+    internal sealed partial class RoomScene : Canvas
     {
         private readonly Image background = new Image { Width=600, Height=300 };
         private readonly RoomWeather weather = new RoomWeather();
@@ -31,10 +31,12 @@ namespace XiaobaDesktop
         private readonly Dictionary<string,Animation> motions;
         private BitmapSource[] waveEntry;
         private readonly Action<string> interact;
-        private int backdrop = -1, routine;
+        private int backdrop = -1;
+        private readonly RoomRoutine routine=new RoomRoutine();
+        internal void Learn(IEnumerable<RoomDay> days) { routine.Learn(days); JustFinished=null; }
+        internal string JustFinished { get; private set; }
         private double elapsed, fishTime, walk, origin, target, rest=6;
         private bool automatic, focusing, takingBreak;
-        private int quietTurn;
         private string queued;
         private double exitFrom,exitElapsed;
         internal int Pats { get; private set; }
@@ -69,10 +71,12 @@ namespace XiaobaDesktop
             pet.RenderTransform = transform;
             Children.Add(pet);
             Children.Add(bed);
+            InitStar();
             Children.Add(effects);
             SetLeft(pet,-50); SetTop(pet,161);
             Position=target=origin=292;
             MouseMove += delegate(object s, MouseEventArgs e) {
+                if (Playing) { MoveStar(e.GetPosition(this)); return; }
                 string key=Hit(e.GetPosition(this));
                 Cursor=key==null ? Cursors.Arrow : Cursors.Hand;
                 effects.Hint(key);
@@ -80,17 +84,28 @@ namespace XiaobaDesktop
             MouseLeave+=delegate { effects.Hint(null); };
             IsHitTestVisibleChanged+=delegate { if (!IsHitTestVisible) effects.Hint(null); };
             MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
-                var action = Hit(e.GetPosition(this));
+                var point=e.GetPosition(this);
+                if (Playing)
+                {
+                    e.Handled=true;
+                    var frame=Parent as Viewbox;
+                    if (frame!=null) frame.Focus();
+                    if (PickStar(point) && !CaptureMouse()) ReturnStar();
+                    return;
+                }
+                var action = Hit(point);
                 if (action==null) return;
                 e.Handled=true;
                 effects.Hint(null);
-                interact(action);
+                if (action=="come") CallTo(point.X);
+                else interact(action);
             };
             DrawPet();
         }
 
         internal string Hit(Point p)
         {
+            if ((p-shelf).LengthSquared<=26*26) return "play";
             if (bed.Visibility==Visibility.Visible && bed.TouchArea.Contains(p)) return "pat";
             if (new Rect(425,59,143,73).Contains(p)) return "garden";
             if (bed.Visibility!=Visibility.Visible && new Rect(Position-45,123,90,150).Contains(p)) return "pat";
@@ -99,6 +114,7 @@ namespace XiaobaDesktop
             if (new Rect(187,22,217,137).Contains(p)) return "waving";
             if (p.X<193 && p.Y>=91 && p.Y<=264) return "study";
             if (p.X>=418 && p.Y>=142 && p.Y<=253) return "nap";
+            if (p.X>=110 && p.X<=490 && p.Y>=239 && p.Y<=300) return "come";
             return null;
         }
 
@@ -113,7 +129,7 @@ namespace XiaobaDesktop
             automatic=play;
             if (focus!=focusing || onBreak!=takingBreak)
             {
-                quietTurn=0;
+                routine.Mode(focus,onBreak);
                 // Finish the current gesture before settling into a new routine.
                 if (Resting) rest=Math.Min(rest,elapsed+1.2);
             }
@@ -159,6 +175,7 @@ namespace XiaobaDesktop
 
         internal void Act(string name)
         {
+            routine.Remember(name=="come" ? "waving" : name);
             if (name=="pat")
             {
                 Pats=(activity=="pat" || queued=="pat") ? Pats+1 : 1;
@@ -191,27 +208,27 @@ namespace XiaobaDesktop
         private void BeginAction(string name)
         {
             queued=null;
+            JustFinished=null;
+            if (name=="play")
+            {
+                waveEntry=null;
+                activity=name;
+                elapsed=walk=0;
+                Game=new RoomVolley(Position,random);
+                effects.Visibility=Visibility.Hidden;
+                DrawGame(0);
+                return;
+            }
             waveEntry=name=="waving" && Resting && sprite.Source!=motions["idle"].Frames[0]
                 ? motions["waving"].WaveEntry((BitmapSource)sprite.Source) : null;
             origin = Position;
             target = name=="study" ? 146 : name=="nap" ? 475 : name=="tea" ? 235 :
-                name=="pat" || name=="waving" ? origin : 292;
+                name=="come" ? callX : name=="pat" || name=="waving" ? origin : 292;
             double distance=Math.Abs(target-origin);
             walk=distance<2 ? 0 : .5 + distance/123;
-            activity=name;
+            activity=name=="come" ? "waving" : name;
             elapsed=0;
             DrawPet();
-        }
-
-        private string Next()
-        {
-            if (focusing) return ++quietTurn%4==0 ? "tea" : "study";
-            if (takingBreak) return ++quietTurn%2==1 ? "tea" : "nap";
-            int turn=routine++%4;
-            if (turn==1) return routine%8==2 ? "waving" : "invite";
-            if (turn==2) return Period==3 ? "tea" : "study";
-            if (turn==3) return Period==0 ? "study" : "nap";
-            return Period==3 ? "nap" : Period==1 ? "study" : "tea";
         }
 
         internal void Advance(double seconds,double? wallSeconds=null)
@@ -223,6 +240,7 @@ namespace XiaobaDesktop
             elapsed+=seconds;
             fishTime+=seconds;
             if (fishTime>=.05) { weather.Advance(fishTime); tank.Advance(fishTime); fishTime=0; }
+            if (Game!=null) { DrawGame(seconds); return; }
             if (queued!=null)
             {
                 double duration=activity=="nap" ? .75 : .34;
@@ -231,6 +249,7 @@ namespace XiaobaDesktop
                 {
                     double remainder=exitElapsed-duration;
                     BeginAction(queued);
+                    if (Game!=null) { DrawGame(remainder); return; }
                     elapsed=remainder;
                 }
                 else
@@ -246,13 +265,14 @@ namespace XiaobaDesktop
             }
             if (Resting)
             {
-                if (automatic && elapsed>=rest) { Act(Next()); return; }
+                if (automatic && elapsed>=rest) { BeginAction(routine.Next(Period)); return; }
             }
             else if (elapsed>=walk+Duration)
             {
+                JustFinished=activity;
                 activity="idle";
                 elapsed=walk=0;
-                rest=focusing ? 18+(quietTurn*5%11) : takingBreak ? 12+(quietTurn*3%8) : 5+(routine*3%7);
+                rest=routine.RestSeconds();
             }
             DrawPet();
         }
@@ -282,7 +302,7 @@ namespace XiaobaDesktop
             // Anchor the gait to travelled distance; slow feet while arriving.
             // The final sample of each two-step cycle repeats the first.
             long frame=Walking ? (long)(Math.Abs(Position-origin)/170*animation.LoopLength) :
-                animation.FrameAt(key,(long)(elapsed*1000));
+                animation.FrameAt(key,(long)((elapsed-walk)*1000));
             if (waveEntry!=null && frame>=waveEntry.Length) waveEntry=null;
             sprite.Source=waveEntry!=null ? waveEntry[frame] : animation.Frames[frame%(Walking ? animation.LoopLength : animation.Frames.Length)];
         }
@@ -340,7 +360,8 @@ namespace XiaobaDesktop
 
         internal void Hint(string key)
         {
-            hint=key=="water" ? "窗边花  ·  浇点水" : key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
+            hint=key=="play" ? "小星星  ·  和我传星" : key=="come" ? "地毯  ·  叫我过来" :
+                key=="water" ? "窗边花  ·  浇点水" : key=="study" ? "书桌  ·  陪我读书" : key=="nap" ? "小床  ·  打个盹" :
                 key=="garden" ? "鱼缸  ·  去喂鱼" : key=="tea" ? "热茶  ·  喝一口" :
                 key=="waving" ? "窗边  ·  挥挥手" : key=="pat" ? "摸摸头" : null;
             if (until<=clock) Show(hint);

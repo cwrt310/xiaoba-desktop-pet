@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -46,6 +47,9 @@ internal static class RuntimeChecks
             else if (args[0] == "playroom") CheckPlayroom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room-journal") RoomJournalChecks.Run();
             else if (args[0] == "room-placement") RoomPlacementChecks.Run();
+            else if (args[0] == "room-routine") RoomRoutineChecks.Run();
+            else if (args[0] == "room-star-score") RoomStarScoreChecks.Run();
+            else if (args[0] == "room-volley") CheckRoomVolley(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room-focus") CheckRoomFocus(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room") CheckRoom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "lake") CheckLake(args.Length == 2 ? args[1] : null);
@@ -824,6 +828,124 @@ internal static class RuntimeChecks
         Require(afterMidnight.Date==tomorrow && !afterMidnight.Pat && !afterMidnight.Tea && !afterMidnight.PuzzleStar,
             "new local day starts with fresh interactions");
         retry.Close();
+    }
+
+    private static void CheckRoomVolley(string output)
+    {
+        Require(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
+            !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated star game");
+        var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var state=new Companion();
+        var sprites=Animation.Load();
+        var panel=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
+        var root=(Grid)panel.Content;
+        var now=DateTime.Today.AddHours(14).ToUniversalTime();
+        Action<string> click=name=>((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        click("RoomTab");
+        var room=(RoomScene)((Viewbox)root.FindName("RoomFrame")).Child;
+        int stars=new RoomJournal().Stars;
+        Require(room.Hit(new Point(126,48))=="play" && room.Hit(new Point(423,275))=="come","discoverable shelf and rug");
+        Action<double> advance=dt=>{
+            while (dt>.000001)
+            {
+                double step=Math.Min(.0333333333,dt);
+                room.Advance(step);
+                dt-=step;
+            }
+            panel.Refresh(now);
+        };
+        click("RoomToss");
+        var g=room.Game;
+        Require(room.Playing && !g.Catchable && !room.PickStar(g.Star),"no catch while preparing");
+        advance(1.98);
+        Require(g.Catchable && g.Star.Y<145 && g.Star.Y>65,"catches open along a clear arc");
+        Render(root,620,670,output,"room-star");
+        Render(root,474,370,output,"room-star-small");
+        Require(!room.PickStar(new Point(0,0)) && room.PickStar(g.Star),"catch only near the star");
+        room.MoveStar(new Point(140,215));
+        advance(.25);
+        Require(g.Star==new Point(140,215) && g.Phase==RoomVolley.Step.Held,"aim without a time limit");
+        Render(root,620,670,output,"room-aim");
+        room.ReturnStar(); room.ReturnStar(); room.TapStar();
+        advance(.8);
+        Require(g.Running && room.Position>140 && room.Position<292 && room.Score.Best==1 &&
+            new RoomStarScore().Best==1,"run towards the player throw and score just once");
+        Render(root,620,670,output,"room-chase");
+        advance(.99);
+        Require(g.Jump>.3 && Math.Abs(room.Position-140)<.01,"meet the star at the top of a jump");
+        Render(root,620,670,output,"room-jump");
+        advance(1.72);
+        Require(g.Catchable,"a return pass");
+        click("RoomFloat"); click("FloatSize"); click("FloatSize");
+        panel.Refresh(now);
+        Render(root,(int)panel.Width,(int)panel.Height,output,"room-star-mini");
+        var bar=(Border)root.FindName("RoomGameBar");
+        Require(panel.Width==288 && bar.Visibility==Visibility.Visible && bar.Child.DesiredSize.Width<260,"compact controls fit");
+        var frame=(Viewbox)root.FindName("RoomFrame");
+        var bottom=bar.TranslatePoint(new Point(0,bar.ActualHeight),root).Y;
+        Require(room.TranslatePoint(new Point(g.Star.X,g.Star.Y-35),root).Y>bottom,"catch halo clears the toolbar");
+        click("FloatTimes"); panel.Refresh(now);
+        Require(bar.Visibility==Visibility.Collapsed && !frame.IsHitTestVisible,"timer controls have priority");
+        click("RoomChoiceClose"); panel.Refresh(now);
+        Require(bar.Visibility==Visibility.Visible && frame.IsHitTestVisible,"resume after timer controls");
+        room.TapStar();
+        Require(g.Streak==2 && room.Score.Best==2,"keyboard return");
+        advance(6.4);
+        Require(g.Phase==RoomVolley.Step.Waiting && g.Last==2 && g.Streak==0 && g.Catchable,"miss waits for player");
+        Render(root,(int)panel.Width,(int)panel.Height,output,"room-star-retry");
+        room.TapStar(); advance(2.9);
+        Require(g.Catchable && g.Streak==0 && room.PickStar(g.Star),"resting star restarts without farming points");
+        g.Drop();
+        Require(g.Catchable && room.Score.Best==2,"lost capture recovers");
+        click("RoomEndToss");
+        Require(!room.Playing && room.Resting && panel.Topmost && !Messages.HasUnread(),"end in the same compact window");
+        click("FloatExpand");
+        // The last pass has a random landing. Always call her across the rug.
+        double destination=room.Position<300 ? room.Position+115 : room.Position-115;
+        room.CallTo(destination); advance(.44);
+        Require(room.Walking,"called to rug");
+        advance(2.2);
+        Require(!room.Walking && Math.Abs(room.Position-destination)<.01 && room.Activity=="waving","greet after arriving");
+        advance(3.5);
+        click("RoomNap"); advance(3.9);
+        click("RoomToss");
+        Require(room.Playing && room.Game==null,"wait for natural wake before starting");
+        advance(.91);
+        Require(room.Game!=null,"awake to play");
+        click("RoomTea");
+        Require(!room.Playing && room.Activity=="tea","other actions cleanly replace game");
+        click("RoomToss"); advance(1);
+        click("RoomLog");
+        Require(!room.Playing && ((Border)root.FindName("RoomGameBar")).Visibility==Visibility.Collapsed,"diary stops game");
+        click("RoomLog"); click("RoomToss"); click("BackHome");
+        Require(!room.Playing && !state.Clock.Active && new RoomJournal().Stars==stars+1 &&
+            new RoomStarScore().Best==2,"leaving the room keeps only the best streak and tea credit");
+        panel.Close();
+        Require(app.Windows.Count==0,"game opens no extra windows");
+
+        // Route keys through the actual WPF scene on a non-activating test window.
+        var live=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites) {
+            ShowActivated=false,ShowInTaskbar=false,Opacity=0,WindowStartupLocation=WindowStartupLocation.Manual,
+            Left=0,Top=0,Width=620,Height=480
+        };
+        root=(Grid)live.Content;
+        live.OpenRoom(); live.Show(); live.UpdateLayout();
+        click("RoomToss");
+        frame=(Viewbox)root.FindName("RoomFrame");
+        room=(RoomScene)frame.Child;
+        room.Advance(1.8);
+        Func<UIElement,Key,bool> press=(target,key)=>{
+            var e=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(live),0,key) {
+                RoutedEvent=Keyboard.PreviewKeyDownEvent
+            };
+            target.RaiseEvent(e);
+            return e.Handled;
+        };
+        press((Button)root.FindName("RoomClock"),Key.Space);
+        Require(room.Game.Catchable && press(frame,Key.Space) && room.Game.Streak==1,"only room playfield handles Space");
+        Require(press(frame,Key.Escape) && !room.Playing && live.IsVisible,"Escape returns to the same room");
+        live.Close();
     }
 
     private static void CheckRoomFocus(string output)

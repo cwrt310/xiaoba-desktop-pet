@@ -4,7 +4,7 @@
 
 **[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-**[试用 Windows 预览版 v2.0.0-preview.3（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
+**[试用 Windows 预览版 v2.0.0-preview.4（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴歪头眨眼的待机动画">
 
@@ -43,6 +43,12 @@
 右键小巴选「小屋」，在面板按 `Ctrl+5`，或运行 `XiaobaDesktop.exe --room`。点「装扮」，给小巴起个昵称，从三款地毯里挑一款，再点「保存」。小巴会自己走到书桌前读书，或到床边打盹。窗外的景色随本机时间从清晨变到夜晚，小鱼缸里还能看到你在星湖钓过的鱼。
 
 [<img src="docs/room.png" width="320" alt="小巴的小屋里有书桌、床和水族箱">](docs/room.png) [<img src="docs/room-diary.png" width="320" alt="小屋日记中的到访日期和当天互动">](docs/room-diary.png)
+
+**和小巴传星。** 点「传星」或书架上的金色星星。光圈亮起时，点星星或在游戏区域按空格接住。试试把它拖到另一边再松手，小巴会跑过去跳起来接。没接住也没关系，点地上的星星就能继续，下一次她会抛得慢些。切出窗口暂停，按 `Esc` 结束。日记里可以看到最高连击。
+
+[<img src="docs/room-star.png" width="320" alt="点亮着光圈的星星接球">](docs/room-star.png) [<img src="docs/room-chase.png" width="320" alt="小巴跑向你抛出星星的位置">](docs/room-chase.png)
+
+**叫小巴过来。** 点地毯的空处，她会走过去冲你挥手。空闲时，她会参考早晚和最近小屋日记里的摸头、喝茶记录来选动作。手动互动后会多歇一会儿，夜里不主动招手。整个过程在本机完成。
 
 **想一边工作一边看小巴？** 点「悬浮」，原面板就会缩成置顶小窗。拖动昵称可以挪位置，点重叠方框切换三档大小，下次悬浮会记住位置和尺寸。双击昵称回到完整面板。
 
@@ -200,7 +206,7 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.3`。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.4`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
 3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 

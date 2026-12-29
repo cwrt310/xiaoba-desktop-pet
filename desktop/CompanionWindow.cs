@@ -121,7 +121,7 @@ namespace XiaobaDesktop
         {
             if (floating && page!=PanelPage.Room) ExpandRoom();
             if (current == page) return;
-            if (current==PanelPage.Room) HideTimerMenu();
+            if (current==PanelPage.Room) { EndToss(); HideTimerMenu(); }
             if (current == PanelPage.Messages) reader.Leave();
             current = page;
             PanelTheme.Select(view, page);

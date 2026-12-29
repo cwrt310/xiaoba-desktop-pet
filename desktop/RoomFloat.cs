@@ -30,6 +30,7 @@ namespace XiaobaDesktop
                 if (!floating) return;
                 roomPlacement.NextSize();
                 SizeRoom();
+                if (interior.Playing && timerMenu==TimerMenu.None) FocusRoom();
             });
             SourceInitialized+=delegate {
                 Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=RoomDisplayChanged;
@@ -124,7 +125,7 @@ namespace XiaobaDesktop
             Topmost=true;
             ChangeRoomPage();
             UpdateRoom(DateTime.UtcNow);
-            Part<Button>("FloatExpand").Focus();
+            FocusRoom();
         }
 
         private void ExpandRoom()
@@ -149,7 +150,8 @@ namespace XiaobaDesktop
             ShowPart("RoomHeader",true);
             ChangeRoomPage();
             UpdateRoom(DateTime.UtcNow);
-            Part<Button>("RoomFloat").Focus();
+            if (interior.Playing) FocusRoom();
+            else Part<Button>("RoomFloat").Focus();
         }
 
         private void FloatStatus()
@@ -167,6 +169,7 @@ namespace XiaobaDesktop
         private bool BackFromRoom()
         {
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
+            else if (interior.Playing) EndToss();
             else if (floating) ExpandRoom();
             else if (readingDiary) ShowDiary();
             else if (editingRoom)

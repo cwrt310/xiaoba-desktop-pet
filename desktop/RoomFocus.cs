@@ -83,6 +83,7 @@ namespace XiaobaDesktop
             offered=null;
             model.DismissResult();
             ShowPart("RoomPrompt",false);
+            TossMenu(false);
         }
 
         private void ChooseTime(string command)
@@ -161,6 +162,7 @@ namespace XiaobaDesktop
             Label("RoomPromptText",caption);
             ShowPart("RoomPromptText",caption.Length>0);
             ShowPart("RoomPrompt",true);
+            TossMenu(true);
             if (timerMenu!=TimerMenu.Result && !floating)
                 Part<Border>("RoomPrompt").BringIntoView();
         }

@@ -31,6 +31,7 @@ namespace XiaobaDesktop
         {
             InitRoomFloat();
             InitRoomTimers();
+            InitToss();
             RoomButton("RoomPat","pat","摸头");
             RoomButton("RoomWave","waving","挥手");
             RoomButton("RoomTea","tea","喝茶");
@@ -56,10 +57,10 @@ namespace XiaobaDesktop
             Part<TextBox>("RoomName").TextChanged+=delegate {
                 if (editingRoom) Label("RoomEditNote","给她起个昵称，会显示在小屋和右键菜单。");
             };
-            Deactivated+=delegate { if (!floating) StopRoom(); };
+            Deactivated+=delegate { if (!floating || (interior!=null && interior.Playing)) StopRoom(); };
             IsVisibleChanged+=delegate { SyncRoom(); };
             StateChanged+=delegate { SyncRoom(); };
-            Closed+=delegate { StopRoom(); };
+            Closed+=delegate { StopRoom(); if (interior!=null) interior.EndGame(); };
         }
 
         private void RoomButton(string name,string icon,string text)
@@ -84,6 +85,7 @@ namespace XiaobaDesktop
             }
             resetRoom=false;
             if (!editingRoom) readingDiary=false;
+            interior.Learn(RoomData.Days);
             interior.SetFish(Enumerable.Range(0,LakeBook.Species).Where(i=>Collection.Count(i)>0).ToArray());
             SelectTab(PanelPage.Room);
             ChangeRoomPage();
@@ -94,7 +96,7 @@ namespace XiaobaDesktop
         {
             if (closed || current!=PanelPage.Room || !IsVisible || (!IsActive && !floating) ||
                 readingDiary || WindowState==WindowState.Minimized || interior==null ||
-                (!IsActive && context.Away))
+                (!IsActive && (context.Away || interior.Playing)))
             {
                 StopRoom();
                 return;
@@ -102,12 +104,14 @@ namespace XiaobaDesktop
             if (roomLive) return;
             roomLive=true;
             // Include time spent offscreen for transient effects only.
-            roomTimer.Start();
+            if (interior.Playing) roomTimer.Restart();
+            else roomTimer.Start();
             CompositionTarget.Rendering+=RoomFrame;
         }
 
         private void StopRoom()
         {
+            if (interior!=null && interior.IsMouseCaptured) interior.ReleaseMouseCapture();
             if (roomLive) CompositionTarget.Rendering-=RoomFrame;
             roomLive=false;
         }
@@ -117,12 +121,14 @@ namespace XiaobaDesktop
             double dt=roomTimer.Elapsed.TotalSeconds;
             if (!roomLive || dt<(interior.Resting && !interior.Watering ? .065 : IsActive ? .014 : .031)) return;
             roomTimer.Restart();
+            if (interior.Playing && timerMenu!=TimerMenu.None) return;
             interior.Advance(Math.Min(.1,dt),dt);
             UpdateRoomLine();
         }
 
         private void ChangeRoomPage()
         {
+            if (editingRoom || readingDiary) EndToss();
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
             Label("RoomTitle",readingDiary ? "相伴日记" : PetName+"的小屋");
             ShowPart("RoomFrame",!readingDiary);
@@ -140,12 +146,14 @@ namespace XiaobaDesktop
                 Part<Border>("RoomEditor").BringIntoView();
             }
             else Part<ScrollViewer>("RoomView").ScrollToTop();
+            if (interior.Playing) Part<Viewbox>("RoomFrame").Focus();
             SyncRoom();
         }
 
         private void FocusRoom()
         {
-            if (floating) Part<Button>("FloatExpand").Focus();
+            if (interior.Playing) Part<Viewbox>("RoomFrame").Focus();
+            else if (floating) Part<Button>("FloatExpand").Focus();
             else if (editingRoom) Part<TextBox>("RoomName").Focus();
             else Part<Button>(readingDiary ? "RoomLog" : "RoomPat").Focus();
         }
@@ -200,10 +208,15 @@ namespace XiaobaDesktop
 
         private void ClearRoom()
         {
-            if (MessageBox.Show(this,"将清除昵称、装扮、星光和小屋日记。计时、图鉴和消息都会保留。确定重置吗？",
+            if (MessageBox.Show(this,"将清除昵称、装扮、星光、传星纪录和小屋日记。计时、图鉴和消息都会保留。确定重置吗？",
                 "重置小屋",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
             resetRoom=room.Reset();
             roomFailure=resetRoom ? null : "重置失败，之前的记录仍在。请稍后重试。";
+            if (resetRoom)
+            {
+                interior.Learn(room.Days);
+                if (!interior.Score.Reset()) roomFailure="小屋已重置，传星纪录未能清除。";
+            }
             lastDay=null;
             UpdateRoom(DateTime.UtcNow);
             DrawDiary();
@@ -213,6 +226,8 @@ namespace XiaobaDesktop
         {
             if (editingRoom || readingDiary) return;
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
+            if (key=="play") { StartToss(); return; }
+            EndToss();
             if (key=="water") { interior.Water(); return; }
             if (key=="garden") { OpenGarden(); return; }
             interior.Act(key);
@@ -257,7 +272,7 @@ namespace XiaobaDesktop
                     interior.Celebrate(data.Stars-oldStars,oldLevel!=data.Level ? Rewards[data.Level-1] : null);
             }
             Part<Button>("RoomDecor").IsEnabled=!editingRoom && !data.Unavailable;
-            Part<Button>("RoomClear").IsEnabled=!data.Unavailable && data.TotalDays>0;
+            Part<Button>("RoomClear").IsEnabled=!data.Unavailable && (data.TotalDays>0 || interior.Score.Best>0);
             interior.Configure(date.Hour,editingRoom ? rugChoice : data.Rug,data.Level,
                 context.Options.Automatic && !context.Suppress && roomQuiet<=utc,Companion.Focusing(model.Clock),
                 model.Clock.Active && model.Clock.IsBreak && !model.Clock.Paused);
@@ -299,10 +314,14 @@ namespace XiaobaDesktop
 
         private void UpdateRoomLine()
         {
+            if (interior.Playing) { DrawTossInfo(); return; }
             string key=interior.Walking ? "to-"+interior.Activity : interior.Activity;
             if (key=="pat" && interior.Pats>1) key="again";
             if (key=="idle") key=Companion.Focusing(model.Clock) ? "focus" :
                 model.Clock.Active && model.Clock.IsBreak && !model.Clock.Paused ? "rest" :
+                interior.JustFinished=="tea" ? "sipped" :
+                interior.JustFinished=="study" ? "read" :
+                interior.JustFinished=="nap" ? "awake" :
                 room!=null && room.TotalDays>1 ? "return"+interior.Period : "idle";
             if (key==roomPhrase) return;
             roomPhrase=key;
@@ -313,17 +332,21 @@ namespace XiaobaDesktop
                 key=="to-nap" ? "困啦，去床边眯一会儿。" :
                 key=="to-tea" ? "窗台的茶刚刚泡好。" :
                 key=="to-invite" ? "我来啦。" :
+                key=="to-waving" ? "听到啦，这就过来。" :
                 key=="return0" ? "早呀。窗边的茶还冒着热气呢。" :
                 key=="return1" ? "回来啦。陪我看看湖上的小船吧。" :
                 key=="return2" ? "来得正好，湖面被晚霞染成了粉色。" :
                 key=="return3" ? "月亮出来啦，陪我坐一会儿吧。" :
                 key=="focus" ? "我在这里陪你，安心忙吧。" :
                 key=="rest" ? "一起歇一会儿，看看窗外的远山吧。" :
+                key=="sipped" ? "刚刚还有点烫，现在喝正好。" :
+                key=="read" ? "我把书签夹好了，下回从这里接着看。" :
+                key=="awake" ? "睡醒啦。梦里那条小鱼还在追着星星跑呢。" :
                 key=="tea" ? "我留了杯热茶给你。慢慢喝，小心烫。" :
                 key=="nap" ? "借我一小会儿，去梦里看看星湖。" :
                 key=="study" ? "你忙你的，我来读完这一页。" :
-                key=="invite" ? "要不要一起去看看鱼缸里的小家伙？" :
-                "点点我，或者试试书桌、茶杯、床和鱼缸。";
+                key=="invite" ? "书架上那颗星星，想不想一起玩？" :
+                "点地毯叫我过去，点书架上的星星和我玩。";
             Label("RoomLine",text);
         }
 
@@ -333,7 +356,8 @@ namespace XiaobaDesktop
             list.Children.Clear();
             Label("RoomFirst",room.StartDate.HasValue ? room.StartDate.Value.ToString("yyyy 年 M 月 d 日")+"，我们第一次见面" : "小屋准备好了");
             Label("RoomKeepsakes","★  "+room.Stars+"  星光    ·    "+(room.Level==0 ? "攒到 3 颗就能挂上窗边灯串" :
-                "已点亮  "+String.Join("、",Rewards.Take(room.Level))));
+                "已点亮  "+String.Join("、",Rewards.Take(room.Level)))+
+                (interior.Score.Best>0 ? "    ·    传星最佳 "+interior.Score.Best+" 连击" : ""));
             var entries=room.Days.ToList();
             for (int i=0;i<entries.Count;i++)
             {

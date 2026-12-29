@@ -4,7 +4,7 @@
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-**[Try v2.0.0-preview.3 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.3/Xiaoba-v2.0.0-preview.3-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Try v2.0.0-preview.4 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
@@ -45,6 +45,12 @@ The preview is opt-in. Quit Xiaoba from the tray, extract the preview ZIP to a s
 Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or run `XiaobaDesktop.exe --room`. Open **装扮** (Decorate) to pick a nickname and one of three rugs, then click **保存** (Save). Xiaoba wanders over to her desk or settles down for a nap. The light changes from dawn to night with your local clock. Look for the fish you’ve caught at Star Lake in her little aquarium.
 
 [<img src="docs/room.png" width="320" alt="Xiaoba in her room with a desk, a bed and an aquarium">](docs/room.png) [<img src="docs/room-diary.png" width="320" alt="Room diary with daily visits and milestones">](docs/room-diary.png)
+
+**Play catch with a little star.** Choose **传星** or click the gold star on the bookshelf. Click the star while its ring is lit or press `Space` with the playfield focused. Try dragging it across the room and releasing it. Xiaoba runs over and jumps to catch it. A dropped star waits for a click, and the next toss is slower. Switch apps to pause or press `Esc` to finish. The diary shows your best streak.
+
+[<img src="docs/room-star.png" width="320" alt="A glowing star arcs across the room. Click it to catch.">](docs/room-star.png) [<img src="docs/room-chase.png" width="320" alt="Xiaoba runs across the rug to catch your throw">](docs/room-chase.png)
+
+**Call her over.** Click an open spot on the rug and Xiaoba will walk there and wave. Her idle choices take the time of day and recent pats and tea breaks into account. She gives you more quiet time after you interact and skips spontaneous greetings at night. This works offline using the local room diary.
 
 **Keep the room beside your work.** Choose **悬浮** to pin the room above other windows. Drag the name to move it. The overlapping squares cycle through three sizes. Xiaoba remembers your choice and where you put the room. Double-click the name to return to the full panel.
 
@@ -202,7 +208,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.3`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.4`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

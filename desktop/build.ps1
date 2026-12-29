@@ -7,6 +7,7 @@ $binary = Join-Path $output 'XiaobaDesktop.exe'
 $compilerArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
     '/codepage:65001', "/out:$binary", "/win32icon:$PSScriptRoot/art/xiaoba.ico")
 $compilerArgs += "/reference:$framework/System.Runtime.dll"
+$compilerArgs += "/reference:$framework/System.Net.Http.dll"
 foreach ($name in 'Foundation','ApplicationModel','UI') {
     $compilerArgs += "/reference:$env:windir/System32/WinMetadata/Windows.$name.winmd"
 }
@@ -55,6 +56,8 @@ $sources += 'LakeBook','LakeFish','LakeLandscape','LakeGame','LakeScene','LakePa
 $sources += 'ShoalGame','ShoalJournal','ShoalBoard','FishGarden','Playroom'
 $sources += 'RoomArt','RoomScene','RoomPane','RoomJournal','RoomFloat','RoomPlacement','RoomWeather','RoomBed','RoomBloom','RoomFocus'
 $sources += 'RoomRoutine','RoomStarGame','RoomStarArt','RoomVolley','RoomStarScore'
+$sources += 'RoomKeepsakes','RoomAlbum','RoomPostcard'
+$sources += 'AssistantOptions','AssistantModel','AssistantPane','AssistantNotebook','BuildNotice','TodayBrief'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
     $sources += 'CommandChecks','FocusChecks','ActivityChecks','CompanionChecks'
@@ -62,6 +65,8 @@ if ($TestHarness) {
     $sources += 'FeedChecks','UpdateChecks','ReplyChecks','ChatChecks'
     $sources += 'LakeBookChecks','LakeRulesChecks','ShoalChecks'
     $sources += 'RoomJournalChecks','RoomPlacementChecks','RoomRoutineChecks','RoomStarScoreChecks'
+    $sources += 'AssistantChecks','AssistantModelChecks','BuildNoticeChecks','TodayBriefChecks'
+    $sources += 'RoomPostcardChecks','RoomAlbumChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

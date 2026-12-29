@@ -84,6 +84,7 @@ namespace XiaobaDesktop
             Dictionary<string, EventWaitHandle> playSignals)
         {
             context = new DesktopContext(options, DesktopSignals.Sample);
+            companion.Assistant.ApplyTo(context);
             signals = playSignals;
             recall = recallEvent;
             showCenter = centerEvent;

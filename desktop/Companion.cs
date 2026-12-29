@@ -101,6 +101,8 @@ namespace XiaobaDesktop
         private const int Limit = 32;
         private List<Memo> items = new List<Memo>();
         internal readonly FocusClock Clock = new FocusClock();
+        internal AssistantOptions Assistant=AssistantOptions.Load();
+        internal bool HabitSaveFailed;
         internal TimerResult RoomResult { get; private set; }
         internal void DismissResult() { RoomResult=null; }
         internal bool Unavailable { get; private set; }
@@ -268,6 +270,8 @@ namespace XiaobaDesktop
                 bool inline=canShowInRoom!=null && canShowInRoom(result);
                 Messages.SaveNotice(n, due, token, inline);
                 if (!Clock.FinishIfDue(utc)) return false;
+                // Only after clock commit, so a retry can never add a second round.
+                if (!rest && Assistant.Habits) HabitSaveFailed=!new WorkHabits().Add(result.Minutes,start);
                 RoomResult=inline ? result : null;
                 return true;
             }

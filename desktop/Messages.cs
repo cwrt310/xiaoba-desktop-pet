@@ -369,11 +369,11 @@ namespace XiaobaDesktop
             return found;
         }
 
-        private static HistoryEntry ReadEntry(string file, string key)
+        private static HistoryEntry ReadEntry(string file, string key, bool quarantine = true)
         {
             try
             {
-                var notice = Read(file);
+                var notice = Read(file, quarantine);
                 if (notice == null) return null;
                 long ticks;
                 int dash = key.IndexOf('-');
@@ -469,6 +469,15 @@ namespace XiaobaDesktop
         internal static Briefing Brief(DateTime sinceUtc, DateTime? untilUtc = null)
         {
             var brief = new Briefing();
+            brief.Incomplete = ScanUnread(sinceUtc, untilUtc, true, brief.Include);
+            return brief;
+        }
+
+        // Visit each unread ID once, including mail archived while the scan is in progress.
+        // Return true if any files in the requested interval could not be read.
+        internal static bool ScanUnread(DateTime sinceUtc, DateTime? untilUtc, bool quarantine, Action<HistoryEntry> include)
+        {
+            bool incomplete = false;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string file in UnreadFiles())
             {
@@ -478,18 +487,18 @@ namespace XiaobaDesktop
                 if (key.Length > 19 && key[19] == '-' && long.TryParse(key.Substring(0, 19), out stamp)
                     && stamp > 0 && stamp <= DateTime.MaxValue.Ticks && (stamp < sinceUtc.Ticks ||
                     (untilUtc.HasValue && stamp >= untilUtc.Value.Ticks))) continue;
-                var entry = ReadEntry(file, key);
+                var entry = ReadEntry(file, key, quarantine);
                 if (entry == null)
                 {
-                    if (File.Exists(file)) brief.Incomplete = true;
+                    if (File.Exists(file)) incomplete = true;
                     continue;
                 }
                 if (entry.ReceivedUtc < sinceUtc || (untilUtc.HasValue && entry.ReceivedUtc >= untilUtc.Value)
                     || File.Exists(Path.Combine(ReadHistory, key + ".json"))) continue;
                 seen.Add(key);
-                brief.Include(entry);
+                include(entry);
             }
-            return brief;
+            return incomplete;
         }
 
         internal static Notice Read(string file, bool quarantine = true)

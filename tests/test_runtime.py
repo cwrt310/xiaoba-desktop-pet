@@ -46,7 +46,8 @@ class RuntimeTests(unittest.TestCase):
             '}}', encoding="utf-8")
         for checks in ("Runtime", "Motion", "Query", "Command", "Focus", "Activity", "Companion",
                        "Signal", "Memory", "Context", "Feed", "Update", "Reply", "Chat", "LakeBook", "LakeRules", "Shoal",
-                       "RoomJournal", "RoomPlacement", "RoomRoutine", "RoomStarScore"):
+                       "RoomJournal", "RoomPlacement", "RoomRoutine", "RoomStarScore", "RoomPostcard", "RoomAlbum",
+                       "Assistant", "AssistantModel", "BuildNotice", "TodayBrief"):
             shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
         if result.returncode:
@@ -84,6 +85,12 @@ class RuntimeTests(unittest.TestCase):
     def test_room_journal(self):
         self.check_runtime("room-journal")
 
+    def test_room_postcard(self):
+        self.check_runtime("room-postcard")
+
+    def test_room_album(self):
+        self.check_runtime("room-album")
+
     def test_room_scene(self):
         self.check_runtime("room")
 
@@ -101,6 +108,18 @@ class RuntimeTests(unittest.TestCase):
 
     def test_room_volley(self):
         self.check_runtime("room-volley")
+
+    def test_assistant(self):
+        self.check_runtime("assistant")
+
+    def test_assistant_model(self):
+        self.check_runtime("assistant-model")
+
+    def test_build_notice(self):
+        self.check_runtime("build-notice")
+
+    def test_today_brief(self):
+        self.check_runtime("today-brief")
 
     def test_inbox_previews_search_and_batch(self):
         self.check_runtime("inbox")

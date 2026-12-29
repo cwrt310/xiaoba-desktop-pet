@@ -2,7 +2,7 @@
 
 这是一份自愿填写的试用单。小巴不会自动收集这些答案。可以只写一句最想保留的体验，或一个最想解决的问题。无需提交真实消息、昵称、桌面截图或本地存档。
 
-[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+[下载 Windows 预览版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.5/Xiaoba-v2.0.0-preview.5-Windows-Codex.zip) · [小屋使用指南](../desktop/README.md) · [回到正式版](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
 | 什么时候 | 试试看 | 记下一个感受 |
 | --- | --- | --- |
@@ -10,6 +10,13 @@
 | 第二天 | 悬浮小屋，挪到桌角，切一下大小。关闭面板后再悬浮。 | 位置合适吗？开着其他应用时，能找到计时器吗？ |
 | 第 3 到 6 天 | 在小屋开始专注，看看窗边花的变化。到点后选休息，或者不点提示。 | 到点提示是在帮忙还是会打断你？花的进度好懂吗？ |
 | 第七天 | 回看日记和房间里的变化，决定是否继续留下小巴。 | 想留下的一个细节是什么？最想关掉的功能是什么？ |
+
+## 可选的额外体验
+
+- 点小屋顶部的「相伴 N 天」，看看第一张照片。隔几天回来，还能找到上次的照片吗？如果已经到第 3 天，试试「送心心」。
+- 在「感知与记忆 → 小巴助手」只开今日简报。今天最想先处理的消息在前三条里吗？关掉权限后，页面变化符合预期吗？
+- 选一条虚构的偏好写日记。试试清除日记，再单独删除偏好。无需连接模型或提供密钥。
+- 第 7 天记录自己有没有主动打开小巴。自动启动、点击提醒、主动想起她时打开，分别记录。没有打开也很有参考价值。
 
 ## 如果愿意分享
 

@@ -56,6 +56,8 @@ namespace XiaobaDesktop
             UseLayoutRounding = false;
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
             Children.Add(background);
+            SetLeft(whale,64); SetTop(whale,68);
+            Children.Add(whale);
             Children.Add(weather);
             Children.Add(flowers);
             var bowl = new Viewbox { Child=tank, Width=126, Height=60, Stretch=Stretch.Fill, IsHitTestVisible=false };
@@ -65,6 +67,7 @@ namespace XiaobaDesktop
             Children.Add(shadow);
             SetLeft(shadow,-43); SetTop(shadow,259);
             pet.Children.Add(sprite); pet.Children.Add(pose);
+            pet.Children.Add(ribbon); pet.Children.Add(greeting);
             var transform = new TransformGroup();
             transform.Children.Add(new ScaleTransform(1.36,1.36,50,108));
             transform.Children.Add(movement);
@@ -168,13 +171,15 @@ namespace XiaobaDesktop
             effects.Say(growth==3 ? "花儿喝饱啦" : "提前看看长大后的样子  ·  15 秒");
         }
 
+        private bool Waving { get { return activity=="waving" || activity=="greet"; } }
         private double Duration
         {
-            get { return activity=="waving" ? motions["waving"].DurationMs("waving")/1000.0 : PetActivity.Duration(activity); }
+            get { return Waving ? motions["waving"].DurationMs("waving")/1000.0 : PetActivity.Duration(activity); }
         }
 
         internal void Act(string name)
         {
+            if (name=="greet" && (visitDays<3 || Playing)) return;
             routine.Remember(name=="come" ? "waving" : name);
             if (name=="pat")
             {
@@ -215,15 +220,17 @@ namespace XiaobaDesktop
                 activity=name;
                 elapsed=walk=0;
                 Game=new RoomVolley(Position,random);
+                DrawKeepsakes();
                 effects.Visibility=Visibility.Hidden;
                 DrawGame(0);
                 return;
             }
-            waveEntry=name=="waving" && Resting && sprite.Source!=motions["idle"].Frames[0]
+            bool wave=name=="waving" || name=="greet";
+            waveEntry=wave && Resting && sprite.Source!=motions["idle"].Frames[0]
                 ? motions["waving"].WaveEntry((BitmapSource)sprite.Source) : null;
             origin = Position;
             target = name=="study" ? 146 : name=="nap" ? 475 : name=="tea" ? 235 :
-                name=="come" ? callX : name=="pat" || name=="waving" ? origin : 292;
+                name=="come" ? callX : name=="pat" || wave ? origin : 292;
             double distance=Math.Abs(target-origin);
             walk=distance<2 ? 0 : .5 + distance/123;
             activity=name=="come" ? "waving" : name;
@@ -280,13 +287,14 @@ namespace XiaobaDesktop
         private void DrawPet()
         {
             bool asleep=activity=="nap" && !Walking;
-            bool animate=Walking || Resting || activity=="waving";
+            bool animate=Walking || Resting || Waving;
             sprite.Visibility=animate ? Visibility.Visible : Visibility.Collapsed;
             pose.Visibility=animate || asleep ? Visibility.Collapsed : Visibility.Visible;
             shadow.Visibility=asleep ? Visibility.Hidden : Visibility.Visible;
             bed.Visibility=asleep ? Visibility.Visible : Visibility.Collapsed;
             double fraction=Walking ? elapsed/walk : 1;
             movement.X=Position=origin+(target-origin)*fraction*fraction*(3-2*fraction);
+            DrawKeepsakes();
             if (asleep)
             {
                 bed.SetFrame(Math.Max(0,elapsed-walk),motions["idle"],Period);
@@ -297,7 +305,7 @@ namespace XiaobaDesktop
                 pose.SetFrame(activity,elapsed-walk,motions["idle"]);
                 return;
             }
-            string key=Walking ? (target>origin ? "running-right" : "running-left") : activity;
+            string key=Walking ? (target>origin ? "running-right" : "running-left") : Waving ? "waving" : activity;
             var animation=motions[key];
             // Anchor the gait to travelled distance; slow feet while arriving.
             // The final sample of each two-step cycle repeats the first.

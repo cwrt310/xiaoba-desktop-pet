@@ -60,6 +60,30 @@ namespace XiaobaDesktop
         internal bool Saved { get; private set; }
         internal IEnumerable<RoomDay> Days { get { return recent.OrderByDescending(d => d.Date); } }
 
+        // Rebuild each keepsake from the original visit order. The 30 detailed
+        // diary rows can expire without losing a milestone or earning it twice.
+        internal VisitSummary Through(int day)
+        {
+            if (day<1 || day>TotalDays || Unavailable) return null;
+            var copy=new VisitSummary { Date=DateOf(visits[day-1]), Days=day };
+            for (int i=0;i<day;i++)
+            {
+                int mask=visits[i].Events;
+                if ((mask&RoomDay.FocusBit)!=0) copy.FocusDays++;
+                if ((mask&RoomDay.PatBit)!=0) copy.PatDays++;
+                if ((mask&RoomDay.TeaBit)!=0) copy.TeaDays++;
+                if ((mask&RoomDay.PuzzleBit)!=0) copy.PuzzleDays++;
+            }
+            return copy;
+        }
+
+        internal sealed class VisitSummary
+        {
+            internal DateTime Date;
+            internal int Days,FocusDays,PatDays,TeaDays,PuzzleDays;
+            internal int Stars { get { return Days+FocusDays+PatDays+TeaDays+PuzzleDays; } }
+        }
+
         internal RoomJournal()
         {
             Nickname = DefaultName;

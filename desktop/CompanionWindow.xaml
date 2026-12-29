@@ -41,7 +41,9 @@
         <Grid HorizontalAlignment="Left">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBlock x:Name="RoomTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="245"/>
-          <TextBlock x:Name="RoomDays" Grid.Column="1" Margin="10,0,5,0" Foreground="#576C91" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <Button x:Name="VisitAlbum" Grid.Column="1" Padding="8,4" Margin="8,0,5,0" ToolTip="查看成长相册" AutomationProperties.Name="查看成长相册">
+            <TextBlock x:Name="RoomDays" Foreground="#435B9C" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </Button>
         </Grid>
       </DockPanel>
       <TextBlock x:Name="RoomError" Visibility="Collapsed" Foreground="#A83352" Margin="4,0,0,7" TextWrapping="Wrap"/>
@@ -186,17 +188,47 @@
         </StackPanel>
       </Border>
       <StackPanel x:Name="RoomDiary" Visibility="Collapsed">
-        <Border CornerRadius="16" Padding="18,15" Margin="0,0,0,12">
+        <Border x:Name="DiaryIntro" CornerRadius="16" Padding="18,15" Margin="0,0,0,12">
           <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
             <GradientStop Color="#E2E9FF" Offset="0"/><GradientStop Color="#FFE6EB" Offset="1"/>
           </LinearGradientBrush></Border.Background>
           <StackPanel>
             <TextBlock x:Name="RoomFirst" FontSize="17" FontWeight="SemiBold" Foreground="#394681"/>
             <TextBlock x:Name="RoomKeepsakes" TextWrapping="Wrap" Foreground="#5D4B74" Margin="0,6,0,0"/>
+            <WrapPanel Margin="0,10,0,0">
+              <Button x:Name="AlbumToggle" Style="{DynamicResource Primary}" Content="成长相册" Padding="12,6"/>
+              <Button x:Name="RoomWrite" Content="用记忆写一页" Background="#DAFFFFFF" Margin="8,0,0,0" Padding="12,6"/>
+              <Button x:Name="TransferInfo" Content="换电脑" Background="#DAFFFFFF" Margin="8,0,0,0" Padding="12,6"/>
+            </WrapPanel>
+            <TextBlock x:Name="NextVisit" FontSize="12.5" Foreground="#5A4E75" Margin="0,7,0,0" TextWrapping="Wrap"/>
+            <Border x:Name="TransferHelp" Background="#ECFFFFFF" CornerRadius="10" Margin="0,9,0,0" Padding="12,9" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock Text="迁移小屋、发带、鱼类图鉴、派对和传星进度" Foreground="#354883" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TransferGuide" TextWrapping="Wrap" Foreground="#45557C" Margin="0,5,0,0" FontSize="13" LineHeight="21"/>
+                <Button x:Name="TransferLocate" Content="在文件夹中查看迁移工具" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+        <Border x:Name="Album" Style="{DynamicResource Pane}" Visibility="Collapsed" Padding="13,12" Margin="0,0,0,10">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="AlbumSave" Content="保存图片" DockPanel.Dock="Right" Padding="11,5" Background="#E3F6F3" Foreground="#00766E"/>
+              <TextBlock x:Name="AlbumTitle" Style="{DynamicResource Heading}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+            <UniformGrid x:Name="AlbumDates" Rows="1" Height="33" Margin="-2,9,-2,10"/>
+            <Image x:Name="AlbumPhoto" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <TextBlock x:Name="AlbumStory" Foreground="#374B74" Margin="2,10,2,0" LineHeight="22" FontSize="13.5" TextWrapping="Wrap"/>
+            <WrapPanel Margin="2,8,0,0">
+              <Button x:Name="AlbumGreet" Content="送心心" Padding="10,6" Background="#FFEBF1" Foreground="#A43662" Margin="0,1,7,1"/>
+              <Button x:Name="AlbumRibbon" Content="戴上发带" Padding="10,6" Background="#EEE9FF" Foreground="#613CBE" Margin="0,1,7,1"/>
+              <Button x:Name="AlbumBack" Content="回到日记" Padding="10,6" Margin="0,1,0,1"/>
+            </WrapPanel>
+            <TextBlock x:Name="AlbumHint" TextWrapping="Wrap" Margin="2,6,2,0" Foreground="#53678B" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
           </StackPanel>
         </Border>
         <StackPanel x:Name="RoomEntries"/>
-        <DockPanel Margin="3,7,0,0">
+        <DockPanel x:Name="DiaryFoot" Margin="3,7,0,0">
           <Button x:Name="RoomClear" Content="重置小屋" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Foreground="#993850"/>
           <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="#5A6B89" VerticalAlignment="Center" Margin="0,0,6,0"
                      Text="只保存在本机。展示最近 30 个到访日，更早只保留日期和领星标记。"/>
@@ -456,6 +488,7 @@
           <DockPanel>
             <Button x:Name="Priority" Content="需关注" DockPanel.Dock="Right" Padding="8,4" Margin="6,0,0,0" ToolTip="查看未读的失败和待处理任务"/>
             <Button x:Name="Unread" Content="看未读" DockPanel.Dock="Right" Padding="8,4"/>
+            <Button x:Name="HomeAssistant" Content="小巴助手" DockPanel.Dock="Right" Padding="8,4" Margin="0,0,6,0" Background="#E3F8F5" Foreground="#086B68" ToolTip="整理今日消息、专注习惯与日记"/>
             <Border x:Name="DigestIcon" Width="28" Height="28" CornerRadius="10" Background="#E3F8F5" Margin="0,0,8,0"/>
             <TextBlock Text="消息简报" Style="{DynamicResource Heading}"/>
           </DockPanel>
@@ -484,6 +517,7 @@
   <ScrollViewer Grid.Row="1" x:Name="MindView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="16,12,16,16">
+      <Button x:Name="MindAssistant" Background="#EBE8FF" Foreground="#5E3FC0" Margin="0,0,0,9" Padding="8,9" Content="小巴助手   ·   简报、模型与权限设置   ›"/>
       <Border Style="{DynamicResource Pane}" Padding="14,12">
         <StackPanel>
           <CheckBox x:Name="Sense" AutomationProperties.Name="环境感知"
@@ -635,6 +669,183 @@
           <StackPanel x:Name="Facts" Margin="0,1,0,0"/>
         </StackPanel>
       </Border>
+    </StackPanel>
+  </ScrollViewer>
+  <ScrollViewer Grid.Row="1" x:Name="AssistantView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel Margin="16,12,16,18" MaxWidth="720">
+      <Border CornerRadius="16" Padding="15,12" Margin="0,0,0,10">
+        <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
+          <GradientStop Color="#E0EAFF" Offset="0"/><GradientStop Color="#E7E5FF" Offset=".64"/><GradientStop Color="#F7E6F2" Offset="1"/>
+        </LinearGradientBrush></Border.Background>
+        <DockPanel>
+          <Button x:Name="AssistantBack" DockPanel.Dock="Right" Content="返回" Background="#D9FFFFFF" Padding="12,6" VerticalAlignment="Center" ToolTip="返回上一页  Esc"/>
+          <Border Background="#C0FFFFFF" CornerRadius="13" Width="44" Height="44" Margin="0,0,12,0"><Image x:Name="AssistantPet" Stretch="Uniform" Height="43"/></Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="小巴助手" Foreground="#253A76" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock x:Name="AssistantBadge" Foreground="#504D80" FontSize="12" TextWrapping="Wrap" Margin="0,2,4,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Background="#E6EBF9" Padding="4" Margin="0,0,0,10" CornerRadius="13">
+        <UniformGrid Height="35" Rows="1">
+          <Button x:Name="AssistTab0" Content="今日简报" Padding="1"/>
+          <Button x:Name="AssistTab1" Content="陪伴日记" Padding="1"/>
+          <Button x:Name="AssistTab2" Content="模型问答" Padding="1"/>
+          <Button x:Name="AssistTab3" Content="权限管理" Padding="1"/>
+        </UniformGrid>
+      </Border>
+      <TextBlock x:Name="AssistError" Foreground="#A43151" TextWrapping="Wrap" Margin="4,0,4,9" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+      <StackPanel x:Name="AssistPage0">
+        <Border Style="{DynamicResource Pane}" Padding="15,13">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="ReloadToday" Content="刷新" DockPanel.Dock="Right" Padding="10,5"/>
+              <TextBlock Text="今天要处理的消息" Style="{DynamicResource Heading}"/>
+            </DockPanel>
+            <TextBlock x:Name="TodayHint" TextWrapping="Wrap" Foreground="#465F87" FontSize="13" Margin="0,9,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <UniformGrid x:Name="TodayStats" Rows="1" Height="72" Margin="-3,10,-3,0" Visibility="Collapsed">
+              <Border Margin="3,0" Background="#FFEAF0" CornerRadius="11"><StackPanel VerticalAlignment="Center">
+                <TextBlock Text="失败" Foreground="#A03151" FontSize="12" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="TodayFailed" Foreground="#A03151" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              </StackPanel></Border>
+              <Border Margin="3,0" Background="#FFF2DE" CornerRadius="11"><StackPanel VerticalAlignment="Center">
+                <TextBlock Text="待处理" Foreground="#904C1F" FontSize="12" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="TodayWaiting" Foreground="#904C1F" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              </StackPanel></Border>
+              <Border Margin="3,0" Background="#E2F7F2" CornerRadius="11"><StackPanel VerticalAlignment="Center">
+                <TextBlock Text="其他未读" Foreground="#146B66" FontSize="12" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="TodayNormal" Foreground="#146B66" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              </StackPanel></Border>
+            </UniformGrid>
+            <StackPanel x:Name="TodayRows"/>
+            <Button x:Name="TodayMore" Padding="10,6" Margin="0,10,0,0" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{DynamicResource Pane}" Padding="15,13" Margin="0,10,0,0">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="HabitOptions" Content="管理" DockPanel.Dock="Right" Padding="10,5"/>
+              <TextBlock Text="我的专注节奏" Style="{DynamicResource Heading}"/>
+            </DockPanel>
+            <TextBlock x:Name="HabitSummary" Foreground="#445B85" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            <Button x:Name="HabitStart" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,9,0,0"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{DynamicResource Pane}" Padding="15,13" Margin="0,10,0,0">
+          <DockPanel>
+            <Button x:Name="ToQuiet" DockPanel.Dock="Right" Content="静默设置" Margin="9,0,0,0" VerticalAlignment="Center"/>
+            <StackPanel>
+              <TextBlock Text="提醒状态" Style="{DynamicResource Heading}"/>
+              <TextBlock x:Name="TodayQuiet" Foreground="#445B85" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="AssistPage1">
+        <Border Style="{DynamicResource Pane}" Padding="15,13">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="ManageMemories" Content="管理长期记忆" DockPanel.Dock="Right" Padding="9,5"/>
+              <TextBlock Text="和小巴写一页" Style="{DynamicResource Heading}"/>
+            </DockPanel>
+            <TextBlock x:Name="DiaryHint" Foreground="#445B85" FontSize="13" TextWrapping="Wrap" Margin="0,8"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="180">
+              <StackPanel x:Name="DiaryFacts"/>
+            </ScrollViewer>
+            <WrapPanel Margin="0,9,0,0">
+              <Button x:Name="WriteDiary" Style="{DynamicResource Primary}" Padding="13,7"/>
+              <Button x:Name="ClearDiary" Content="清除这一页" Margin="7,0,0,0"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="DiaryPaper" Visibility="Collapsed" Background="#FFF8E9" CornerRadius="15" Padding="17,14" Margin="0,10,0,0" BorderBrush="#F4DDB4" BorderThickness="1">
+          <StackPanel>
+            <TextBlock x:Name="DiaryDate" FontWeight="SemiBold" Foreground="#925124"/>
+            <TextBlock x:Name="DiaryBody" Foreground="#533F39" TextWrapping="Wrap" LineHeight="24" Margin="0,9,0,10" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="PolishDiary" Content="带到模型问答预览" HorizontalAlignment="Left" Background="#FFE8C9" Foreground="#86501B"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="AssistPage2">
+        <Border Style="{DynamicResource Pane}" Padding="15,14">
+          <StackPanel>
+            <CheckBox x:Name="EnableModel" Content="允许本次使用模型" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Text="离开助手会清空对话和密钥。不会自动发送消息、记忆或活动记录。本机服务也可能连接云端，请先确认所选模型的运行位置。" Foreground="#55698F" TextWrapping="Wrap" Margin="0,7,0,0" FontSize="12.5"/>
+            <StackPanel x:Name="ModelConfig" Visibility="Collapsed">
+              <TextBlock Text="兼容 OpenAI 的服务地址" Margin="0,10,0,5" FontSize="13"/>
+              <Border Style="{DynamicResource Field}"><TextBox x:Name="ModelUrl" IsUndoEnabled="False" AutomationProperties.Name="服务地址" Text="http://127.0.0.1:11434/v1" MaxLength="500" Background="Transparent" BorderThickness="0"/></Border>
+              <Grid Margin="0,9,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Text="模型名" FontSize="13" Margin="0,0,0,4"/>
+                  <Border Style="{DynamicResource Field}"><TextBox x:Name="ModelId" IsUndoEnabled="False" AutomationProperties.Name="模型名" MaxLength="160" Background="Transparent" BorderThickness="0"/></Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="密钥（可选，不保存）" FontSize="13" Margin="0,0,0,4"/>
+                  <Border Style="{DynamicResource Field}"><PasswordBox x:Name="ModelKey" AutomationProperties.Name="密钥" MaxLength="1024" Background="Transparent" BorderThickness="0"/></Border>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{DynamicResource Pane}" Padding="15,13" Margin="0,10,0,0">
+          <StackPanel>
+            <TextBlock Text="本次发送的全部正文" Style="{DynamicResource Heading}"/>
+            <Border Style="{DynamicResource Field}" Margin="0,9,0,0">
+              <TextBox x:Name="ModelQuestion" IsUndoEnabled="False" AutomationProperties.Name="本次发送的全部正文" Background="Transparent" BorderThickness="0" AcceptsReturn="True" MinHeight="65" MaxHeight="150" MaxLength="3000" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+            </Border>
+            <TextBlock x:Name="ModelHint" Foreground="#475D87" Margin="0,7,0,7" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel>
+              <Button x:Name="ModelSend" Style="{DynamicResource Primary}" Content="预览请求"/>
+              <Button x:Name="ModelCancel" Content="取消" Margin="6,0,0,0"/>
+              <Button x:Name="ModelClear" Content="清除对话" Margin="6,0,0,0"/>
+              <Button x:Name="ModelConfirm" Style="{DynamicResource Primary}" Margin="6,0,0,0" Visibility="Collapsed"/>
+            </WrapPanel>
+            <TextBlock x:Name="ModelAnswer" Visibility="Collapsed" Margin="0,12,0,0" TextWrapping="Wrap" LineHeight="23" Foreground="#293D68" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="AssistPage3">
+        <Border Style="{DynamicResource Pane}" Padding="15,13">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="DisableAssistant" Content="全部停用" DockPanel.Dock="Right" Background="#FFEAF0" Foreground="#9C3151" Padding="9,5"/>
+              <TextBlock Text="本机助手权限" Style="{DynamicResource Heading}"/>
+            </DockPanel>
+            <TextBlock Text="开关即时保存。停用后保留原数据，模型连接每次单独授权。" TextWrapping="Wrap" Foreground="#55698F" FontSize="12" Margin="0,6,0,2"/>
+            <CheckBox x:Name="AssistToday" Content="今日消息简报" FontWeight="SemiBold" Margin="0,10,0,0"/>
+            <TextBlock Text="在本机按日期、状态和来源整理未读，列出优先处理的标题。" Foreground="#55698F" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <CheckBox x:Name="AssistBuild" Content="构建结果提醒" FontWeight="SemiBold" Margin="0,12,0,0"/>
+            <TextBlock Text="由构建脚本传入退出码和项目名，不读取日志。" Foreground="#55698F" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <Border x:Name="BuildExample" Style="{DynamicResource Field}" Margin="0,6,0,0">
+              <TextBox x:Name="BuildText" FontSize="12" FontFamily="Consolas, Microsoft YaHei UI" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" AutomationProperties.Name="可复制到 PowerShell 构建脚本末尾的示例"/>
+            </Border>
+            <CheckBox x:Name="AssistHabits" Content="学习专注习惯" FontWeight="SemiBold" Margin="0,12,0,0"/>
+            <TextBlock Text="按时长和四个时段累计次数，不保存标题、日期或活动轨迹。" Foreground="#55698F" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <CheckBox x:Name="AssistDiary" Content="用选中的记忆写日记" FontWeight="SemiBold" Margin="0,12,0,0"/>
+            <TextBlock Text="勾选后在本机生成，离开助手即清除这一页。" Foreground="#55698F" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <CheckBox x:Name="AssistMeetings" Content="工作日会议静默" FontWeight="SemiBold" Margin="0,12,0,0"/>
+            <TextBlock Text="按本地时间周一至周五开始，可跨午夜。不使用麦克风或日历。" Foreground="#55698F" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,6"/>
+            <WrapPanel>
+              <Border Style="{DynamicResource Field}"><TextBox x:Name="MeetingStart" Width="55" BorderThickness="0" MaxLength="5" Background="Transparent" AutomationProperties.Name="会议开始时间"/></Border>
+              <TextBlock Text="至" VerticalAlignment="Center" Margin="8,0" Foreground="#55698F"/>
+              <Border Style="{DynamicResource Field}"><TextBox x:Name="MeetingEnd" Width="55" BorderThickness="0" MaxLength="5" Background="Transparent" AutomationProperties.Name="会议结束时间"/></Border>
+              <Button x:Name="ApplyMeeting" Content="保存时段" Margin="9,0,0,0"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{DynamicResource Pane}" Margin="0,10,0,0" Padding="15,13">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="DeleteHabits" Content="清空统计" DockPanel.Dock="Right" Background="#FFEAF0" Foreground="#9C3151" Padding="9,5"/>
+              <TextBlock Text="已保存的专注习惯" Style="{DynamicResource Heading}"/>
+            </DockPanel>
+            <TextBlock x:Name="HabitDetail" TextWrapping="Wrap" Foreground="#475D87" FontSize="13" Margin="0,7,0,0"/>
+            <WrapPanel Margin="0,10,0,0">
+              <Button x:Name="AssistantMind" Content="查看或删除记忆" Margin="0,0,7,0"/>
+              <Button x:Name="AssistantSense" Content="全屏与演示静默"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </Grid>

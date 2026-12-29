@@ -32,6 +32,7 @@ namespace XiaobaDesktop
             InitRoomFloat();
             InitRoomTimers();
             InitToss();
+            InitAlbum();
             RoomButton("RoomPat","pat","摸头");
             RoomButton("RoomWave","waving","挥手");
             RoomButton("RoomTea","tea","喝茶");
@@ -87,7 +88,7 @@ namespace XiaobaDesktop
             if (!editingRoom) readingDiary=false;
             interior.Learn(RoomData.Days);
             interior.SetFish(Enumerable.Range(0,LakeBook.Species).Where(i=>Collection.Count(i)>0).ToArray());
-            SelectTab(PanelPage.Room);
+            if (!SelectTab(PanelPage.Room)) return;
             ChangeRoomPage();
             UpdateRoom(DateTime.UtcNow);
         }
@@ -128,9 +129,10 @@ namespace XiaobaDesktop
 
         private void ChangeRoomPage()
         {
+            if (!readingDiary) HideAlbum();
             if (editingRoom || readingDiary) EndToss();
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
-            Label("RoomTitle",readingDiary ? "相伴日记" : PetName+"的小屋");
+            Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
             ShowPart("RoomFrame",!readingDiary);
             ShowPart("RoomLiving",!floating && !readingDiary && !editingRoom);
             ShowPart("RoomFloat",!readingDiary && !editingRoom);
@@ -208,12 +210,14 @@ namespace XiaobaDesktop
 
         private void ClearRoom()
         {
-            if (MessageBox.Show(this,"将清除昵称、装扮、星光、传星纪录和小屋日记。计时、图鉴和消息都会保留。确定重置吗？",
+            if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录和小屋日记。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
                 "重置小屋",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
             resetRoom=room.Reset();
             roomFailure=resetRoom ? null : "重置失败，之前的记录仍在。请稍后重试。";
             if (resetRoom)
             {
+                HideAlbum();
+                if (!SaveRibbon(false)) roomFailure="小屋已重置，发带偏好未能清除。";
                 interior.Learn(room.Days);
                 if (!interior.Score.Reset()) roomFailure="小屋已重置，传星纪录未能清除。";
             }
@@ -277,10 +281,13 @@ namespace XiaobaDesktop
                 context.Options.Automatic && !context.Suppress && roomQuiet<=utc,Companion.Focusing(model.Clock),
                 model.Clock.Active && model.Clock.IsBreak && !model.Clock.Paused);
             interior.SetGrowth(data.Growth);
+            interior.SetVisitDays(data.TotalDays);
+            interior.ShowRibbon(ribbonOn && data.TotalDays>=7);
             if (floating) SyncRoom();
             RefreshRoomTimer(utc);
-            Label("RoomTitle",readingDiary ? "相伴日记" : PetName+"的小屋");
-            Label("RoomDays","相伴 "+data.TotalDays+" 天");
+            Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
+            Part<Button>("VisitAlbum").IsEnabled=!editingRoom && data.TotalDays>0 && !data.Unavailable;
+            Label("RoomDays","相伴 "+data.TotalDays+" 天"+(albumOpen ? "  ‹" : "  ›"));
             Label("RoomPeriod",new[]{"晨光","白天","黄昏","夜色"}[interior.Period]+"  ·  "+date.ToString("HH:mm"));
             if (floating) FloatStatus();
             ShowPart("RoomError",!floating && (!data.Saved || roomFailure!=null || timerError!=null));
@@ -327,6 +334,7 @@ namespace XiaobaDesktop
             roomPhrase=key;
             string text=key=="pat" ? "再摸一下嘛，我把头低一点。" :
                 key=="again" ? "嗯，就是这里。再靠近你一点。" :
+                key=="greet" ? "接住啦，今天的心心送给你！" :
                 key=="waving" ? "嗨！从这里也能看见你呀。" :
                 key=="to-study" ? "我去书桌边翻翻上次读的那本书。" :
                 key=="to-nap" ? "困啦，去床边眯一会儿。" :
@@ -352,6 +360,7 @@ namespace XiaobaDesktop
 
         private void DrawDiary()
         {
+            RefreshAlbum();
             var list=Part<StackPanel>("RoomEntries");
             list.Children.Clear();
             Label("RoomFirst",room.StartDate.HasValue ? room.StartDate.Value.ToString("yyyy 年 M 月 d 日")+"，我们第一次见面" : "小屋准备好了");

@@ -50,6 +50,7 @@ namespace XiaobaDesktop
             InitRoom();
             PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); }, OpenPlayroom, OpenRoom);
             Part<Image>("Pet").Source = image;
+            InitAssistant(image);
             Part<Border>("CommandIcon").Child = QuickPanel.Icon("invite", PanelTheme.Paint("#3859D9"), 18);
             Part<Border>("DigestIcon").Child = QuickPanel.Icon("mail", PanelTheme.Paint("#087D77"), 18);
             Part<Border>("ListIcon").Child = QuickPanel.Icon("review", PanelTheme.Paint("#714BCB"), 18);
@@ -66,13 +67,19 @@ namespace XiaobaDesktop
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
                 {
                     e.Handled = true;
-                    if (current == PanelPage.Mind) { finder.Focus(); finder.SelectAll(); finder.BringIntoView(); }
+                    if (current == PanelPage.Mind)
+                    {
+                        if (assistantOpen) OpenMind();
+                        if (assistantOpen) return;
+                        finder.Focus(); finder.SelectAll(); finder.BringIntoView();
+                    }
                     else OpenMessages();
                 }
                 if (current == PanelPage.Messages && e.Key == Key.F && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
                 { reader.ResetFilters(); e.Handled = true; }
                 if (e.Key == Key.Escape)
                 {
+                    if (assistantOpen) { e.Handled=true; if (!e.IsRepeat) BackFromAssistant(); return; }
                     if (reader.DropDownOpen || Part<ComboBox>("IdleMinutes").IsDropDownOpen) return;
                     e.Handled = true;
                     if (e.IsRepeat) return;
@@ -117,10 +124,15 @@ namespace XiaobaDesktop
             Closed += delegate { closed = true; reader.Dispose(); };
         }
 
-        private void SelectTab(PanelPage page)
+        private bool SelectTab(PanelPage page)
         {
+            if (HasModelDraft && IsVisible &&
+                MessageBox.Show(this, "离开助手会清空问题和密钥。要放弃当前提问并离开吗？",
+                    "小巴 · 保留提问", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                    MessageBoxResult.No)!=MessageBoxResult.Yes) return false;
+            if (assistantOpen) LeaveAssistant();
             if (floating && page!=PanelPage.Room) ExpandRoom();
-            if (current == page) return;
+            if (current == page) return true;
             if (current==PanelPage.Room) { EndToss(); HideTimerMenu(); }
             if (current == PanelPage.Messages) reader.Leave();
             current = page;
@@ -130,11 +142,12 @@ namespace XiaobaDesktop
             Title = page == PanelPage.Messages ? "小巴 · 消息中心" :
                 page == PanelPage.Mind ? "小巴 · 感知与记忆" :
                 page == PanelPage.Lake ? PlayTitle : page == PanelPage.Room ? "小巴 · 小屋" : "小巴 · 陪伴面板";
+            return true;
         }
 
         internal void OpenMessages(string search = null, bool onlyUnread = false, bool attention = false, string id = null)
         {
-            SelectTab(PanelPage.Messages);
+            if (!SelectTab(PanelPage.Messages)) return;
             reader.Enter(id, onlyUnread, search, attention);
         }
 
@@ -146,7 +159,7 @@ namespace XiaobaDesktop
 
         internal bool HasDraft
         {
-            get { return !String.IsNullOrWhiteSpace(input.Text) || HasMemoryDraft || HasRoomDraft; }
+            get { return !String.IsNullOrWhiteSpace(input.Text) || HasMemoryDraft || HasRoomDraft || HasModelDraft; }
         }
 
         private bool ConfirmDiscard()
@@ -204,6 +217,11 @@ namespace XiaobaDesktop
         {
             var c = model.Clock;
             UpdateEnvironment();
+            if (assistantOpen && assistantPage==0)
+            {
+                Label("TodayQuiet",Decision());
+                ShowPart("HabitStart",preferredPeriod>0 && !c.Active);
+            }
             if (current==PanelPage.Room) UpdateRoom(utc);
             else UpdatePlayroom(utc);
             string stats = "今日 " + c.TodayRounds(utc) + " 轮  ·  " + c.TodayMinutes(utc) + " 分钟";
@@ -248,6 +266,7 @@ namespace XiaobaDesktop
         {
             if (closed) return;
             if (reading) { again = true; return; }
+            if (assistantOpen && assistantPage==0) LoadToday();
             reading = true;
             nextBrief = DateTime.UtcNow.AddMinutes(2);
             try
@@ -353,6 +372,12 @@ namespace XiaobaDesktop
         private void Submit(string text, bool fromInput = false)
         {
             suggest = false;
+            if (text.Trim()=="小巴助手" || text.Trim()=="今日简报" || text.Trim()=="陪伴日记")
+            {
+                OpenAssistant(text.Trim()=="陪伴日记" ? 1 : 0);
+                if (fromInput) input.Clear();
+                return;
+            }
             var now = DateTime.UtcNow;
             var cmd = CompanionCommand.Parse(preferences.Expand(text), now.ToLocalTime());
             Save(delegate {

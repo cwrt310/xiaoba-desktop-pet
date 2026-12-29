@@ -42,6 +42,9 @@ namespace XiaobaDesktop
 
         internal void Remember(string key)
         {
+            // A heart wave is always manual. Give it the same quiet follow-up
+            // as a regular wave without adding it to the automatic choices.
+            if (key == "greet") key = "waving";
             if (key == "pat" || Array.IndexOf(Actions, key) >= 0) manual = key;
         }
 

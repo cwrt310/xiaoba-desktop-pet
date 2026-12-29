@@ -46,10 +46,16 @@ internal static class RuntimeChecks
             else if (args[0] == "shoal-rules") ShoalChecks.Run();
             else if (args[0] == "playroom") CheckPlayroom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room-journal") RoomJournalChecks.Run();
+            else if (args[0] == "room-postcard") RoomPostcardChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "room-album") RoomAlbumChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-placement") RoomPlacementChecks.Run();
             else if (args[0] == "room-routine") RoomRoutineChecks.Run();
             else if (args[0] == "room-star-score") RoomStarScoreChecks.Run();
             else if (args[0] == "room-volley") CheckRoomVolley(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "assistant") AssistantChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "assistant-model") AssistantModelChecks.Run();
+            else if (args[0] == "build-notice") BuildNoticeChecks.Run();
+            else if (args[0] == "today-brief") TodayBriefChecks.Run();
             else if (args[0] == "room-focus") CheckRoomFocus(args.Length == 2 ? args[1] : null);
             else if (args[0] == "room") CheckRoom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "lake") CheckLake(args.Length == 2 ? args[1] : null);
@@ -436,7 +442,7 @@ internal static class RuntimeChecks
     }
 
     // Pump the same dispatcher used by the reader's typing debounce and async file reloads.
-    private static void WaitForView(Func<bool> ready, string label)
+    internal static void WaitForView(Func<bool> ready, string label)
     {
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };

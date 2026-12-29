@@ -4,7 +4,7 @@
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-**[Try v2.0.0-preview.4 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.4/Xiaoba-v2.0.0-preview.4-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Try v2.0.0-preview.5 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.5/Xiaoba-v2.0.0-preview.5-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.5/Xiaoba-v2.0.0-preview.5-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
@@ -35,6 +35,32 @@ Click Xiaoba’s head for a heart, click her body for a wave, or double-click to
 | `Ctrl+5` | 小屋 · Room (preview) | Visit Xiaoba, decorate her room and read the diary |
 
 [Unread messages](docs/recent-4.png) · [Message center](docs/center.png) · [All actions](docs/quick-actions.png) · [Preferences](docs/quick-settings.png)
+
+[2.0 development plan (中文)](docs/roadmap-2.0.md) · [Assistant permissions](docs/assistant-access.png) · [Milestone album](#milestone-album-and-moving-to-another-pc)
+
+## Xiaoba Assistant (Windows preview)
+
+Middle-click Xiaoba and choose **小巴助手** for the daily brief. For a first visit, press `Ctrl+3` and choose **小巴助手** to open [permissions](docs/assistant-access.png). Each of the five features starts off. You can use them all without a model.
+
+[<img src="docs/assistant-today.png" width="320" alt="Daily unread counts with a failed build and two messages awaiting action">](docs/assistant-today.png) [<img src="docs/assistant-diary.png" width="320" alt="Draft diary with one selected memory and the day's focus total">](docs/assistant-diary.png)
+
+- **今日简报** shows up to three unread items that need action today, failures first. Open an item to read it. Earlier unresolved items get a separate count. The brief uses only messages Xiaoba received.
+- **构建结果提醒** gives you a PowerShell snippet for your build script. It sends the exit code and an optional project name. Logs stay with your build.
+- **学习专注习惯** counts completed sessions by duration and time of day. After three sessions, you can start another at your usual length. A saved preference such as `默认专注40分钟` takes priority. View and delete notes and habit counts separately.
+- **工作日会议静默** silences alerts during a weekday time slot you set. Windows presentation and full-screen game signals are controlled separately under **环境感知**. No microphone or calendar access is needed.
+- **陪伴日记** combines one to three memories you select with today’s focus totals. The page is generated locally and clears when you leave the assistant. The room’s existing visit log stays separate.
+
+**模型问答** is an optional, session-only connection to an OpenAI-compatible Chat Completions endpoint. Try a local service such as [Ollama](https://docs.ollama.com/api/openai-compatibility) or specify an HTTPS provider. Review the destination, model and text before confirming each request. Only the current prompt is included, with no automatic message or memory history. Your provider may charge for requests. Xiaoba clears the key and conversation when you leave the assistant. [Setup and build instructions in Chinese](desktop/README.md#让构建脚本报告结果)
+
+## Milestone album and moving to another PC
+
+In the preview, press `Ctrl+5` and click **相伴 N 天** beside the room name. Your existing visits count. Each date counts once and gaps never reset progress. Open a postcard for days 1, 3, 7, 14, 30, 100 or 365. Use **保存图片** to save a PNG with your nickname, dates and activity totals.
+
+[<img src="docs/album-greeting.png" width="320" alt="Xiaoba wearing a pink ribbon and sending hearts beside the whale ornament">](docs/album-greeting.png) [<img src="docs/album-year.png" width="320" alt="A test profile’s 365th visit postcard and memories">](docs/album-year.png)
+
+Your third visit unlocks a heart wave. The seventh adds an optional blossom bow. A whale appears below the bookshelf on day 14. The 100th and 365th visits include a letter based on your actual activity counts. The examples above use simulated data.
+
+**Switching PCs?** Choose **日记 → 换电脑**. Locate `Windows/Transfer-Xiaoba.ps1` in the extracted ZIP and exit Xiaoba from the tray. Right-click the script and choose **Run with PowerShell**. Choose **Yes** to export on the old PC, then **No** on the new PC to restore your own `.xiaoba` file. The tool backs up existing progress first. Keep the file private. It includes your nickname and room journal, bow preference, fishing collection, puzzle and catch records. It excludes messages, tasks, personal notes, assistant permissions, model keys and focus habit statistics. [Migration guide in Chinese](desktop/README.md#换电脑与备份)
 
 ## Room preview
 
@@ -208,7 +234,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.4`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.5`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

@@ -10,7 +10,7 @@ using System.Windows;
 
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-preview.4")]
+[assembly: AssemblyInformationalVersion("2.0.0-preview.5")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -113,7 +113,9 @@ namespace XiaobaDesktop
                 if (args.Length > 0 && !openCenter && !openCompanion && !openLake && !playroom && !openRoom && !play)
                 {
                     Notice n;
-                    if (json || codexStop)
+                    bool buildResult = args[0] == "--build-result";
+                    if (buildResult) n = BuildNotice.Parse(args);
+                    else if (json || codexStop)
                     {
                         using (var input = Console.OpenStandardInput()) n = Messages.FromInput(input, codexStop);
                     }
@@ -128,6 +130,7 @@ namespace XiaobaDesktop
                             state = fields == 5 ? args[4] : "review", url = url };
                     }
                     if (n == null || !n.Valid()) return 2;
+                    if (buildResult && !AssistantOptions.Load().Build) return 0;
                     bool wake = Messages.Send(n);
                     // The notification is durable even if the GUI is just starting.
                     if (wake && !UpdateSwap.InProgress()) using (var mutex = new Mutex(false, Instance))

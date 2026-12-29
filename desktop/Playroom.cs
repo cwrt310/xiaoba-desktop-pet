@@ -119,7 +119,7 @@ namespace XiaobaDesktop
             ShowPart("FishingPage",page==Activity.Fishing);
             ShowPart("GardenPage",page==Activity.Garden);
             for (int i=0;i<Modes.Length;i++) SelectMode(Part<Button>(Switches[i]),i==(int)page,false);
-            SelectTab(PanelPage.Lake);
+            if (!SelectTab(PanelPage.Lake)) return;
             Title=PlayTitle;
             lakePage.ScrollToTop();
             UpdatePlayroom(DateTime.UtcNow);

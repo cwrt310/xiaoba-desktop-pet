@@ -13,8 +13,9 @@ internal static class ContextChecks
     internal static void Run()
     {
         Check(Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE")==Profile.Home, "require isolated profile");
+        CheckMeetings();
         var utc = new DateTime(2026,8,12,16,22,0,DateTimeKind.Utc);
-        var settings = new PetOptions { Percent=150, Automatic=false, Prioritize=false };
+        var settings = new PetOptions { Percent=150, Automatic=false, AutoUpdate=false, Prioritize=false };
         int calls = 0;
         var current = new DesktopSignals { IdleKnown=true, NotificationKnown=true };
         var context = new DesktopContext(settings, delegate { calls++; return current; });
@@ -68,7 +69,7 @@ internal static class ContextChecks
             "disable discards signals and stops sampling");
         var restored = PetOptions.Load();
         Check(!restored.Aware && !restored.ReturnBrief && restored.AwayMinutes==10 && restored.Percent==150 &&
-            !restored.Automatic && !restored.Prioritize,"unrelated preferences retained");
+            !restored.Automatic && !restored.AutoUpdate && !restored.Prioritize,"unrelated preferences retained");
         using (File.Open(Path.Combine(Profile.Home,"preferences.txt"),FileMode.Open,FileAccess.Read,FileShare.None))
             Check(!PetOptions.Load().Aware,"inaccessible settings do not silently opt back in");
         current.NotificationKnown=false; current.Busy=false;
@@ -132,6 +133,63 @@ internal static class ContextChecks
         book.Clear();
         prefs=MemoryPreferences.From(new MemoryBook());
         Check(prefs.Focus==25 && !prefs.HasFocus && prefs.Break==5 && prefs.Expand("专注")=="专注","reset after clear");
+    }
+
+    private static void CheckMeetings()
+    {
+        var friday = new DateTime(2026,8,14,9,30,0,DateTimeKind.Local).ToUniversalTime();
+        var desktop = DesktopSignals.FromReadings(0,0,5);
+        var context = new DesktopContext(new PetOptions(), () => desktop);
+        Action<int> tick = seconds => context.Observe(friday.AddSeconds(seconds),1000L*(seconds+1),false);
+        context.Observe(friday.AddDays(-1),0,false);
+        Check(!context.Suppress,"no implicit meeting");
+        context.SetMeetings(true,9*60+30,10*60);
+        tick(-1);
+        Check(!context.Suppress,"before local meeting");
+        int generation = context.Generation;
+        tick(0);
+        Check(context.Suppress && !context.Away && context.Reason.Contains("会议") &&
+            generation != context.Generation,"local meeting starts inclusively and invalidates pending display");
+        desktop = DesktopSignals.FromReadings(0,0,3);
+        tick(30*60-1);
+        Check(context.Suppress && context.Reason.Contains("会议"),"last meeting second");
+        tick(30*60);
+        tick(31*60);
+        Check(context.Suppress && !context.HasReturn && context.Description.Contains("全屏") &&
+            !context.Reason.Contains("会议"),"fullscreen keeps mail quiet past the scheduled end");
+        desktop = DesktopSignals.FromReadings(0,0,5);
+        tick(32*60);
+        tick(32*60+4);
+        Check(!context.Suppress && context.TakeReturn()==friday && !context.HasReturn,
+            "one return after both meeting and fullscreen clear");
+
+        var local = new DesktopContext(new PetOptions { Aware=false }, delegate {
+            throw new InvalidOperationException("A local meeting must not sample the desktop.");
+        });
+        var night = new DateTime(2026,8,14,23,30,0,DateTimeKind.Local);
+        Action<DateTime> observe = time => local.Observe(time.ToUniversalTime(),0,false);
+        local.SetMeetings(true,1410,30);
+        observe(night);
+        Check(local.Suppress && !local.Away && local.Description.Contains("已关闭"),"schedule independent of sensing");
+        observe(night.AddMinutes(59));
+        Check(local.Suppress,"Friday meeting extends into Saturday");
+        observe(night.AddHours(1));
+        Check(!local.Suppress && !local.HasReturn,"end exclusive without sensing or summary");
+        observe(night.AddDays(1));
+        Check(!local.Suppress,"no Saturday meeting");
+        observe(night.AddDays(2).AddMinutes(45));
+        Check(!local.Suppress,"no Sunday meeting extending into Monday");
+        observe(night.AddDays(3));
+        Check(local.Suppress,"Monday starts a new interval");
+        local.SetMeetings(false,1410,30);
+        observe(night.AddDays(3));
+        Check(!local.Suppress && !local.HasReturn,"schedule disabled while active");
+        local.SetMeetings(true,1410,1410);
+        observe(night.AddDays(3));
+        Check(!local.Suppress,"equal endpoints do not mute a full day");
+        local.SetMeetings(true,1410,1440);
+        observe(night.AddDays(3));
+        Check(!local.Suppress,"invalid schedule ignored");
     }
 
     private static void CheckReturnSummary()

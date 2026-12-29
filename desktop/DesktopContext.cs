@@ -17,6 +17,7 @@ namespace XiaobaDesktop
         private long clearSince = -1;
         private DateTime? reportStart;
         private int generation;
+        private int meetingStart, meetingDuration;
         internal int Generation { get { return generation; } }
         internal bool HasReturn { get { return reportStart.HasValue; } }
 
@@ -36,13 +37,13 @@ namespace XiaobaDesktop
             reportStart = null;
             began = DateTime.MinValue;
             Description = Options.Aware ? "等待 Windows 状态" : "环境感知已关闭";
-            Reason = Options.Aware ? "正在检查" : "仅按专注和免打扰设置提醒";
+            Reason = Options.Aware ? "正在检查" : "按平常设置提醒";
         }
 
         internal void Configure(bool enabled, int minutes, bool report)
         {
             if (Array.IndexOf(PetOptions.Thresholds, minutes) < 0) throw new ArgumentOutOfRangeException("minutes");
-            var next = new PetOptions { Percent = Options.Percent, Automatic = Options.Automatic,
+            var next = new PetOptions { Percent = Options.Percent, Automatic = Options.Automatic, AutoUpdate = Options.AutoUpdate,
                 Prioritize = Options.Prioritize, Aware = enabled, AwayMinutes = minutes, ReturnBrief = report };
             next.Save();
             bool toggle = Options.Aware != enabled;
@@ -53,16 +54,44 @@ namespace XiaobaDesktop
             if (!report) { reportStart = null; skipReport = true; }
         }
 
+        internal void SetMeetings(bool enabled, int startMinute, int endMinute)
+        {
+            const int day = 24 * 60;
+            meetingStart = startMinute;
+            meetingDuration = enabled && startMinute >= 0 && startMinute < day && endMinute >= 0 && endMinute < day
+                ? (endMinute - startMinute + day) % day : 0;
+        }
+
+        private bool InMeeting(DateTime utc)
+        {
+            if (meetingDuration == 0) return false;
+            // Shift the local clock so each interval starts at midnight on its starting weekday.
+            // A Friday meeting can run into Saturday. Monday morning has no Sunday carryover.
+            var shifted = utc.ToLocalTime().AddMinutes(-meetingStart);
+            return shifted.DayOfWeek != DayOfWeek.Saturday && shifted.DayOfWeek != DayOfWeek.Sunday &&
+                shifted.Hour * 60 + shifted.Minute < meetingDuration;
+        }
+
         // Hysteresis uses monotonic milliseconds, not the wall clock used to date notices.
         internal void Observe(DateTime utc, long milliseconds, bool manualQuiet)
         {
-            if (!Options.Aware) return;
+            const string meetingReason = "工作日会议时段，静默收件";
+            bool meeting = InMeeting(utc);
+            if (!Options.Aware)
+            {
+                // An explicit schedule needs neither system readings nor a return report.
+                if (meeting && !Suppress) generation++;
+                Suppress = meeting;
+                Reason = meeting ? meetingReason : "按平常设置提醒";
+                return;
+            }
             var signal = sample();
             Description = signal.Description;
             bool busy = signal.NotificationKnown && !signal.CanNotify;
             bool idle = signal.IdleKnown && signal.IdleSeconds >= 60 * Options.AwayMinutes;
             bool uncertain = !signal.NotificationKnown || (Away && !signal.IdleKnown);
-            if (busy || idle || uncertain)
+            bool blocked = meeting || busy || idle || uncertain;
+            if (blocked)
             {
                 if (!Suppress)
                 {
@@ -74,7 +103,7 @@ namespace XiaobaDesktop
                 Suppress = true;
                 if (signal.IdleKnown) Away = idle;
                 clearSince = -1;
-                Reason = busy ? "静默收件，等系统允许后再提醒" :
+                Reason = meeting ? meetingReason : busy ? "静默收件，等系统允许后再提醒" :
                     idle ? "已空闲 " + Options.AwayMinutes + " 分钟以上，静默收件" :
                     "等待系统确认恢复，继续静默";
             }
@@ -84,7 +113,7 @@ namespace XiaobaDesktop
                 reportStart = null;
             }
             if (!Suppress) { Reason = "按平常设置提醒"; return; }
-            if (busy || idle || uncertain) return;
+            if (blocked) return;
             if (clearSince < 0) clearSince = milliseconds;
             long remaining = 4000 - (milliseconds - clearSince);
             if (remaining > 0)

@@ -113,6 +113,7 @@ def package(tag):
     payload = {
         "Windows/XiaobaDesktop.exe": EXE.read_bytes(),
         "Windows/README.md": (ROOT / "desktop/README.md").read_bytes(),
+        "Windows/Transfer-Xiaoba.ps1": (ROOT / "desktop/Transfer-Xiaoba.ps1").read_bytes(),
         "Codex/xiaoba/native/spritesheet.webp": sprite,
         "Codex/xiaoba/native/pet.json": metadata,
         "Codex/安装小巴.ps1": installer.read_bytes(),

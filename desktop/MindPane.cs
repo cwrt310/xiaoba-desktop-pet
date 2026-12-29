@@ -68,14 +68,14 @@ namespace XiaobaDesktop
 
         internal void Home()
         {
-            SelectTab(PanelPage.Home);
+            if (!SelectTab(PanelPage.Home)) return;
             Refresh(DateTime.UtcNow);
             input.Focus();
         }
 
         internal void OpenMind(string query = null)
         {
-            SelectTab(PanelPage.Mind);
+            if (!SelectTab(PanelPage.Mind)) return;
             if (book.Unavailable)
             {
                 book = new MemoryBook();
@@ -296,6 +296,7 @@ namespace XiaobaDesktop
 
         private void AfterMemoryChange(string feedback, bool showAll = false)
         {
+            ClearDiaryPage();
             LoadPreferences();
             Related();
             ShowFacts(showAll ? "" : null);

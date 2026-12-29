@@ -44,9 +44,9 @@ internal static class FeedChecks
         return new JavaScriptSerializer().Serialize(new { tag_name = tag, draft = false, prerelease = false, assets });
     }
 
-    private static UpdateRelease Parse(string json, string current)
+    private static UpdateRelease Parse(string json, string current, string display = null)
     {
-        return UpdateFeed.Parse(Encoding.UTF8.GetBytes(json), Version.Parse(current));
+        return UpdateFeed.Parse(Encoding.UTF8.GetBytes(json), Version.Parse(current), display);
     }
 
     private static void CheckFeed()
@@ -58,6 +58,17 @@ internal static class FeedChecks
             "numeric comparison and exact versioned asset");
         Check(Parse(data, "1.10.0") == null && Parse(data, "1.10.0.0") == null, "equal version");
         Check(Parse(data, "2.0.0") == null, "downgrade");
+        const string preview = "2.0.0-preview.1";
+        string stable = Metadata("2.0.0", hash, 123);
+        Check(Parse(stable, "2.0.0", preview) != null && Parse(stable, "2.0.0.0", preview) != null,
+            "preview can take the corresponding stable release");
+        Check(Parse(data, "2.0.0", preview) == null, "preview cannot downgrade");
+        foreach (string display in new[] { "2.0.0", "2.0.0.0", "2.0.0-preview.0", "2.0.0-preview.01",
+            "2.0.0-preview.1\n", "2.0.0-beta.1", "2.0.1-preview.1" })
+            Check(Parse(stable, "2.0.0", display) == null, "no same-version reinstall for " + display);
+        Reject(() => Parse(stable.Replace("prerelease\":false", "prerelease\":true"), "2.0.0", preview),
+            "prerelease flag on same-number target");
+        Reject(() => Parse(Metadata(preview, hash, 123), "2.0.0", preview), "preview tag");
         foreach (string bad in new[] {
             "{", data.Replace("draft\":false", "draft\":true"), data.Replace("prerelease\":false", "prerelease\":true"),
             data.Replace("v1.10.0", "v1.10.0-beta"), data.Replace("v1.10.0", "v1.10.0.0"),
@@ -103,18 +114,44 @@ internal static class FeedChecks
         return Parse(Metadata(version, Hash(zip), zip.Length), "0.0.0");
     }
 
+    // Build the opposite channel in the isolated profile so both are tested on every branch.
+    private static byte[] Fixture(string directory, string version, bool preview)
+    {
+        var path = Path.Combine(directory, "XiaobaDesktop.exe");
+        var options = new System.CodeDom.Compiler.CompilerParameters { GenerateExecutable = true, OutputAssembly = path };
+        using (var compiler = new Microsoft.CSharp.CSharpCodeProvider())
+        {
+            var result = compiler.CompileAssemblyFromSource(options, "using System.Reflection;\n" +
+                "[assembly: AssemblyVersion(\"" + version + ".0\")]\n" +
+                "[assembly: AssemblyProduct(\"Xiaoba Desktop Pet\")]\n" +
+                (preview ? "[assembly: AssemblyInformationalVersion(\"" + version + "-preview.1\")]\n" : "") +
+                "class Fixture { public static void Main() {} }");
+            Check(!result.Errors.HasErrors, "compile channel fixture");
+        }
+        byte[] bytes = File.ReadAllBytes(path);
+        File.Delete(path);
+        return bytes;
+    }
+
     internal static void Run()
     {
         CheckFeed();
         // The isolated test harness has the same assembly name and version as the production build.
         var harness = Assembly.GetExecutingAssembly();
         string version = harness.GetName().Version.ToString(3);
-        byte[] exe = File.ReadAllBytes(harness.Location);
+        string directory = Directory.CreateDirectory(Path.Combine(Profile.Home, "feed")).FullName;
+        string stage = Path.Combine(directory, "stage.new");
+        bool preview = Program.DisplayVersion != version;
+        byte[] running = File.ReadAllBytes(harness.Location);
+        byte[] other = Fixture(directory, version, !preview);
+        byte[] mislabeled = preview ? running : other;
+        byte[] badZip = Package(version, mislabeled, Hash(mislabeled));
+        Reject(() => UpdateFeed.Extract(Release(version, badZip), badZip, stage), "preview labeled stable");
+        Check(!File.Exists(stage), "preview must not be staged");
+        byte[] exe = preview ? other : running;
         string hash = Hash(exe);
         byte[] zip = Package(version, exe, hash);
         var release = Release(version, zip);
-        string directory = Directory.CreateDirectory(Path.Combine(Profile.Home, "feed")).FullName;
-        string stage = Path.Combine(directory, "stage.new");
         Check(UpdateFeed.Extract(release, zip, stage) == hash && Hash(File.ReadAllBytes(stage)) == hash,
             "verified executable");
         Check(Directory.GetFileSystemEntries(directory).Length == 1, "extract only the desktop program");

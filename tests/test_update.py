@@ -1,4 +1,4 @@
-"""Run the real Windows handoff in an isolated folder with two tiny test executables."""
+"""Run the real Windows handoff in an isolated folder with tiny test executables."""
 from pathlib import Path
 import hashlib
 import os
@@ -19,6 +19,9 @@ using System.Reflection;
 using System.Threading;
 using XiaobaDesktop;
 [assembly: AssemblyVersion("VERSION")]
+[assembly: AssemblyFileVersion("VERSION")]
+[assembly: AssemblyProduct("Xiaoba Desktop Pet")]
+INFORMATIONAL
 namespace XiaobaDesktop { static class Profile { internal const string Channel = @"Local\XiaobaProbe-CHANNEL"; } }
 class Probe {
     static int Main(string[] args) {
@@ -63,11 +66,14 @@ class SwapTests(unittest.TestCase):
         cls.addClassCleanup(cleanup)
         cls.base = Path(temp.name)
         fx = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
-        for version in ["1.0.0.0", "1.1.0.0"]:
+        for version in ["1.0.0", "1.1.0", "2.0.0-preview.1", "2.0.0", "2.0.0-preview.01"]:
             folder = cls.base / version
             folder.mkdir()
             src = folder / "Probe.cs"
-            src.write_text(PROBE.replace("VERSION", version).replace("CHANNEL", cls.base.name), encoding="utf-8")
+            number = version.partition("-")[0] + ".0"
+            info = f'[assembly: AssemblyInformationalVersion("{version}")]' if "-" in version else ""
+            src.write_text(PROBE.replace("VERSION", number).replace("CHANNEL", cls.base.name)
+                           .replace("INFORMATIONAL", info), encoding="utf-8")
             cmd = [str(fx / "csc.exe"), "/nologo", "/codepage:65001", "/target:winexe",
                    "/out:" + str(folder / "XiaobaDesktop.exe"), "/reference:" + str(fx / "WPF/PresentationFramework.dll"),
                    "/reference:" + str(fx / "WPF/PresentationCore.dll"), "/reference:" + str(fx / "System.Xaml.dll"),
@@ -75,14 +81,17 @@ class SwapTests(unittest.TestCase):
                    "/reference:" + str(fx / "System.IO.Compression.dll"), "/reference:" + str(fx / "System.Web.Extensions.dll"),
                    str(src), str(ROOT / "desktop/UpdateSwap.cs"), str(ROOT / "desktop/UpdateFeed.cs")]
             subprocess.run(cmd, check=True, timeout=30)
-        cls.old = cls.base / "1.0.0.0/XiaobaDesktop.exe"
-        cls.new = cls.base / "1.1.0.0/XiaobaDesktop.exe"
+        cls.old = cls.base / "1.0.0/XiaobaDesktop.exe"
+        cls.new = cls.base / "1.1.0/XiaobaDesktop.exe"
+        cls.preview = cls.base / "2.0.0-preview.1/XiaobaDesktop.exe"
+        cls.stable = cls.base / "2.0.0/XiaobaDesktop.exe"
 
-    def exercise(self, mode, candidate, code=0, digest=None, restart=None):
+    def exercise(self, mode, candidate, code=0, digest=None, restart=None, installed=None):
         folder = self.base / (self._testMethodName + " [桌宠]")
         folder.mkdir()
         target = folder / "XiaobaDesktop.exe"
-        shutil.copyfile(self.old, target)
+        installed = installed or self.old
+        shutil.copyfile(installed, target)
         shutil.copyfile(candidate, folder / "candidate")
         if mode == "rollback":
             (folder / "fail-start").touch()
@@ -98,7 +107,7 @@ class SwapTests(unittest.TestCase):
             self.assertFalse(list(folder.glob("*.apply.exe")))
         else:
             self.assertFalse((folder / "started").exists())
-        expected = self.new if mode == "update" else self.old
+        expected = candidate if mode == "update" else installed
         self.assertEqual(target.read_bytes(), expected.read_bytes())
         self.assertFalse(list(folder.glob("*.bak")))
         self.assertFalse(list(folder.glob("*.new")))
@@ -114,6 +123,28 @@ class SwapTests(unittest.TestCase):
 
     def test_reject_reinstall(self):
         self.exercise("same", self.old, code=3)
+
+    def test_preview_to_same_number_stable(self):
+        self.exercise("update", self.stable, installed=self.preview, restart="--updated 2.0.0.0")
+
+    def test_failed_same_number_update_restores_preview_bytes(self):
+        self.exercise("rollback", self.stable, installed=self.preview, restart="--restored 2.0.0.0")
+
+    def test_reject_same_number_preview_candidate(self):
+        self.exercise("invalid", self.preview, installed=self.stable, code=3)
+
+    def test_reject_higher_number_preview_candidate(self):
+        self.exercise("invalid", self.preview, installed=self.new, code=3)
+
+    def test_reject_preview_reinstall(self):
+        self.exercise("invalid", self.preview, installed=self.preview, code=3)
+
+    def test_preview_cannot_downgrade(self):
+        self.exercise("invalid", self.new, installed=self.preview, code=3)
+
+    def test_invalid_preview_marker_does_not_enable_reinstall(self):
+        malformed = self.base / "2.0.0-preview.01/XiaobaDesktop.exe"
+        self.exercise("invalid", self.stable, installed=malformed, code=3)
 
     def test_reject_wrong_digest(self):
         self.exercise("invalid", self.new, code=3, digest="0"*64)

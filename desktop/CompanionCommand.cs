@@ -71,6 +71,8 @@ namespace XiaobaDesktop
             {
                 case "一起玩": case "鱼群派对": case "消除":
                     return new CompanionCommand("party");
+                case "小屋": case "回家": case "我的小屋":
+                    return new CompanionCommand("room");
                 case "水族箱": case "看鱼":
                     return new CompanionCommand("garden");
                 case "一起钓鱼": case "陪我钓鱼": case "星湖夜钓":

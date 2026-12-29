@@ -2,7 +2,9 @@
 
 **English** · [**中文**](README.zh-CN.md)
 
-**[Download for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 checksum](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Latest release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+**[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+
+**[Try v2.0.0-preview.1 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.1/Xiaoba-v2.0.0-preview.1-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.1/Xiaoba-v2.0.0-preview.1-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
@@ -22,7 +24,7 @@ Click Xiaoba’s head for a heart, click her body for a wave, or double-click to
 
 - **Right-click** Xiaoba or the tray icon to open the quick menu. Choose **全部动作** for all 15 desktop actions or the top-right **偏好设置** button for preferences.
 - **Hold Ctrl and scroll** over Xiaoba to resize her from 100% to 200%. The menu’s − and + buttons do the same. Click the percentage to reset to 125%.
-- **Middle-click** Xiaoba to open the Companion panel. All four tabs share one window. Closing it leaves Xiaoba and any active timer running.
+- **Middle-click** Xiaoba to open the Companion panel. The stable version has four tabs. The preview adds a fifth tab in the same window. Closing it leaves Xiaoba and any active timer running.
 
 | Shortcut in the panel | Tab | What you can do |
 | --- | --- | --- |
@@ -30,8 +32,23 @@ Click Xiaoba’s head for a heart, click her body for a wave, or double-click to
 | `Ctrl+2` | 消息中心 · Messages | Search notifications and turn one into a task |
 | `Ctrl+3` | 感知与记忆 · Context & memory | Check why alerts are quiet and edit saved notes |
 | `Ctrl+4` | 一起玩 · Play | Return to the puzzle, fishing or your aquarium |
+| `Ctrl+5` | 小屋 · Room (preview) | Visit Xiaoba, decorate her room and read the diary |
 
 [Unread messages](docs/recent-4.png) · [Message center](docs/center.png) · [All actions](docs/quick-actions.png) · [Preferences](docs/quick-settings.png)
+
+## Room preview
+
+[Optional seven-day feedback guide (中文)](docs/preview-feedback.md)
+
+The preview is opt-in. Quit Xiaoba from the tray, extract the preview ZIP to a separate folder and run its `Windows/XiaobaDesktop.exe`. Both builds share your local data. To switch back, quit the preview and launch your stable copy.
+
+Right-click Xiaoba and choose **小屋** (Room), press `Ctrl+5` in the panel or run `XiaobaDesktop.exe --room`. Open **装扮** (Decorate) to pick a nickname and one of three rugs, then click **保存** (Save). Xiaoba wanders over to her desk or settles down for a nap. The light changes from dawn to night with your local clock. Look for the fish you’ve caught at Star Lake in her little aquarium.
+
+[<img src="docs/room.png" width="320" alt="Xiaoba in her room with a desk, a bed and an aquarium">](docs/room.png) [<img src="docs/room-diary.png" width="320" alt="Room diary with daily visits and milestones">](docs/room-diary.png)
+
+Earn up to **five starlight points (星光) per day**. Visit the room, click Xiaoba for a pat and click the cup for tea. Each earns one point. Finish a focus session or earn a starfish in Shoal Party, then return that day for one more point per activity. At **3, 8 and 18 points**, a string of lights, a star lamp and a paper crane appear in turn. You can skip days without losing progress.
+
+Choose **日记** (Diary) to revisit the last 30 days you stopped by. The summaries stay in `%LOCALAPPDATA%\XiaobaDesktop\room.json`. Older entries keep only the date and earned credits to prevent duplicates. The room works offline and sends no analytics.
 
 ## Play with Xiaoba
 
@@ -85,6 +102,7 @@ On **陪伴面板**, paste one command at a time and press `Enter` or click **�
 | `一起玩`, `鱼群派对` or `消除` | Open Shoal Party |
 | `一起钓鱼` | Open Star Lake |
 | `看鱼` or `水族箱` | Open the aquarium |
+| `小屋` or `回家` | Visit Xiaoba’s room (preview) |
 
 Click the countdown beside Xiaoba to return to the panel, then choose **暂停** (Pause) or **继续** (Resume). During focus, messages arrive quietly. Click **下一步** (Next step) for a suggestion based on your timer, unread messages and tasks.
 
@@ -135,6 +153,8 @@ Codex controls animation timing. The local installer leaves notification hooks a
 
 ## Updates and removal
 
+The updater checks stable releases only. Download previews manually. When stable v2.0.0 is available, you can install it from the preview using **检查更新** (Check for updates).
+
 Since v1.5.0, Xiaoba checks GitHub for releases automatically. Choose **更新并重启** (Update and restart) to install one. In **偏好设置**, use **检查更新** to check manually or turn off **自动检查更新**. Updates replace the Windows EXE in place and preserve your local data. [Update behavior and recovery](desktop/README.md#检查更新)
 
 For v1.4.3 or earlier, quit from the tray and replace the old EXE once with the new one from the extracted ZIP. Use the release ZIP when sharing Xiaoba. GitHub’s **Code → Download ZIP** contains source files.
@@ -172,8 +192,8 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Start [CHANGELOG.md](CHANGELOG.md) with the matching `## vX.Y.Z` heading.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.1`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
-3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. Pushing a matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. The download links above follow GitHub’s latest release.
+3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 
 [Desktop context and memory](docs/desktop-intelligence.md) · [Research and validation](docs/research-1.3.0.md) · [Engineering review](docs/review-1.2.0.md)

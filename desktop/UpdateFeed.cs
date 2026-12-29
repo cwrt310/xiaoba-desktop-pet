@@ -50,9 +50,27 @@ namespace XiaobaDesktop
             return "https://github.com/" + Repo + "/releases/download/v" + version + "/" + ArchiveName(version);
         }
 
-        internal static UpdateRelease Check(Version current)
+        internal static bool CanUpgrade(Version current, string displayVersion, Version target)
         {
-            return Parse(Fetch(Latest, 0, null), current);
+            if (current == null || target == null || current.Build < 0 || target.Build < 0 || target.Revision > 0)
+                return false;
+            // The feed has three fields, while the CLR appends a zero revision.
+            if (target.ToString(3) != current.ToString(3)) return target > current;
+            return current.Revision <= 0 && Regex.IsMatch(displayVersion ?? "",
+                @"\A" + Regex.Escape(current.ToString(3)) + @"-preview\.[1-9][0-9]*\z");
+        }
+
+        internal static bool StableBinary(AssemblyName name, FileVersionInfo info)
+        {
+            // With no informational version, csc uses the four-part file version.
+            return name.Name == "XiaobaDesktop" && info.ProductName == "Xiaoba Desktop Pet" &&
+                name.Version.Revision == 0 && info.FileVersion == name.Version.ToString() &&
+                (info.ProductVersion == info.FileVersion || info.ProductVersion == name.Version.ToString(3));
+        }
+
+        internal static UpdateRelease Check(Version current, string displayVersion)
+        {
+            return Parse(Fetch(Latest, 0, null), current, displayVersion);
         }
 
         internal static string Download(UpdateRelease release, string stageExe, Action<int> progress)
@@ -89,7 +107,7 @@ namespace XiaobaDesktop
             return (T)value;
         }
 
-        internal static UpdateRelease Parse(byte[] bytes, Version current)
+        internal static UpdateRelease Parse(byte[] bytes, Version current, string displayVersion = null)
         {
             if (current == null) throw new ArgumentNullException("current");
             var data = Json(bytes);
@@ -99,7 +117,7 @@ namespace XiaobaDesktop
                 !Version.TryParse(tag.Substring(1), out version) || version.Build < 0 ||
                 version.Revision != -1 || tag != "v" + version)
                 throw new InvalidDataException("未找到有效的正式版本。");
-            if (version <= current) return null;
+            if (!CanUpgrade(current, displayVersion, version)) return null;
 
             UpdateRelease release = null;
             foreach (object item in Field<object[]>(data, "assets"))
@@ -251,9 +269,7 @@ namespace XiaobaDesktop
                             // Read metadata only. Never load or launch code from the package here.
                             var name = AssemblyName.GetAssemblyName(stageExe);
                             var info = FileVersionInfo.GetVersionInfo(stageExe);
-                            string version = release.Version + ".0";
-                            if (name.Name != "XiaobaDesktop" || name.Version.ToString() != version ||
-                                info.FileVersion != version || info.ProductName != "Xiaoba Desktop Pet")
+                            if (!StableBinary(name, info) || name.Version.ToString(3) != release.Version.ToString())
                                 throw new InvalidDataException("程序名称或版本不符。");
                             return digest;
                         }

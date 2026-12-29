@@ -49,7 +49,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.event.deleted == false && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -61,16 +61,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          number='(0|[1-9][0-9]*)'
+          version="v$number\.$number\.$number"
+          if [[ ! $GITHUB_REF_NAME =~ ^${version}(-preview\.[1-9][0-9]*)?$ ]]; then
+            echo "Unsupported release tag" >&2
+            exit 1
+          fi
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n xiaoba-windows -D dist
           cd dist
           archive="Xiaoba-${GITHUB_REF_NAME}-Windows-Codex.zip"
           sha256sum --check --strict "$archive.sha256"
-          # /releases/latest/download/ requires the same asset name on every release.
-          stable="Xiaoba-Windows-Codex.zip"
-          cp "$archive" "$stable"
-          cmp "$archive" "$stable"
-          sha256sum --binary "$stable" > "$stable.sha256"
-          gh release create "$GITHUB_REF_NAME" \
-            "$archive" "$archive.sha256" "$stable" "$stable.sha256" \
+          args=("$archive" "$archive.sha256")
+          if [[ $GITHUB_REF_NAME =~ ^${version}$ ]]; then
+            # Only stable releases provide the /releases/latest/download/ aliases.
+            stable="Xiaoba-Windows-Codex.zip"
+            cp "$archive" "$stable"
+            cmp "$archive" "$stable"
+            sha256sum --binary "$stable" > "$stable.sha256"
+            args+=("$stable" "$stable.sha256")
+          else
+            args+=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "小巴桌宠 · Xiaoba Desktop Pet $GITHUB_REF_NAME" --notes-file release-notes.md

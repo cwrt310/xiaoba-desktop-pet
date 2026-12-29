@@ -2,7 +2,9 @@
 
 [**English**](README.md) · **中文**
 
-**[直接下载 Windows 最新版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [最新版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+**[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
+
+**[试用 Windows 预览版 v2.0.0-preview.1（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.1/Xiaoba-v2.0.0-preview.1-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.1/Xiaoba-v2.0.0-preview.1-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴歪头眨眼的待机动画">
 
@@ -20,7 +22,7 @@
 
 - **右键点小巴或托盘图标**打开快捷菜单。点「全部动作」查看 15 个桌面动作。右上角的「偏好设置」可以调整提醒和主动互动。
 - **按住 Ctrl 在小巴身上滚动滚轮**，或点菜单底部的 − / +，可在 100% 到 200% 之间调整大小。点百分比恢复默认的 125%。
-- **中键点小巴**打开陪伴面板。四个页面共用一个窗口，关闭窗口后，小巴和计时器仍会继续运行。
+- **中键点小巴**打开陪伴面板。正式版有四个页面，预览版在同一窗口增加了第五页「小屋」。关闭窗口后，小巴和计时器仍会继续运行。
 
 | 面板快捷键 | 页面 | 可以做什么 |
 | --- | --- | --- |
@@ -28,8 +30,23 @@
 | `Ctrl+2` | 消息中心 | 搜索消息、把消息转为待办 |
 | `Ctrl+3` | 感知与记忆 | 查看静默原因、编辑已保存的记忆 |
 | `Ctrl+4` | 一起玩 | 消除鱼群、去星湖夜钓或看水族箱 |
+| `Ctrl+5` | 小屋（预览版） | 陪小巴玩、布置小屋、翻看日记 |
 
 [未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
+
+## 小屋预览版
+
+[七日试用手记与反馈入口](docs/preview-feedback.md) · 自愿填写，小屋不自动收集反馈。
+
+想试用小屋，请先从托盘退出小巴，把预览包解压到单独的文件夹，再双击里面的 `Windows/XiaobaDesktop.exe`。两个版本共用本机数据。想换回正式版时，退出预览版，再启动原来的程序即可。
+
+右键小巴选「小屋」，在面板按 `Ctrl+5`，或运行 `XiaobaDesktop.exe --room`。点「装扮」，给小巴起个昵称，从三款地毯里挑一款，再点「保存」。小巴会自己走到书桌前读书，或到床边打盹。窗外的景色随本机时间从清晨变到夜晚，小鱼缸里还能看到你在星湖钓过的鱼。
+
+[<img src="docs/room.png" width="320" alt="小巴的小屋里有书桌、床和水族箱">](docs/room.png) [<img src="docs/room-diary.png" width="320" alt="小屋日记中的到访日期和当天互动">](docs/room-diary.png)
+
+**每天最多攒 5 颗星光。** 进小屋、点小巴摸摸头、点茶杯陪她喝茶，各得 1 颗。完成一轮专注，或在鱼群派对赢得海星，当天再回小屋，每项可再得 1 颗。累计 **3、8、18 颗**时，窗边灯串、星星灯和纸鹤会依次出现。隔几天再来也不会扣星光。
+
+点「日记」查看最近 30 个到访日的摘要。日记保存在本机 `%LOCALAPPDATA%\XiaobaDesktop\room.json`，更早的记录只保留日期和已获得的星光标记，用来避免重复计分。小屋可以离线使用，不上传使用统计。
 
 ## 一起玩
 
@@ -83,6 +100,7 @@
 | `一起玩`、`鱼群派对` 或 `消除` | 打开鱼群派对 |
 | `一起钓鱼` | 打开星湖夜钓 |
 | `看鱼` 或 `水族箱` | 打开水族箱 |
+| `小屋` 或 `回家` | 进入小屋（预览版） |
 
 点小巴旁边的倒计时回到面板，再点「暂停」或「继续」。专注时小巴会静默收件，点信封仍可看未读。点「下一步」可以看一条基于计时、未读和待办的建议。
 
@@ -133,6 +151,8 @@ Codex 决定动作触发时机和播放速度。安装本地外观不会注册�
 
 ## 更新和卸载
 
+程序只检查正式版更新，试用预览版需要手动下载。等 v2.0.0 正式版发布后，可以在预览版里点「检查更新」升级到正式版。
+
 从 v1.5.0 开始，小巴会自动检查 GitHub 上的新版本。收到提醒后，点「更新并重启」即可升级。右键小巴进入「偏好设置」，可点「检查更新」或关闭「自动检查更新」。更新只替换原位置的 Windows 程序，保留本机数据。[检查频率、更新范围和失败处理](desktop/README.md#检查更新)
 
 从 v1.4.3 或更早版本升级时，需要手动更新一次。从托盘退出小巴，用解压后的新 EXE 替换原文件并启动。给朋友分享时请使用发行包。仓库的 **Code → Download ZIP** 下载的是工程源码，历史素材 ZIP 也不包含当前 Windows 程序。
@@ -170,8 +190,8 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`。在 [CHANGELOG.md](CHANGELOG.md) 顶部填写匹配的 `## vX.Y.Z` 标题。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.1`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
-3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签才会触发正式发布。发布任务复核 SHA-256 后，将同一安装包分别以带版本号的文件名和固定文件名 `Xiaoba-Windows-Codex.zip` 上传，并为两者附上各自的校验文件。GitHub 将新版本标记为 Latest 后，本页顶部的链接会自动指向该版本。
+3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 
 [桌面感知、记忆与设计依据](docs/desktop-intelligence.md) · [调研与验证方法](docs/research-1.3.0.md) · [工程检查记录](docs/review-1.2.0.md)

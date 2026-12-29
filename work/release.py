@@ -69,13 +69,37 @@ def smoke_test(archive, version):
                 raise SystemExit(f"Installer did not preserve {name}")
 
 
+def assembly_value(source, name, default=None):
+    """Only a missing attribute may use the default. Malformed declarations must fail."""
+    prefix = rf'(?m)^\s*\[\s*assembly\s*:\s*{name}(?:Attribute)?\b'
+    declarations = re.findall(prefix + r'(.*)$', source)
+    if not declarations and default is not None:
+        return default
+    value = len(declarations) == 1 and re.fullmatch(r'\s*\(\s*"([^"]*)"\s*\)\s*\]\s*', declarations[0])
+    if not value:
+        raise SystemExit(f"Expected one literal {name} declaration")
+    return value[1]
+
+
+def release_version(source, tag):
+    """Keep the CLR version numeric while matching the full public version exactly."""
+    numeric = assembly_value(source, "AssemblyVersion")
+    if not re.fullmatch(r'(?:(?:0|[1-9][0-9]*)\.){3}0', numeric):
+        raise SystemExit("Expected AssemblyVersion X.Y.Z.0")
+    if assembly_value(source, "AssemblyFileVersion") != numeric:
+        raise SystemExit("FileVersion mismatch")
+    base = numeric.removesuffix(".0")
+    version = assembly_value(source, "AssemblyInformationalVersion", default=base)
+    if not re.fullmatch(re.escape(base) + r'(?:-preview\.[1-9][0-9]*)?', version):
+        raise SystemExit(f"Expected AssemblyInformationalVersion {base} or {base}-preview.N")
+    if tag is not None and tag != "v" + version:
+        raise SystemExit(f"Tag {tag} != assembly v{version}")
+    return version
+
+
 def package(tag):
     source = (ROOT / "desktop/Program.cs").read_text(encoding="utf-8-sig")
-    version = re.search(r'AssemblyVersion\("(\d+\.\d+\.\d+)\.0"\)', source)[1]
-    if tag and tag != "v" + version:
-        raise SystemExit(f"Tag {tag} != assembly v{version}")
-    if f'AssemblyFileVersion("{version}.0")' not in source:
-        raise SystemExit("FileVersion mismatch")
+    version = release_version(source, tag)
     notes = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     if not notes.startswith("## v" + version + "\n"):
         raise SystemExit("Add release notes for the assembly version first")
@@ -123,5 +147,5 @@ def package(tag):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", help="Require the exact tag vX.Y.Z")
+    parser.add_argument("--tag", help="Require the exact tag vX.Y.Z or vX.Y.Z-preview.N")
     package(parser.parse_args().tag)

@@ -47,7 +47,8 @@ namespace XiaobaDesktop
             InitChat(chatBridge ?? new ChatBridge());
             InitMind(desktop ?? new DesktopContext(PetOptions.Load(), DesktopSignals.Sample));
             InitLake(lakeMotions);
-            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); }, OpenPlayroom);
+            InitRoom();
+            PanelTheme.Connect(this, view, Home, delegate { OpenMessages(); }, delegate { OpenMind(); }, OpenPlayroom, OpenRoom);
             Part<Image>("Pet").Source = image;
             Part<Border>("CommandIcon").Child = QuickPanel.Icon("invite", PanelTheme.Paint("#3859D9"), 18);
             Part<Border>("DigestIcon").Child = QuickPanel.Icon("mail", PanelTheme.Paint("#087D77"), 18);
@@ -122,9 +123,10 @@ namespace XiaobaDesktop
             current = page;
             PanelTheme.Select(view, page);
             SyncLake();
+            SyncRoom();
             Title = page == PanelPage.Messages ? "小巴 · 消息中心" :
                 page == PanelPage.Mind ? "小巴 · 感知与记忆" :
-                page == PanelPage.Lake ? PlayTitle : "小巴 · 陪伴面板";
+                page == PanelPage.Lake ? PlayTitle : page == PanelPage.Room ? "小巴 · 小屋" : "小巴 · 陪伴面板";
         }
 
         internal void OpenMessages(string search = null, bool onlyUnread = false, bool attention = false, string id = null)
@@ -141,13 +143,13 @@ namespace XiaobaDesktop
 
         internal bool HasDraft
         {
-            get { return !String.IsNullOrWhiteSpace(input.Text) || HasMemoryDraft; }
+            get { return !String.IsNullOrWhiteSpace(input.Text) || HasMemoryDraft || HasRoomDraft; }
         }
 
         private bool ConfirmDiscard()
         {
             if (!HasDraft) return true;
-            return MessageBox.Show(this, "还有未发送的指令或未保存的记忆。要放弃草稿并关闭吗？",
+            return MessageBox.Show(this, "还有未保存的内容。要放弃草稿并关闭吗？",
                 "小巴 · 保留草稿", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) == MessageBoxResult.Yes;
         }
@@ -168,6 +170,7 @@ namespace XiaobaDesktop
             if (current == PanelPage.Home) input.Focus();
             else if (current == PanelPage.Messages) reader.FocusSearch();
             else if (current == PanelPage.Lake) FocusPlayroom();
+            else if (current == PanelPage.Room) FocusRoom();
         }
 
         internal void Draft(string title)
@@ -198,7 +201,8 @@ namespace XiaobaDesktop
         {
             var c = model.Clock;
             UpdateEnvironment();
-            UpdatePlayroom(utc);
+            if (current==PanelPage.Room) UpdateRoom(utc);
+            else UpdatePlayroom(utc);
             string stats = "今日 " + c.TodayRounds(utc) + " 轮  ·  " + c.TodayMinutes(utc) + " 分钟";
             if (lastStats != stats) { Part<Button>("Stats").Content = stats; lastStats = stats; }
             ShowPart("Presets", !c.Active);
@@ -364,6 +368,7 @@ namespace XiaobaDesktop
                     case "lake": OpenLake(); break;
                     case "party": OpenParty(); break;
                     case "garden": OpenGarden(); break;
+                    case "room": OpenRoom(); break;
                     case "remember":
                         error = StoreFact(cmd.Text, null);
                         if (error != null) { Reply(error, true); return; }

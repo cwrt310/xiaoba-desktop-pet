@@ -21,6 +21,6 @@
 <details>
 <summary>提前看看集齐六种鱼的图鉴</summary>
 
-![钓起极光鳐，集齐星湖图鉴](lake-book.png)
+![集齐六种鱼的星湖图鉴](lake-book.png)
 
 </details>

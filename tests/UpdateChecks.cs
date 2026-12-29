@@ -53,6 +53,8 @@ internal static class UpdateChecks
         Action<Button> click = button=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         menu.RefreshUpdate("已是最新版",null,false);
         Require(get("OverviewUpdate").Visibility == Visibility.Collapsed, "no permanent banner");
+        menu.RefreshUpdate("",Program.Version.ToString(3),false);
+        Require((get("OverviewUpdate").Visibility == Visibility.Visible) == Program.DisplayVersion.Contains("-preview."), "stable can replace matching preview");
         menu.RefreshUpdate("",release.Version.ToString(),false);
         Shot(view,(int)QuickPanel.PanelWidth,output,"updates-available");
         click(get("OverviewUpdate"));

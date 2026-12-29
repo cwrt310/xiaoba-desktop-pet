@@ -44,6 +44,8 @@ internal static class RuntimeChecks
             else if (args[0] == "lake-rules") LakeRulesChecks.Run();
             else if (args[0] == "shoal-rules") ShoalChecks.Run();
             else if (args[0] == "playroom") CheckPlayroom(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "room-journal") RoomJournalChecks.Run();
+            else if (args[0] == "room") CheckRoom(args.Length == 2 ? args[1] : null);
             else if (args[0] == "lake") CheckLake(args.Length == 2 ? args[1] : null);
             else if (args[0] == "interaction") CheckInteraction();
             else if (args[0] == "priority") CheckPriority();
@@ -678,6 +680,89 @@ internal static class RuntimeChecks
             list.Items.Cast<HistoryEntry>().Single(x=>x.Id=="002").Unread,"reading offset and new unread preserved");
         panel.Close();
         Require(app.Windows.Count==0,"close releases the only panel");
+    }
+
+    private static void CheckRoom(string output)
+    {
+        Require(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
+            !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated room profile");
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var log=new RoomJournal();
+        var today=DateTime.Today;
+        Require(log.Visit(today.AddDays(-7),25,1,false,"pat") && log.Visit(today.AddDays(-4),0,1,true,"tea") &&
+            log.Visit(today.AddDays(-2),50,2,true,"pat") && log.Visit(today.AddDays(-1),15,3,false,"tea"),"demo diary");
+        var book=new LakeBook();
+        foreach (int id in new[]{1,2,4}) Require(book.Record(id,17),"room collection");
+        var sprites=Animation.Load();
+        var panel=new CompanionWindow(new Companion(),sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
+        var root=(Grid)panel.Content;
+        Action<string> click=name=>((Button)root.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        click("RoomTab");
+        var room=(RoomScene)((Viewbox)root.FindName("RoomFrame")).Child;
+        Require(panel.Title.Contains("小屋") && room.Hit(new Point(292,164))=="pat" &&
+            room.Hit(new Point(220,146))=="tea" && room.Hit(new Point(101,135))=="study" &&
+            room.Hit(new Point(481,190))=="nap" && room.Hit(new Point(500,100))=="garden","room hotspots");
+        click("RoomTea"); click("RoomPat"); click("RoomPat");
+        var saved=new RoomJournal();
+        Require(saved.TotalDays==5 && saved.Stars==log.Stars+3 && saved.Days.First().Species==3 &&
+            saved.Days.First().Tea && saved.Days.First().Pat,"repeat interactions give one daily star");
+        room.Advance(2.5);
+        Render(root,620,670,output,"room");
+        Render(root,474,300,output,"room-small");
+        click("RoomLog");
+        Render(root,620,670,output,"room-diary");
+        Require(((StackPanel)root.FindName("RoomEntries")).Children.Count==5,"diary summary");
+        click("RoomLog");
+        click("RoomDecor");
+        var nameBox=(TextBox)root.FindName("RoomName");
+        nameBox.Text="  "; click("RoomSave");
+        Require(panel.HasDraft && panel.PetName=="小巴","empty nickname rejected");
+        nameBox.Text="小星"; click("Rug1");
+        Render(root,620,670,output,"room-edit");
+        click("BackHome"); click("RoomTab");
+        Require(panel.HasDraft && nameBox.Text=="小星" && new RoomJournal().Rug==0,"preserve draft without saving");
+        click("RoomCancel");
+        Require(!panel.HasDraft && panel.PetName=="小巴","cancel nickname");
+        click("RoomDecor"); click("Rug2"); nameBox.Text="小星"; click("RoomSave");
+        Require(!panel.HasDraft && panel.PetName=="小星" && new RoomJournal().Rug==2,"persist decor");
+        click("RoomBook");
+        room.Advance(.65);
+        Require(room.Walking && room.Position>146 && room.Position<290,"walk to desk");
+        room.Advance(2);
+        Require(!room.Walking && room.Position==146 && room.Activity=="study","read at desk");
+        panel.Refresh(DateTime.Today.AddHours(8).ToUniversalTime());
+        Render(root,620,670,output,"room-morning");
+        click("RoomNap"); room.Advance(4);
+        Require(!room.Walking && room.Position==475 && room.Activity=="nap","walk to bed");
+        room.Configure(18,0,3,false,false); room.Advance(8); room.Advance(15);
+        Require(room.Period==2 && room.Resting,"automatic disabled");
+        room.Configure(21,1,3,true,true); room.Advance(.1);
+        Require(room.Activity=="study","focus time favors reading");
+        click("RoomTank");
+        Require(panel.Title.Contains("水族箱"),"shared aquarium");
+        click("RoomTab"); click("StarPlay");
+        Require(panel.Title.Contains("派对"),"jump to playroom");
+        click("RoomTab"); click("StarFocus");
+        Require(panel.Title.Contains("陪伴") && !Messages.HasUnread(),"focus shortcut without notification spam");
+        panel.Close();
+
+        // A locked save must not offer to overwrite a real nickname with defaults.
+        var retry=new CompanionWindow(new Companion(),sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
+        var shell=(Grid)retry.Content;
+        var edit=(Button)shell.FindName("RoomDecor");
+        using (var locked=File.Open(Path.Combine(Profile.Home,"room.json"),FileMode.Open,FileAccess.Read,FileShare.None))
+        {
+            retry.OpenRoom();
+            Require(!edit.IsEnabled && ((TextBlock)shell.FindName("RoomError")).Visibility==Visibility.Visible,"locked diary blocks edits");
+        }
+        retry.Refresh(DateTime.UtcNow);
+        Require(edit.IsEnabled && retry.PetName=="小星" && new RoomJournal().Rug==2,"temporary lock recovery preserves decor");
+        var tomorrow=today.AddDays(1);
+        retry.Refresh(tomorrow.AddHours(8).ToUniversalTime());
+        var afterMidnight=new RoomJournal().Days.First();
+        Require(afterMidnight.Date==tomorrow && !afterMidnight.Pat && !afterMidnight.Tea && !afterMidnight.PuzzleStar,
+            "new local day starts with fresh interactions");
+        retry.Close();
     }
 
     private static void CheckPlayroom(string output)

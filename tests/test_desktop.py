@@ -238,6 +238,13 @@ class DesktopTests(unittest.TestCase):
         subprocess.run([str(self.exe), "--companion"], check=True, timeout=8)
         self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
 
+    def test_room_signal(self):
+        event = self.kernel.CreateEventW(None, False, False, self.channel + "-Room")
+        self.assertTrue(event)
+        self.addCleanup(self.kernel.CloseHandle, event)
+        self.invoke("--room")
+        self.assertEqual(self.kernel.WaitForSingleObject(event, 100), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

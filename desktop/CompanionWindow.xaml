@@ -5,6 +5,107 @@
       KeyboardNavigation.TabNavigation="Cycle">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
   <Border x:Name="Navigation"/>
+  <ScrollViewer Grid.Row="1" x:Name="RoomView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel MaxWidth="728" Margin="14,11,14,14">
+      <DockPanel Margin="3,0,2,10">
+        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+          <Button x:Name="RoomDecor" Content="装扮" Padding="15,6" Background="#FFE6ED" Foreground="#A53B60" Margin="4,0,7,0"/>
+          <Button x:Name="RoomLog" Content="日记" Padding="15,6"/>
+        </StackPanel>
+        <TextBlock x:Name="RoomTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="245"/>
+        <TextBlock x:Name="RoomDays" Margin="10,0,0,0" Foreground="#576C91" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <TextBlock x:Name="RoomError" Visibility="Collapsed" Foreground="#A83352" Margin="4,0,0,7" TextWrapping="Wrap"/>
+      <Viewbox x:Name="RoomFrame" Stretch="Uniform" MaxHeight="350" ToolTipService.IsEnabled="False"/>
+      <StackPanel x:Name="RoomLiving">
+        <Border Style="{DynamicResource Pane}" Padding="11,10,11,11" Margin="0,10,0,0">
+          <StackPanel>
+            <DockPanel Margin="4,0,3,9">
+              <TextBlock x:Name="RoomPeriod" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#796490" FontSize="12.5" Margin="6,0,0,0"/>
+              <TextBlock x:Name="RoomLine" Foreground="#313F66" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+            <UniformGrid Rows="1" Height="37">
+              <Button x:Name="RoomPat" Padding="1" Background="#FFE7ED" Foreground="#A63558" Margin="3,0"/>
+              <Button x:Name="RoomTea" Padding="1" Background="#FFF0DA" Foreground="#934C23" Margin="3,0"/>
+              <Button x:Name="RoomBook" Padding="1" Margin="3,0"/>
+              <Button x:Name="RoomNap" Padding="1" Background="#F1EBFF" Foreground="#6849A8" Margin="3,0"/>
+              <Button x:Name="RoomTank" Padding="1" Background="#DBF7F4" Foreground="#0E6D71" Margin="3,0"/>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+        <Border Style="{DynamicResource Pane}" Padding="15,12" Margin="0,10,0,0">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock x:Name="RoomNext" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="13" Foreground="#54678B"/>
+              <TextBlock x:Name="RoomStars" Style="{DynamicResource Heading}" Foreground="#9C5615"/>
+            </DockPanel>
+            <Grid Height="6" Margin="0,10,0,11">
+              <Border CornerRadius="3" Background="#F4EFEA"/>
+              <Grid x:Name="RoomMeter">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border CornerRadius="3">
+                  <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Offset="0" Color="#FFBA50"/><GradientStop Offset="1" Color="#FA8098"/>
+                  </LinearGradientBrush></Border.Background>
+                </Border>
+              </Grid>
+            </Grid>
+            <DockPanel>
+              <TextBlock Text="今日" VerticalAlignment="Center" Foreground="#556787" FontSize="13" Margin="0,0,8,0"/>
+              <UniformGrid Rows="1" Height="30">
+                <Button x:Name="StarVisit" Content="到访" Padding="0" Margin="2,0" ToolTip="每天进小屋一次，获得一颗星"/>
+                <Button x:Name="StarPat" Content="摸头" Padding="0" Margin="2,0" ToolTip="摸摸小巴的头"/>
+                <Button x:Name="StarTea" Content="喝茶" Padding="0" Margin="2,0" ToolTip="和小巴喝一杯茶"/>
+                <Button x:Name="StarFocus" Content="专注" Padding="0" Margin="2,0" ToolTip="完成一轮专注，再回小屋"/>
+                <Button x:Name="StarPlay" Content="派对" Padding="0" Margin="2,0" ToolTip="鱼群派对拿到一星，再回小屋"/>
+              </UniformGrid>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <Border x:Name="RoomEditor" Visibility="Collapsed" Style="{DynamicResource Pane}" Padding="15,13" Margin="0,10,0,0">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock Style="{DynamicResource Heading}" Text="昵称" Width="62"/>
+            <Border Style="{DynamicResource Field}">
+              <TextBox x:Name="RoomName" AutomationProperties.Name="昵称" MaxLength="12" Background="Transparent" BorderThickness="0"/>
+            </Border>
+          </DockPanel>
+          <DockPanel Margin="0,11,0,12">
+            <TextBlock Style="{DynamicResource Heading}" Text="地毯" Width="60"/>
+            <UniformGrid Rows="1">
+              <Button x:Name="Rug0" Padding="0,7" Margin="2,0" Background="#E5EBFF" Foreground="#3D50A3"/>
+              <Button x:Name="Rug1" Padding="0,7" Margin="2,0" Background="#DBF6EC" Foreground="#146A62"/>
+              <Button x:Name="Rug2" Padding="0,7" Margin="2,0" Background="#FFE4EE" Foreground="#A04067"/>
+            </UniformGrid>
+          </DockPanel>
+          <DockPanel>
+            <Button x:Name="RoomSave" DockPanel.Dock="Right" Content="保存" Style="{DynamicResource Primary}" Padding="17,6"/>
+            <Button x:Name="RoomCancel" DockPanel.Dock="Right" Content="取消" Margin="0,0,8,0" Padding="15,6"/>
+            <TextBlock x:Name="RoomEditNote" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" Foreground="#566B92"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <StackPanel x:Name="RoomDiary" Visibility="Collapsed">
+        <Border CornerRadius="16" Padding="18,15" Margin="0,0,0,12">
+          <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
+            <GradientStop Color="#E2E9FF" Offset="0"/><GradientStop Color="#FFE6EB" Offset="1"/>
+          </LinearGradientBrush></Border.Background>
+          <StackPanel>
+            <TextBlock x:Name="RoomFirst" FontSize="17" FontWeight="SemiBold" Foreground="#394681"/>
+            <TextBlock x:Name="RoomKeepsakes" TextWrapping="Wrap" Foreground="#5D4B74" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Border>
+        <StackPanel x:Name="RoomEntries"/>
+        <DockPanel Margin="3,7,0,0">
+          <Button x:Name="RoomClear" Content="重置小屋" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Foreground="#993850"/>
+          <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="#5A6B89" VerticalAlignment="Center" Margin="0,0,6,0"
+                     Text="只保存在本机。展示最近 30 个到访日，更早只保留日期和领星标记。"/>
+        </DockPanel>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
   <ScrollViewer Grid.Row="1" x:Name="LakeView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel MaxWidth="780" Margin="14,10,14,14">

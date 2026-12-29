@@ -137,14 +137,14 @@ namespace XiaobaDesktop
 
         private void UpdatePlayroom(DateTime utc)
         {
-            if (current != PanelPage.Lake || journal == null || activity == Activity.Fishing) return;
+            if (journal == null || (current != PanelPage.Lake && current != PanelPage.Room)) return;
             if (journal.ChangeDay(utc.ToLocalTime()) && board != null)
             {
                 if (journal.Daily) board.Bind(journal.Game);
                 RefreshParty(journal.Daily ? "新的一天，今天的棋盘来啦。" : null);
-                if (journal.Daily && activity==Activity.Party && IsActive) FocusPlayroom();
+                if (journal.Daily && current==PanelPage.Lake && activity==Activity.Party && IsActive) FocusPlayroom();
             }
-            if (activity == Activity.Garden) GardenStats(utc);
+            if (current==PanelPage.Lake && activity == Activity.Garden) GardenStats(utc);
         }
 
         private void OpenParty()

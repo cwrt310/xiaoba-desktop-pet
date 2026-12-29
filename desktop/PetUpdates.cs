@@ -71,7 +71,7 @@ namespace XiaobaDesktop
         private readonly UpdateState updates = new UpdateState();
         private UpdateSwap handoff;
         private string updateResult = UpdateSwap.Restart == null ? null :
-            UpdateSwap.Restart[0] == "--updated" ? "已更新到 v" + Program.Version : "更新未完成，已恢复原版";
+            UpdateSwap.Restart[0] == "--updated" ? "已更新到 v" + Program.DisplayVersion : "更新未完成，已恢复原版";
 
         private void RefreshUpdate()
         {
@@ -116,7 +116,7 @@ namespace XiaobaDesktop
             RefreshUpdate();
             try
             {
-                var release = await Task.Run(() => UpdateFeed.Check(Program.Version));
+                var release = await Task.Run(() => UpdateFeed.Check(Program.Version, Program.DisplayVersion));
                 if (closed) return;
                 updates.Checked(release, clock.ElapsedMilliseconds, options.AutoUpdate || manual);
                 if (quick != null) updates.Seen();

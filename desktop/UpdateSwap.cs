@@ -134,10 +134,17 @@ namespace XiaobaDesktop
             {
                 var swap = new UpdateSwap(parent.MainModule.FileName, id);
                 if (!String.Equals(Self, swap.helper, StringComparison.OrdinalIgnoreCase) ||
-                    Hash(Self) != Hash(swap.target) || Hash(swap.Stage) != digest) return 2;
-                var next = AssemblyName.GetAssemblyName(swap.Stage);
-                var installed = Assembly.GetExecutingAssembly().GetName();
-                if (next.Name != installed.Name || next.Version <= installed.Version) return 2;
+                    Hash(Self) != Hash(swap.target)) return 2;
+                using (var stage = File.OpenRead(swap.Stage))
+                {
+                    if (UpdateFeed.Hash(stage) != digest) return 2;
+                    var next = AssemblyName.GetAssemblyName(swap.Stage);
+                    var installed = Assembly.GetExecutingAssembly().GetName();
+                    if (next.Name != installed.Name ||
+                        !UpdateFeed.StableBinary(next, FileVersionInfo.GetVersionInfo(swap.Stage)) ||
+                        !UpdateFeed.CanUpgrade(installed.Version, FileVersionInfo.GetVersionInfo(Self).ProductVersion,
+                            next.Version)) return 2;
+                }
                 // A concurrent CLI notification can still queue mail, but must not
                 // start another GUI between the parent's exit and the new window.
                 bool created;

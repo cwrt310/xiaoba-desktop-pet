@@ -41,6 +41,7 @@ namespace XiaobaDesktop
         private readonly EventWaitHandle showCompanion;
         private readonly EventWaitHandle showLake;
         private readonly EventWaitHandle showPlayroom;
+        private readonly EventWaitHandle showRoom;
         private CompanionWindow desk;
         private long nextTick;
         private long nextRestore;
@@ -77,7 +78,8 @@ namespace XiaobaDesktop
         private string shownFile;
 
         internal PetWindow(EventWaitHandle recallEvent, EventWaitHandle centerEvent, EventWaitHandle companionEvent,
-            EventWaitHandle lakeEvent, EventWaitHandle playroomEvent, Dictionary<string, EventWaitHandle> playSignals)
+            EventWaitHandle lakeEvent, EventWaitHandle playroomEvent, EventWaitHandle roomEvent,
+            Dictionary<string, EventWaitHandle> playSignals)
         {
             context = new DesktopContext(options, DesktopSignals.Sample);
             signals = playSignals;
@@ -86,6 +88,7 @@ namespace XiaobaDesktop
             showCompanion = companionEvent;
             showLake = lakeEvent;
             showPlayroom = playroomEvent;
+            showRoom = roomEvent;
             Title = "小巴桌宠";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -213,6 +216,13 @@ namespace XiaobaDesktop
         {
             var panel = GetPanel();
             if (mind) panel.OpenMind(); else panel.Home();
+            panel.Present();
+        }
+
+        private void OpenRoom()
+        {
+            var panel = GetPanel();
+            panel.OpenRoom();
             panel.Present();
         }
 
@@ -345,7 +355,8 @@ namespace XiaobaDesktop
                 trayArea = new Rect(transform.Transform(new Point(area.Left,area.Top)),transform.Transform(new Point(area.Right,area.Bottom)));
                 trayAnchor = new Rect(transform.Transform(new Point(cursor.X,cursor.Y)),new Size(1,1));
             }
-            var panel = new QuickPanel(options,motions["idle"].Frames[0],catches,QuickAction) { Owner=this };
+            var panel = new QuickPanel(options,motions["idle"].Frames[0],catches,QuickAction,
+                desk == null ? new RoomJournal().Nickname : desk.PetName) { Owner=this };
             quick = panel;
             panel.Closed += delegate { quick = null; dirty = true; };
             panel.SizeChanged += delegate { PlaceQuick(); };
@@ -390,6 +401,7 @@ namespace XiaobaDesktop
                 case "messages": OpenCenter(null); return;
                 case "mind": OpenPanel(true); return;
                 case "lake": OpenLake(false); return;
+                case "room": OpenRoom(); return;
                 case "unread": ToggleRecent(); return;
                 case "exit": Close(); return;
                 case "recall": RecallPet(); return;
@@ -632,6 +644,7 @@ namespace XiaobaDesktop
             if (showCompanion.WaitOne(0)) OpenCompanion();
             if (showLake.WaitOne(0)) OpenLake();
             if (showPlayroom.WaitOne(0)) OpenLake(false);
+            if (showRoom.WaitOne(0)) OpenRoom();
             if (!pressed && motion != "settle")
                 foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();

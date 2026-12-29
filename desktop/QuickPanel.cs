@@ -21,11 +21,13 @@ namespace XiaobaDesktop
         private readonly Action<string> run;
         private readonly Dictionary<string, Button> controls = new Dictionary<string, Button>();
         private readonly int catches;
+        private readonly string petName;
         private string page = "Overview";
         private string feeling;
         private bool ended;
 
         private static readonly Dictionary<string, string> paths = new Dictionary<string, string> {
+            {"room","M2,11 L12,3 L22,11 M5,9 V20 H19 V9 M10,20 V14 H14 V20 M16,6 V3 H19 V9"},
             {"tank","M3,5 H21 M5,5 C-1,14 5,20 8,20 H16 C19,20 25,14 19,5 M4,10 Q8,8 12,10 Q16,12 20,10 M11,16 Q12,12 16,13 Q15,17 11,16 Z M8,14 L11,16 9,18"},
             {"lake","M8,5 H16 Q20,5 21,10 L22,16 C23,21 19,21 17,18 L15,15 H9 L7,18 C5,21 1,21 2,16 L3,10 Q4,5 8,5 Z M6,10 H10 M8,8 V12 M15,11 v.4 M18,9 v.4"},
             {"close","M6,6 L18,18 M18,6 L6,18"},
@@ -94,7 +96,7 @@ namespace XiaobaDesktop
             foreach(string key in new[]{"Identity","Unread","Options"})
                 Get<FrameworkElement>(key).Visibility=home ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("Back").Visibility=home ? Visibility.Collapsed : Visibility.Visible;
-            Get<TextBlock>("Heading").Text=home?"小巴":name=="Activities"?"全部动作":"偏好设置";
+            Get<TextBlock>("Heading").Text=home?petName:name=="Activities"?"全部动作":"偏好设置";
             Get<TextBlock>("Status").Text=home?feeling:name=="Activities"?
                 "本次钓到 " + catches + " 条金鱼":"调整互动、提醒与更新";
             Get<ScrollViewer>("Scroll").ScrollToTop();
@@ -190,7 +192,7 @@ namespace XiaobaDesktop
         internal void RefreshUpdate(string status, string availableVersion, bool busy)
         {
             Version target;
-            bool available=Version.TryParse(availableVersion,out target) && target>Program.Version;
+            bool available=Version.TryParse(availableVersion,out target) && UpdateFeed.CanUpgrade(Program.Version,Program.DisplayVersion,target);
             var overview=Get<Button>("OverviewUpdate");
             var install=Get<Button>("InstallUpdate");
             var message=Get<TextBlock>("UpdateStatus");
@@ -210,9 +212,10 @@ namespace XiaobaDesktop
             else overview.Content=retry ? "更新未完成  ·  点击重试" : label+"  ·  更新并重启";
         }
 
-        internal QuickPanel(PetOptions options, ImageSource portrait, int caught, Action<string> action)
+        internal QuickPanel(PetOptions options, ImageSource portrait, int caught, Action<string> action, string nickname="小巴")
         {
             this.options=options;
+            petName=nickname;
             run=action;
             catches=caught;
             WindowStyle=WindowStyle.None;
@@ -228,6 +231,7 @@ namespace XiaobaDesktop
             root.Resources[typeof(ScrollBar)] = RecentBubble.VerticalScrollStyle;
             Content=root;
             Get<Image>("Face").Source=portrait;
+            Get<TextBlock>("Heading").Text=petName;
             Wire("Options",delegate { Navigate("Preferences"); }).Content=Icon("options",Paint("#485E89"),19);
             Wire("CloseMenu",Close).Content=Icon("close",Paint("#61759A"),17);
             Wire("Back",ReturnOrClose).Content=Icon("back",Paint("#3F5BC2"),20);
@@ -240,13 +244,14 @@ namespace XiaobaDesktop
             Wire("CheckUpdate",delegate { run("checkUpdate"); });
             Wire("InstallUpdate",delegate { run("installUpdate"); });
             Wire("OverviewUpdate",delegate { run("installUpdate"); });
-            Get<TextBlock>("CurrentVersion").Text="当前版本 "+Program.Version.ToString(3);
+            Get<TextBlock>("CurrentVersion").Text="当前版本 "+Program.DisplayVersion;
             Wire("ExitPet",delegate { Choose("exit"); });
             Wire("RecallPet",delegate { Choose("recall"); });
             var tools=Get<UniformGrid>("Tools").Children;
-            tools.Add(Tile("companion","陪伴面板","companion","#305CD3","#EAF0FF",false));
-            tools.Add(Tile("messages","消息中心","messages","#087F87","#E5F7F6",false));
-            tools.Add(Tile("mind","感知与记忆","mind","#7652BF","#F2EEFF",false));
+            tools.Add(Tile("companion","陪伴","companion","#305CD3","#EAF0FF",false));
+            tools.Add(Tile("messages","消息","messages","#087F87","#E5F7F6",false));
+            tools.Add(Tile("mind","感知记忆","mind","#7652BF","#F2EEFF",false));
+            tools.Add(Tile("room","小屋","room","#B75555","#FFECE4",false));
             var quick=Get<UniformGrid>("Shortcuts").Children;
             var palette=new[]{"#DB8353","#1A87A2","#DE607F","#6266C4"};
             int index=0;

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using XiaobaDesktop;
 
@@ -60,6 +61,34 @@ internal static class UpdateChecks
         click(get("OverviewUpdate"));
         Require(chosen == "installUpdate", "home action");
         click(get("Options"));
+        var speech = Enumerable.Range(0,3).Select(i=>(RadioButton)view.FindName("Speech"+i)).ToArray();
+        var status = (TextBlock)view.FindName("SpeechStatus");
+        Require(speech[1].IsChecked==true && status.Visibility==Visibility.Collapsed,"occasional speech selected");
+        options.SpeechMutedOn=DateTime.Today;
+        menu.Refresh("悠闲",false,DateTime.MinValue);
+        Shot(view,(int)QuickPanel.PanelWidth,output,"speech-muted");
+        Require(status.Visibility==Visibility.Visible && status.Text.Contains("今天") &&
+            AutomationProperties.GetItemStatus(speech[1])==status.Text,"today's mute is visible and accessible");
+        foreach (int mode in new[]{1,0,2})
+        {
+            var choice=speech[mode];
+            Require(choice.ActualHeight>=26 && choice.ActualWidth>=44,"speech target size");
+            choice.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+            Require(chosen=="speech"+mode,"explicit frequency choice including same-mode resume");
+            options.Speech=mode;
+            options.SpeechMutedOn=DateTime.MinValue;
+            menu.Refresh("悠闲",false,DateTime.MinValue);
+            Require(speech.Single(b=>b.IsChecked==true)==choice && status.Visibility==Visibility.Collapsed,
+                "refresh active speech choice");
+        }
+        options.Automatic=false;
+        menu.Refresh("悠闲",false,DateTime.MinValue);
+        Require(status.Visibility==Visibility.Visible && status.Text.Contains("开关"),"automatic play dependency visible");
+        Shot(view,(int)QuickPanel.PanelWidth,output,"speech-paused");
+        options.Automatic=true;
+        options.Speech=1;
+        menu.Refresh("悠闲",false,DateTime.MinValue);
+        Require(speech.All(b=>String.IsNullOrEmpty(AutomationProperties.GetItemStatus(b))),"no stale mute status");
         var toggle = ((StackPanel)view.FindName("Flags")).Children.OfType<Button>().Single(b=>(string)b.Tag=="autoUpdate");
         click(toggle);
         Require(chosen=="autoUpdate", "change auto checking");

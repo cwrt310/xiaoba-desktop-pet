@@ -45,6 +45,7 @@ namespace XiaobaDesktop
         {
             if (Array.IndexOf(PetOptions.Thresholds, minutes) < 0) throw new ArgumentOutOfRangeException("minutes");
             var next = new PetOptions { Percent = Options.Percent, Automatic = Options.Automatic, AutoUpdate = Options.AutoUpdate,
+                Speech = Options.Speech, SpeechMutedOn = Options.SpeechMutedOn,
                 Prioritize = Options.Prioritize, Aware = enabled, AwayMinutes = minutes, ReturnBrief = report };
             next.Save();
             bool toggle = Options.Aware != enabled;

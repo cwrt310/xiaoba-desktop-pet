@@ -72,7 +72,12 @@ namespace XiaobaDesktop
                 ? Ease((time - .27) / 1.68) * Ease((left - .38) / 1.64)
                 : Ease((time - .27) / 1.16) * Ease((left - .38) / 1.19);
             double breath = Math.Sin(2.8 * time);
-            if (scene == "rugrest") { SitOnRug(dc, show, reach); return; }
+            if (scene == "rugrest")
+            {
+                if (DesktopView) DeskRug(dc,show);
+                SitOnRug(dc, show, reach);
+                return;
+            }
 
             // Follow the fish first to one side and then back. For the lamp,
             // look up before reaching; for the can, look down at the spout.
@@ -89,6 +94,7 @@ namespace XiaobaDesktop
             Dress(dc);
             if (scene == "watchfish")
             {
+                if (DesktopView) DeskFish(dc,reach);
                 // Rest both hands under the chin as the shoal passes overhead.
                 for (int side = -1; side <= 1; side += 2)
                     Arm(dc, side, new Point(50 + 6 * side + 2 * follow * reach,
@@ -132,7 +138,12 @@ namespace XiaobaDesktop
             double pour = Ease((time - 1.4) / .63) * Ease((left - 1.23) / .78);
             var can = Matrix.Identity;
             can.Rotate((41 + 2.3 * breath) * pour);
-            can.Translate(65 + 21 * reach + 1.5 * pour, 68 - 11 * reach + 5 * pour + .55 * breath);
+            if (DesktopView)
+            {
+                can.Scale(.74,.74);
+                can.Translate(59+8*reach+pour,66-8*reach+5*pour+.55*breath);
+            }
+            else can.Translate(65 + 21 * reach + 1.5 * pour, 68 - 11 * reach + 5 * pour + .55 * breath);
 
             dc.PushClip(Boots);
             dc.DrawImage(pose, new Rect(0, 0, 100, 108));
@@ -173,6 +184,7 @@ namespace XiaobaDesktop
             dc.DrawEllipse(Skin, HandEdge, grip, 2.7, 3.1);
             dc.DrawEllipse(Skin, HandEdge, support, 3.9, 2.2);
             dc.Pop(); dc.Pop();
+            if (DesktopView) DeskFlower(dc,show);
             PourWater(dc, can.Transform(new Point(31, -12)));
         }
 
@@ -185,7 +197,7 @@ namespace XiaobaDesktop
 
             // Convert the centre of the soil (397,216) to the pet's local frame.
             // The room mirrors the entire pose, including the stream, at the left wall.
-            var soil = new Point(50 + RoomFurniture.TendDistance / 1.36, 108 - (245 - 216) / 1.36);
+            var soil = DesktopView ? PotSoil : new Point(50 + RoomFurniture.TendDistance / 1.36, 108 - (245 - 216) / 1.36);
             Vector span = soil - tip;
             var speed = new Vector(span.X, span.Y * .22);
             var gravity = span - speed;

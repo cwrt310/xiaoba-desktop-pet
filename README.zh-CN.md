@@ -2,11 +2,11 @@
 
 [**English**](README.md) · **中文**
 
-**[下载 Windows 2.0 预览版 v2.0.0-preview.10（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
+**[下载 Windows 2.0 预览版 v2.0.0-preview.11（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 **[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-想用小屋、换装和小巴助手，请选上面的 **2.0 预览版**。GitHub 的 Latest 标签和程序内的「检查更新」只跟踪正式版。安装 2.0 预览版后，更新检查会跳过较低版本。
+想看[小巴的桌面日常](#小巴的桌面日常)，或使用小屋、换装和小巴助手，请选上面的 **2.0 预览版**。GitHub 的 Latest 标签和程序内的「检查更新」只跟踪正式版。安装 2.0 预览版后，更新检查会跳过较低版本。
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴歪头眨眼的待机动画">
 
@@ -37,6 +37,23 @@
 [未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
 
 [2.0 分阶段计划](docs/roadmap-2.0.md) · [助手权限](docs/assistant-access.png) · [成长相册与换电脑](#成长相册与换电脑)
+
+## 小巴的桌面日常
+
+关掉小屋，照常忙自己的事。小巴可能看着小鱼转弯，低头画几笔，再把画举给你看。要是你给画夹里最新的作品添过星，她也可能翻出那幅画，说「你添的那颗星，我一直留着呢。」如果没被打断，启动后的头半分钟里就有机会看到第一段。
+
+[看小巴在桌面过一天（MP4）](docs/xiaoba-desktop-day.mp4) · 演示按脚本编排，使用程序实际的 WPF 动画和模拟的相处记录，省略了片段之间的等待。
+
+[<img src="docs/desktop-day.png" width="600" alt="小巴在桌面上用文字气泡分享自己的小心思">](docs/desktop-day.png)
+
+右键小巴进入「偏好设置」。**空闲时自己玩**默认开启，关掉就会停下这些日常。想保留动作，只调整文字气泡的频率，可以改**主动搭话**。
+
+- **偶尔**是默认选项。从一段日常的第一句话算起，过 35–65 分钟才可能再次搭话。选**常聊**可缩短到 12–22 分钟。同一段里，她做完手头的事还可能接着说一句。
+- 选**关闭**，保留动作。点气泡上的 **×** 收起这段闲聊，点**今天不闲聊**暂停到本机午夜，重启后仍有效。想提前恢复，重选「偶尔」或「常聊」即可。
+
+计时、免打扰和消息提醒优先，被打断的话不会补发。闲聊不产生未读，关闭搭话也不影响任务提醒。
+
+小巴在本机从内置台词里挑选，不用模型，也不读取消息正文。开启小屋记忆后，她还会参考性格、偏爱的角落和画夹里的作品。搭话频率和暂停日期存在本机 `preferences.txt`，闲聊内容不存档。[时间安排、操作与本机数据](desktop/README.md#桌面日常与主动搭话)
 
 ## 小巴助手（Windows 预览版）
 
@@ -266,7 +283,7 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.10`。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.11`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
 3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 

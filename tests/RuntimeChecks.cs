@@ -55,6 +55,8 @@ internal static class RuntimeChecks
             else if (args[0] == "room-style") RoomStyleChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-drag") RoomDragChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "desktop-intent") DesktopIntentChecks.Run();
+            else if (args[0] == "desktop-day") DesktopDayChecks.Run(args.Length==2 ? args[1] : null);
+            else if (args[0] == "desktop-aside") DesktopAsideChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-walk") RoomWalkChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-sketch") RoomSketchChecks.Run(args.Length==2 ? args[1] : null);
             else if (args[0] == "room-habits") RoomHabitsChecks.Run();

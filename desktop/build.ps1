@@ -61,6 +61,7 @@ $sources += 'RoomWardrobe','RoomFurniture','PetLife','RoomLife','RoomDesign','Ro
 $sources += 'RoomBounds','RoomLayers','RoomVisits','RoomDrag','RoomLayoutEditor'
 $sources += 'RoomHabits','RoomNature','RoomDelight','RoomPersonality','RoomBond'
 $sources += 'DesktopIntent','RoomSketch','RoomSketchArt','RoomFeelings'
+$sources += 'DesktopStories','DesktopDay','DesktopLife','DesktopAside','DesktopCard','DesktopProps'
 $sources += 'AssistantOptions','AssistantModel','AssistantPane','AssistantNotebook','BuildNotice','TodayBrief'
 if ($TestHarness) {
     $sources += 'RuntimeChecks','MotionChecks','QueryChecks'
@@ -74,7 +75,7 @@ if ($TestHarness) {
     $sources += 'RoomWardrobeChecks','RoomFurnitureChecks','PetLifeChecks','RoomLifeChecks','RoomDesignChecks'
     $sources += 'RoomDragChecks','RoomStyleChecks','RoomVisitsChecks'
     $sources += 'RoomHabitsChecks','RoomNatureChecks','RoomDelightChecks','RoomBondChecks'
-    $sources += 'DesktopIntentChecks','RoomWalkChecks','RoomSketchChecks'
+    $sources += 'DesktopIntentChecks','RoomWalkChecks','RoomSketchChecks','DesktopDayChecks','DesktopAsideChecks'
     $compilerArgs += '/main:RuntimeChecks'
 }
 foreach ($source in $sources) { $compilerArgs += (Join-Path $PSScriptRoot "$source.cs") }

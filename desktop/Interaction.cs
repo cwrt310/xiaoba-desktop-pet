@@ -10,6 +10,8 @@ namespace XiaobaDesktop
         internal static readonly int[] Sizes = { 100, 125, 150, 175, 200 };
         internal int Percent = 125;
         internal bool Automatic = true;
+        internal int Speech = 1;
+        internal DateTime SpeechMutedOn = DateTime.MinValue;
         internal bool AutoUpdate = true;
         internal bool Prioritize = true;
         internal bool Aware = true;
@@ -17,14 +19,24 @@ namespace XiaobaDesktop
         internal int AwayMinutes = 5;
         internal static readonly int[] Thresholds = { 3, 5, 10, 15, 30 };
         private static readonly string SettingsFile = Path.Combine(Profile.Home, "preferences.txt");
+        private const string MuteDate = "yyyy-MM-dd";
+
+        internal bool CanSpeak(DateTime local)
+        {
+            return Automatic && Speech > 0 && SpeechMutedOn.Date != local.Date;
+        }
+
+        private static PetOptions Unreadable()
+        {
+            return new PetOptions { Aware = false, AutoUpdate = false, Speech = 0 };
+        }
 
         internal static PetOptions Load()
         {
             var options = new PetOptions();
             try
             {
-                if (!File.Exists(SettingsFile)) return options;
-                if (new FileInfo(SettingsFile).Length > 1024) { options.Aware = options.AutoUpdate = false; return options; }
+                if (new FileInfo(SettingsFile).Length > 1024) return Unreadable();
                 foreach (string line in File.ReadAllLines(SettingsFile))
                 {
                     int value;
@@ -32,6 +44,12 @@ namespace XiaobaDesktop
                         Int32.TryParse(line.Substring(5), NumberStyles.None, CultureInfo.InvariantCulture, out value) &&
                         Array.IndexOf(Sizes, value) >= 0) options.Percent = value;
                     if (line == "automatic=off") options.Automatic = false;
+                    if (line.StartsWith("speech=", StringComparison.Ordinal))
+                        options.Speech = line == "speech=2" ? 2 : line == "speech=1" ? 1 : 0;
+                    if (line.StartsWith("speechMutedOn=", StringComparison.Ordinal) &&
+                        !DateTime.TryParseExact(line.Substring(14), MuteDate, CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out options.SpeechMutedOn))
+                        options.SpeechMutedOn = DateTime.Today;
                     if (line == "autoUpdate=off") options.AutoUpdate = false;
                     if (line == "priority=off") options.Prioritize = false;
                     if (line == "aware=off") options.Aware = false;
@@ -41,8 +59,10 @@ namespace XiaobaDesktop
                         Array.IndexOf(Thresholds, value) >= 0) options.AwayMinutes = value;
                 }
             }
-            catch (IOException) { options.Aware = options.AutoUpdate = false; }
-            catch (UnauthorizedAccessException) { options.Aware = options.AutoUpdate = false; }
+            catch (FileNotFoundException) { return options; }
+            catch (DirectoryNotFoundException) { return options; }
+            catch (IOException) { return Unreadable(); }
+            catch (UnauthorizedAccessException) { return Unreadable(); }
             return options;
         }
 
@@ -50,6 +70,8 @@ namespace XiaobaDesktop
         {
             var text = "size=" + Percent.ToString(CultureInfo.InvariantCulture) +
                 "\nautomatic=" + (Automatic ? "on" : "off") + "\npriority=" + (Prioritize ? "on" : "off") +
+                "\nspeech=" + Speech.ToString(CultureInfo.InvariantCulture) +
+                (SpeechMutedOn == DateTime.MinValue ? "" : "\nspeechMutedOn=" + SpeechMutedOn.ToString(MuteDate, CultureInfo.InvariantCulture)) +
                 "\nautoUpdate=" + (AutoUpdate ? "on" : "off") +
                 "\naware=" + (Aware ? "on" : "off") + "\nreturnBrief=" + (ReturnBrief ? "on" : "off") +
                 "\nawayMinutes=" + AwayMinutes.ToString(CultureInfo.InvariantCulture);

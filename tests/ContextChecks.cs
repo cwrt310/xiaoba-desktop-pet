@@ -14,8 +14,10 @@ internal static class ContextChecks
     {
         Check(Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE")==Profile.Home, "require isolated profile");
         CheckMeetings();
+        CheckSpeech();
         var utc = new DateTime(2026,8,12,16,22,0,DateTimeKind.Utc);
-        var settings = new PetOptions { Percent=150, Automatic=false, AutoUpdate=false, Prioritize=false };
+        var settings = new PetOptions { Percent=150, Automatic=false, AutoUpdate=false, Prioritize=false,
+            Speech=2, SpeechMutedOn=new DateTime(2026,8,12) };
         int calls = 0;
         var current = new DesktopSignals { IdleKnown=true, NotificationKnown=true };
         var context = new DesktopContext(settings, delegate { calls++; return current; });
@@ -69,9 +71,13 @@ internal static class ContextChecks
             "disable discards signals and stops sampling");
         var restored = PetOptions.Load();
         Check(!restored.Aware && !restored.ReturnBrief && restored.AwayMinutes==10 && restored.Percent==150 &&
-            !restored.Automatic && !restored.AutoUpdate && !restored.Prioritize,"unrelated preferences retained");
+            !restored.Automatic && !restored.AutoUpdate && !restored.Prioritize &&
+            restored.Speech==2 && restored.SpeechMutedOn==settings.SpeechMutedOn,"unrelated preferences retained");
         using (File.Open(Path.Combine(Profile.Home,"preferences.txt"),FileMode.Open,FileAccess.Read,FileShare.None))
-            Check(!PetOptions.Load().Aware,"inaccessible settings do not silently opt back in");
+        {
+            var unavailable=PetOptions.Load();
+            Check(!unavailable.Aware && unavailable.Speech==0,"inaccessible settings do not silently opt back in");
+        }
         current.NotificationKnown=false; current.Busy=false;
         var unknown = new DesktopContext(new PetOptions(),()=>current);
         unknown.Observe(utc,0,false);
@@ -133,6 +139,39 @@ internal static class ContextChecks
         book.Clear();
         prefs=MemoryPreferences.From(new MemoryBook());
         Check(prefs.Focus==25 && !prefs.HasFocus && prefs.Break==5 && prefs.Expand("专注")=="专注","reset after clear");
+    }
+
+    private static void CheckSpeech()
+    {
+        var local = new DateTime(2026,12,31,23,59,59,DateTimeKind.Local);
+        var file = Path.Combine(Profile.Home,"preferences.txt");
+        Directory.CreateDirectory(Profile.Home);
+        File.WriteAllText(file,"size=175\npriority=off");
+        var options = PetOptions.Load();
+        Check(options.Speech==1 && options.SpeechMutedOn==DateTime.MinValue && options.CanSpeak(local) &&
+            !options.Prioritize && options.Percent==175,"legacy preferences keep the occasional default");
+        options.Automatic=false;
+        Check(!options.CanSpeak(local),"automatic play gates speech");
+        options.Automatic=true;
+        options.Speech=0;
+        options.Save();
+        Check(!PetOptions.Load().CanSpeak(local),"disable speech independently");
+        options.Speech=2;
+        options.SpeechMutedOn=local;
+        options.Save();
+        var read=PetOptions.Load();
+        Check(read.Speech==2 && read.SpeechMutedOn==local.Date && !read.CanSpeak(local) &&
+            read.CanSpeak(local.AddSeconds(1)),"mute lasts through this local calendar day only");
+        read.SpeechMutedOn=DateTime.MinValue;
+        read.Save();
+        Check(PetOptions.Load().CanSpeak(local),"unmute persists");
+        File.WriteAllText(file,"speech=99\nsize=150");
+        read=PetOptions.Load();
+        Check(read.Speech==0 && read.Percent==150,"malformed frequency stays quiet without losing other options");
+        File.WriteAllText(file,"speech=1\nspeechMutedOn=2026-02-30");
+        Check(!PetOptions.Load().CanSpeak(DateTime.Now),"bad mute date stays quiet today");
+        File.WriteAllText(file,new string('x',1025));
+        Check(PetOptions.Load().Speech==0,"oversized settings stay quiet");
     }
 
     private static void CheckMeetings()

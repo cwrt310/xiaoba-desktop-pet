@@ -107,6 +107,7 @@ namespace XiaobaDesktop
                 case "tend": return 6.8;
                 case "light": return 5.6;
                 case "rugrest": return 7.2;
+                case "postcard": return 6.8;
                 case "tea": return TeaSeconds;
                 case "pat": return 2.35;
                 case "invite": return 3.3;
@@ -139,6 +140,7 @@ namespace XiaobaDesktop
             double end = idle.Interval * (idle.Frames.Length - 1);
             if (name == "write") ms = Blink(2.62, 2.67, end);
             else if (name == "study") ms = Blink(3.43, 3.5, end);
+            else if (name == "postcard") ms = Blink(1.19, 1.29, end);
             else if (name == "invite") ms = Blink(.69, .75, end);
             else if (name == "pat") ms = Blink(.34, 1.61, end);
             else if (name == "tea") ms = Blink(2.06, 3.58, end);
@@ -180,6 +182,7 @@ namespace XiaobaDesktop
                 DrawLife(dc);
                 return;
             }
+            if (scene == "postcard") { PresentCard(dc); return; }
             if (scene == "tea") { DrawTea(dc); return; }
             if (scene == "pat" || scene == "invite") { DrawGreeting(dc); return; }
             if (scene == "settle")

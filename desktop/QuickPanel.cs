@@ -133,9 +133,9 @@ namespace XiaobaDesktop
             return button;
         }
 
-        private void Toggle(string key,string label)
+        private Button Toggle(string key,string label)
         {
-            var btn=new Button { MinHeight=36, Padding=new Thickness(7,2,7,2), HorizontalContentAlignment=HorizontalAlignment.Stretch,Tag=key };
+            var btn=new Button { MinHeight=32, Padding=new Thickness(7,2,7,2), HorizontalContentAlignment=HorizontalAlignment.Stretch,Tag=key };
             btn.Click += delegate { run(key); };
             AutomationProperties.SetName(btn,label);
             controls[key]=btn;
@@ -147,7 +147,7 @@ namespace XiaobaDesktop
             row.Children.Add(new TextBlock { Text=label, VerticalAlignment=VerticalAlignment.Center,
                 TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,0,6,0) });
             btn.Content=row;
-            Get<StackPanel>("Flags").Children.Add(btn);
+            return btn;
         }
 
         private void SetFlag(string key,bool enabled)
@@ -159,14 +159,28 @@ namespace XiaobaDesktop
             AutomationProperties.SetItemStatus(btn,enabled?"开":"关");
         }
 
+        private void RefreshSpeech(bool muted)
+        {
+            var status=Get<TextBlock>("SpeechStatus");
+            status.Text=options.Speech==0 ? "" : muted ? "今天已暂停" : !options.Automatic ? "随上方开关暂停" : "";
+            status.Visibility=status.Text.Length>0 ? Visibility.Visible : Visibility.Collapsed;
+            for(int mode=0; mode<=2; mode++)
+            {
+                var choice=Get<RadioButton>("Speech"+mode);
+                choice.IsChecked=mode==options.Speech;
+                AutomationProperties.SetItemStatus(choice,mode==options.Speech ? status.Text : "");
+            }
+        }
+
         private string state;
         internal void Refresh(string mood, bool unread, DateTime quietUntil)
         {
             feeling = String.IsNullOrWhiteSpace(mood) ? "悠闲" : mood;
             if (page=="Overview") Get<TextBlock>("Status").Text=feeling;
             bool quiet=quietUntil>DateTime.UtcNow;
+            bool muted=options.SpeechMutedOn.Date==DateTime.Today;
             string id = unread+"|"+quiet+"|"+quietUntil.Ticks+"|"+options.Percent+"|"+options.Automatic+
-                "|"+options.Prioritize+"|"+options.Aware+"|"+options.AutoUpdate;
+                "|"+options.Prioritize+"|"+options.Aware+"|"+options.AutoUpdate+"|"+options.Speech+"|"+muted;
             if(state==id) return;
             state=id;
             var read=Get<Button>("Unread");
@@ -188,6 +202,7 @@ namespace XiaobaDesktop
             Get<Button>("Bigger").IsEnabled=options.Percent<200;
             Get<Button>("Size").Content=options.Percent+"%";
             SetFlag("auto",options.Automatic);
+            RefreshSpeech(muted);
             SetFlag("priority",options.Prioritize);
             SetFlag("sense",options.Aware);
             SetFlag("autoUpdate",options.AutoUpdate);
@@ -270,10 +285,18 @@ namespace XiaobaDesktop
                 button.Margin=new Thickness(2,1,2,1);
                 Get<UniformGrid>("Activities").Children.Add(button);
             }
-            Toggle("auto","空闲时自己玩");
-            Toggle("priority","优先提醒失败和待处理任务");
-            Toggle("sense","环境感知");
-            Toggle("autoUpdate","自动检查更新");
+            var flags=Get<StackPanel>("Flags").Children;
+            flags.Insert(0,Toggle("auto","空闲时自己玩"));
+            // Click fires even when reselecting today's paused frequency.
+            foreach(string key in new[]{"0","1","2"})
+            {
+                var choice=Get<RadioButton>("Speech"+key);
+                AutomationProperties.SetHelpText(choice,(string)Get<DockPanel>("SpeechRow").ToolTip);
+                choice.Click+=delegate { run("speech"+key); };
+            }
+            flags.Add(Toggle("priority","优先提醒失败和待处理任务"));
+            flags.Add(Toggle("sense","环境感知"));
+            flags.Add(Toggle("autoUpdate","自动检查更新"));
             RefreshUpdate(null,null,false);
             Refresh("悠闲",false,DateTime.MinValue);
             Closing += delegate { ended=true; };

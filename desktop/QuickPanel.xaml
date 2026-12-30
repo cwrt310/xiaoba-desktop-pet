@@ -58,6 +58,36 @@
     <Style x:Key="IconKey" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Padding" Value="0"/><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/>
     </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#485E89"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Choice" CornerRadius="8" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Choice" Property="Background" Value="#E1EAFF"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Choice" Property="Background" Value="#3F64D7"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Choice" Property="Background" Value="#304DB0"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Choice" Property="BorderBrush" Value="#182E72"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Grid.Resources>
   <Border Margin="10" Background="#FFFFFF" CornerRadius="20" IsHitTestVisible="False">
     <Border.Effect><DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="3" Color="#13234C" Opacity=".21"/></Border.Effect>
@@ -120,7 +150,22 @@
         </StackPanel>
         <UniformGrid x:Name="Activities" Columns="2" Visibility="Collapsed" Margin="-2,0,-2,0"/>
         <StackPanel x:Name="Preferences" Visibility="Collapsed">
-          <StackPanel x:Name="Flags"/>
+          <StackPanel x:Name="Flags">
+            <DockPanel x:Name="SpeechRow" Margin="8,0" Background="Transparent" MinHeight="32"
+                       ToolTip="需开启“空闲时自己玩”。关闭搭话不影响任务提醒。&#10;“偶尔”约每 35–65 分钟一次，“常聊”约每 12–22 分钟一次。&#10;今天已暂停时，重选“偶尔”或“常聊”即可恢复。">
+              <StackPanel VerticalAlignment="Center" Width="85">
+                <TextBlock Text="主动搭话" Foreground="#263A64"/>
+                <TextBlock x:Name="SpeechStatus" FontSize="11" Foreground="#885327" Visibility="Collapsed"/>
+              </StackPanel>
+              <Border Background="#F0F4FC" CornerRadius="10" Height="32" Padding="2">
+                <UniformGrid Rows="1">
+                  <RadioButton x:Name="Speech0" Content="关闭" AutomationProperties.Name="关闭主动搭话"/>
+                  <RadioButton x:Name="Speech1" Content="偶尔" AutomationProperties.Name="偶尔主动搭话"/>
+                  <RadioButton x:Name="Speech2" Content="常聊" AutomationProperties.Name="经常主动搭话"/>
+                </UniformGrid>
+              </Border>
+            </DockPanel>
+          </StackPanel>
           <StackPanel Margin="8,1,5,6">
             <DockPanel>
               <Button x:Name="CheckUpdate" DockPanel.Dock="Right" Background="#EDF2FF" Foreground="#304DB0"

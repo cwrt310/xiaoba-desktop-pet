@@ -2,11 +2,11 @@
 
 **English** · [**中文**](README.zh-CN.md)
 
-**[Download the 2.0 preview · v2.0.0-preview.10 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.10/Xiaoba-v2.0.0-preview.10-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Download the 2.0 preview · v2.0.0-preview.11 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-Choose the **2.0 preview** for the room, outfits and assistant. GitHub’s Latest label and the in-app updater track stable releases. The updater skips older versions when you’re running a preview.
+Choose the **2.0 preview** for [desktop stories](#desktop-stories), the room, outfits and assistant. GitHub’s Latest label and the in-app updater track stable releases. The updater skips older versions when you’re running a preview.
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
@@ -39,6 +39,23 @@ Click Xiaoba’s head for a heart, click her body for a wave, or double-click to
 [Unread messages](docs/recent-4.png) · [Message center](docs/center.png) · [All actions](docs/quick-actions.png) · [Preferences](docs/quick-settings.png)
 
 [2.0 development plan (中文)](docs/roadmap-2.0.md) · [Assistant permissions](docs/assistant-access.png) · [Milestone album](#milestone-album-and-moving-to-another-pc)
+
+## Desktop stories
+
+Leave Xiaoba on the desktop while you work. She might watch a fish turn, sketch its tail and hold up the drawing for you. If you added a star to the latest sketch in her room, she might show it to you again. With no interruptions, the first story can start within about half a minute of launch.
+
+[Watch a day on the desktop (MP4)](docs/xiaoba-desktop-day.mp4) · The scripted demo uses the app’s WPF animations and a simulated history. It skips the waits between stories.
+
+[<img src="docs/desktop-day.png" width="600" alt="Xiaoba sharing a short thought during a desktop story">](docs/desktop-day.png)
+
+Right-click Xiaoba and open **偏好设置** (Preferences). **空闲时自己玩** (Play when idle) is on by default. Turn it off to stop the stories. To keep the animations and adjust the text bubbles, use **主动搭话**.
+
+- With **偶尔** (Occasionally, the default), Xiaoba waits 35–65 minutes after the first line before she can start another conversation. **常聊** (Often) shortens the wait to 12–22 minutes. She may add a second line as the current story ends.
+- Choose **关闭** (Off) for silent stories. Click **×** to dismiss the lines for just this story or **今天不闲聊** to pause them until local midnight, even after a restart. Select either frequency to resume early.
+
+Timers, Do Not Disturb and incoming alerts take priority. Interrupted lines never queue up. The bubbles leave no unread messages, and muting them keeps task alerts on.
+
+Xiaoba chooses from built-in lines offline, without using a model or reading your messages. When room memory is enabled, her personality, favorite spot and saved sketches can shape a story. Xiaoba saves the frequency and mute date in `preferences.txt` on your PC. She keeps no transcript. [Timing, controls and local data (中文)](desktop/README.md#桌面日常与主动搭话)
 
 ## Xiaoba Assistant (Windows preview)
 
@@ -268,7 +285,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.10`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.11`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

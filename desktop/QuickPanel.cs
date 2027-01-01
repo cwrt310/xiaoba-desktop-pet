@@ -62,19 +62,60 @@ namespace XiaobaDesktop
             {"idle","M4,15 Q1,10 6,8 Q10,1 17,6 Q25,7 21,15 Q18,20 12,20 Q6,20 4,15 M8,12 Q9,14 10,12 M14,12 Q15,14 16,12"}
         };
 
-        private static Brush Paint(string hex)
+        private static string L(string zh,string en) { return PanelTheme.Text(zh,en); }
+        private static Brush Tone(string key) { return PanelTheme.ColorOf(key); }
+        private static readonly Dictionary<string,string> ActionNames=new Dictionary<string,string> {
+            {"waving","Wave"},{"jumping","Jump"},{"fishing","Fish"},{"nap","Nap"},{"pat","Pat"},{"invite","Say hello"},
+            {"study","Read"},{"tea","Drink tea"},{"stretch","Stretch"},{"groom","Fix hair"},{"write","Take notes"},
+            {"rain","Listen to rain"},{"catch","Show fish"},{"running","Work"},{"waiting","Wait"},{"review","Review"},
+            {"failed","Pout"},{"running-left","Run left"},{"running-right","Run right"},{"idle","Rest"}
+        };
+        private static string ActionLabel(string key)
         {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            return brush;
+            string en;
+            return PanelTheme.English && ActionNames.TryGetValue(key,out en) ? en : Program.Actions[key];
         }
 
-        internal new static Viewbox Icon(string key, Brush color, double size)
+        private static string MoodLabel(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return L("悠闲","Relaxed");
+            if (!PanelTheme.English) return text;
+            switch(text)
+            {
+                case "悠闲": case "自在": return "Relaxed";
+                case "好奇": return "Curious";
+                case "开心": case "雀跃": return "Happy";
+                case "害羞": return "Shy";
+                case "犯困": return "Sleepy";
+                case "专心": return "Focused";
+                case "静默收件": return "Quiet mode";
+                default: return text.Replace("专注 ","Focus ").Replace("休息 ","Break ").Replace("已暂停","Paused");
+            }
+        }
+
+        private static string UpdateLabel(string text)
+        {
+            if (String.IsNullOrEmpty(text) || !PanelTheme.English) return text;
+            switch(text)
+            {
+                case "准备下载…": return "Preparing download…";
+                case "正在检查更新…": return "Checking for updates…";
+                case "已是最新版": return "Up to date";
+                case "暂无更高的正式版，保留当前预览版": return "No newer stable release. Keeping this preview.";
+                case "校验通过，准备重启…": return "Verified. Restarting…";
+                case "更新未完成，已恢复原版": return "Update failed. Previous version restored.";
+                default: return text.Replace("正在下载 · ","Downloading · ").Replace("已更新到 v","Updated to v");
+            }
+        }
+
+        internal new static Viewbox Icon(string key, Brush color, double size, string resource=null)
         {
             var box = new Canvas { Width=24, Height=24, IsHitTestVisible=false };
-            box.Children.Add(new Path { Data=Geometry.Parse(paths[key]), Stroke=color,
+            var shape=new Path { Data=Geometry.Parse(paths[key]), Stroke=color,
                 StrokeThickness=size<19 ? 1.95 : 1.7, StrokeLineJoin=PenLineJoin.Round,
-                StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round });
+                StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round };
+            if (resource!=null) shape.SetResourceReference(Shape.StrokeProperty,resource);
+            box.Children.Add(shape);
             return new Viewbox { Width=size, Height=size, Child=box, IsHitTestVisible=false };
         }
 
@@ -101,9 +142,9 @@ namespace XiaobaDesktop
             foreach(string key in new[]{"Identity","Unread","Options"})
                 Get<FrameworkElement>(key).Visibility=home ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("Back").Visibility=home ? Visibility.Collapsed : Visibility.Visible;
-            Get<TextBlock>("Heading").Text=home?petName:name=="Activities"?"全部动作":"偏好设置";
+            Get<TextBlock>("Heading").Text=home?petName:name=="Activities"?L("全部动作","All actions"):L("偏好设置","Preferences");
             Get<TextBlock>("Status").Text=home?feeling:name=="Activities"?
-                "本次钓到 " + catches + " 条金鱼":"调整互动、提醒与更新";
+                L("本次钓到 " + catches + " 条金鱼",catches+" goldfish caught this session"):L("调整互动、提醒与更新","Activity, notifications and updates");
             Get<ScrollViewer>("Scroll").ScrollToTop();
             if(IsVisible && IsActive) (home ? Get<Button>("More") : Get<Button>("Back")).Focus();
         }
@@ -116,11 +157,11 @@ namespace XiaobaDesktop
 
         private Button Tile(string key, string label, string glyph, string color, string background, bool wide)
         {
-            var button = new Button { Background=Paint(background), Margin=new Thickness(2),
+            var button = new Button { Background=Tone(background), Margin=new Thickness(2),
                 Padding=wide ? new Thickness(9,3,2,3) : new Thickness(1,2,1,2),
                 HorizontalContentAlignment=wide ? HorizontalAlignment.Left : HorizontalAlignment.Center };
             var content = new StackPanel { Orientation=wide ? Orientation.Horizontal : Orientation.Vertical };
-            var icon=Icon(glyph,Paint(color),wide?17:22);
+            var icon=Icon(glyph,Tone(color),wide?17:22);
             icon.Margin = wide?new Thickness(0,0,7,0):new Thickness(0,0,0,4);
             content.Children.Add(icon);
             content.Children.Add(new TextBlock { Text=label,FontSize=12.5,VerticalAlignment=VerticalAlignment.Center });
@@ -128,8 +169,8 @@ namespace XiaobaDesktop
             button.Tag=key;
             button.Click+=delegate { Choose(key); };
             AutomationProperties.SetName(button,label);
-            if(key=="fishing") button.ToolTip="浮漂旁出现金色感叹号时点小巴，可钓起金鱼";
-            if(key=="lake") button.ToolTip="鱼群派对 · 星湖夜钓 · 水族箱";
+            if(key=="fishing") button.ToolTip=L("浮漂旁出现金色感叹号时点小巴，可钓起金鱼","Click Xiaoba when a golden exclamation mark appears by the float.");
+            if(key=="lake") button.ToolTip=L("鱼群派对 · 星湖夜钓 · 水族箱","Shoal party · Night fishing · Aquarium");
             return button;
         }
 
@@ -154,15 +195,15 @@ namespace XiaobaDesktop
         {
             var btn=controls[key];
             var toggle=(Border)((DockPanel)btn.Content).Children[0];
-            toggle.Background=Paint(enabled?"#3F64D7":"#9AA9C1");
+            toggle.Background=enabled ? Tone("Accent") : PanelTheme.Paint("#8494AD");
             ((Border)toggle.Child).HorizontalAlignment=enabled?HorizontalAlignment.Right:HorizontalAlignment.Left;
-            AutomationProperties.SetItemStatus(btn,enabled?"开":"关");
+            AutomationProperties.SetItemStatus(btn,enabled?L("开","On"):L("关","Off"));
         }
 
         private void RefreshSpeech(bool muted)
         {
             var status=Get<TextBlock>("SpeechStatus");
-            status.Text=options.Speech==0 ? "" : muted ? "今天已暂停" : !options.Automatic ? "随上方开关暂停" : "";
+            status.Text=options.Speech==0 ? "" : muted ? L("今天已暂停","Off today") : !options.Automatic ? L("随上方开关暂停","Play is off") : "";
             status.Visibility=status.Text.Length>0 ? Visibility.Visible : Visibility.Collapsed;
             for(int mode=0; mode<=2; mode++)
             {
@@ -175,29 +216,29 @@ namespace XiaobaDesktop
         private string state;
         internal void Refresh(string mood, bool unread, DateTime quietUntil)
         {
-            feeling = String.IsNullOrWhiteSpace(mood) ? "悠闲" : mood;
+            feeling = MoodLabel(mood);
             if (page=="Overview") Get<TextBlock>("Status").Text=feeling;
             bool quiet=quietUntil>DateTime.UtcNow;
-            bool muted=options.SpeechMutedOn.Date==DateTime.Today;
+            bool muted=options.SpeechMutedOn.Date>=DateTime.Today;
             string id = unread+"|"+quiet+"|"+quietUntil.Ticks+"|"+options.Percent+"|"+options.Automatic+
                 "|"+options.Prioritize+"|"+options.Aware+"|"+options.AutoUpdate+"|"+options.Speech+"|"+muted;
             if(state==id) return;
             state=id;
             var read=Get<Button>("Unread");
-            read.Content=unread?"● 未读":"未读";
-            read.Foreground=Paint(unread?"#284DB9":"#617298");
-            AutomationProperties.SetName(read,unread?"有未读消息":"查看未读消息");
+            read.Content=(unread?"● ":"")+L("未读","Unread");
+            read.Foreground=Tone(unread?"Link":"Muted");
+            AutomationProperties.SetName(read,unread?L("有未读消息","Unread messages"):L("查看未读消息","View unread messages"));
             var mute=Get<Button>("Quiet");
-            string text=quiet ? "至 "+quietUntil.ToLocalTime().ToString("HH:mm") : "免打扰 1 小时";
+            string text=quiet ? L("至 ","Until ")+quietUntil.ToLocalTime().ToString("HH:mm") : L("免打扰 1 小时","Quiet for 1h");
             var content=new StackPanel {Orientation=Orientation.Horizontal};
-            var bell=Icon(quiet?"silent":"bell",Paint(quiet?"#3557CB":"#5B6F97"),17);
+            var bell=Icon(quiet?"silent":"bell",Tone(quiet?"Link":"Muted"),17);
             bell.Margin=new Thickness(0,0,5,0);
             content.Children.Add(bell);
             content.Children.Add(new TextBlock {Text=text,VerticalAlignment=VerticalAlignment.Center,FontSize=12.5});
             mute.Content=content;
-            mute.Background=quiet?Paint("#EAF0FF"):Brushes.Transparent;
-            mute.ToolTip=quiet?"点击恢复提醒":"暂停提醒与主动动作一小时";
-            AutomationProperties.SetName(mute,quiet?"恢复提醒，当前免打扰"+text:text);
+            mute.Background=quiet?Tone("Soft"):Brushes.Transparent;
+            mute.ToolTip=quiet?L("点击恢复提醒","Resume alerts"):L("暂停提醒与主动动作一小时","Pause notifications and activities for one hour");
+            AutomationProperties.SetName(mute,quiet?L("恢复提醒，当前免打扰","Resume alerts. Quiet ")+text:text);
             Get<Button>("Smaller").IsEnabled=options.Percent>100;
             Get<Button>("Bigger").IsEnabled=options.Percent<200;
             Get<Button>("Size").Content=options.Percent+"%";
@@ -206,11 +247,12 @@ namespace XiaobaDesktop
             SetFlag("priority",options.Prioritize);
             SetFlag("sense",options.Aware);
             SetFlag("autoUpdate",options.AutoUpdate);
-            Get<System.Windows.Shapes.Ellipse>("Presence").Fill=Paint(quiet?"#E69D45":"#20B494");
+            Get<System.Windows.Shapes.Ellipse>("Presence").Fill=PanelTheme.Paint(quiet?"#E69D45":"#20B494");
         }
 
         internal void RefreshUpdate(string status, string availableVersion, bool busy)
         {
+            status=UpdateLabel(status);
             Version target;
             bool available=Version.TryParse(availableVersion,out target) && UpdateFeed.CanUpgrade(Program.Version,Program.DisplayVersion,target);
             var overview=Get<Button>("OverviewUpdate");
@@ -223,13 +265,13 @@ namespace XiaobaDesktop
             overview.Visibility=install.Visibility=available ? Visibility.Visible : Visibility.Collapsed;
             Get<DockPanel>("NewRelease").Visibility=install.Visibility;
             overview.IsEnabled=install.IsEnabled=available && !busy;
-            string label=available ? "新版本 "+availableVersion : "";
+            string label=available ? L("新版本 ","New version ")+availableVersion : "";
             Get<TextBlock>("AvailableVersion").Text=label;
             bool retry=available && !busy && hasStatus;
             overview.ToolTip=retry ? status : null;
             if(!available) overview.Content=null;
             else if(busy) overview.Content=status;
-            else overview.Content=retry ? "更新未完成  ·  点击重试" : label+"  ·  更新并重启";
+            else overview.Content=retry ? L("更新未完成  ·  点击重试","Update failed · Retry") : label+L("  ·  更新并重启"," · Update and restart");
         }
 
         internal QuickPanel(PetOptions options, ImageSource portrait, int caught, Action<string> action, string nickname="小巴")
@@ -244,49 +286,52 @@ namespace XiaobaDesktop
             ShowInTaskbar=false;
             Topmost=true;
             Background=Brushes.Transparent;
-            Title="小巴 · 快捷菜单";
+            Title=L("小巴 · 快捷菜单","Xiaoba · Quick menu");
             Width=PanelWidth; SizeToContent=SizeToContent.Height;
             using (var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("QuickPanel.xaml"))
                 root=(Grid)XamlReader.Load(input);
+            PanelTheme.SetResources(root);
             root.Resources[typeof(ScrollBar)] = RecentBubble.VerticalScrollStyle;
             Content=root;
             Get<Image>("Face").Source=portrait;
             Get<TextBlock>("Heading").Text=petName;
-            Wire("Options",delegate { Navigate("Preferences"); }).Content=Icon("options",Paint("#485E89"),19);
-            Wire("CloseMenu",Close).Content=Icon("close",Paint("#61759A"),17);
-            Wire("Back",ReturnOrClose).Content=Icon("back",Paint("#3F5BC2"),20);
+            Wire("Options",delegate { Navigate("Preferences"); }).Content=Icon("options",Tone("Muted"),19);
+            Wire("CloseMenu",Close).Content=Icon("close",Tone("Muted"),17);
+            Wire("Back",ReturnOrClose).Content=Icon("back",Tone("Muted"),20);
             Wire("Unread",delegate { Choose("unread"); });
             Wire("More",delegate { Navigate("Activities"); });
-            Wire("Smaller",delegate { run("smaller"); }).Content=Icon("minus",Paint("#405785"),16);
-            Wire("Bigger",delegate { run("bigger"); }).Content=Icon("plus",Paint("#405785"),16);
+            Wire("Smaller",delegate { run("smaller"); }).Content=Icon("minus",Tone("Muted"),16);
+            Wire("Bigger",delegate { run("bigger"); }).Content=Icon("plus",Tone("Muted"),16);
             Wire("Size",delegate { run("resetSize"); });
             Wire("Quiet",delegate { run("quiet"); });
             Wire("CheckUpdate",delegate { run("checkUpdate"); });
             Wire("InstallUpdate",delegate { run("installUpdate"); });
             Wire("OverviewUpdate",delegate { run("installUpdate"); });
-            Get<TextBlock>("CurrentVersion").Text=(Program.DisplayVersion.Contains("-preview.") ? "预览版 " : "正式版 ")+Program.DisplayVersion;
-            Get<Button>("CheckUpdate").ToolTip="只检查更新的正式版本，预览版请从 GitHub 发行页下载。";
+            Get<TextBlock>("CurrentVersion").Text=(Program.DisplayVersion.Contains("-preview.") ? L("预览版 ","Preview ") : L("正式版 ","Stable "))+Program.DisplayVersion;
+            Get<Button>("CheckUpdate").ToolTip=L("只检查更新的正式版本，预览版请从 GitHub 发行页下载。","Checks stable releases only. Download previews from GitHub Releases.");
             Wire("ExitPet",delegate { Choose("exit"); });
             Wire("RecallPet",delegate { Choose("recall"); });
             var tools=Get<UniformGrid>("Tools").Children;
-            tools.Add(Tile("companion","陪伴","companion","#305CD3","#EAF0FF",false));
-            tools.Add(Tile("messages","消息","messages","#087F87","#E5F7F6",false));
-            tools.Add(Tile("mind","感知记忆","mind","#7652BF","#F2EEFF",false));
-            tools.Add(Tile("room","小屋","room","#B75555","#FFECE4",false));
+            tools.Add(Tile("companion",L("陪伴","Focus"),"companion","Link","Soft",false));
+            tools.Add(Tile("messages",L("消息","Inbox"),"messages","Violet","VioletFill",false));
+            tools.Add(Tile("room",L("小屋","Room"),"room","Danger","DangerFill",false));
+            tools.Add(Tile("mind",L("设置","Settings"),"options","Muted","FieldFill",false));
             var quick=Get<UniformGrid>("Shortcuts").Children;
-            var palette=new[]{"#DB8353","#1A87A2","#DE607F","#6266C4"};
+            var palette=new[]{"Gold","Link","Danger","Violet"};
             int index=0;
             foreach(string key in new[]{"waving","lake","pat","nap"})
-                quick.Add(Tile(key,key=="lake"?"一起玩":Program.Actions[key],key,palette[index++],"#F6F8FD",false));
+                quick.Add(Tile(key,key=="lake"?L("一起玩","Games"):ActionLabel(key),key,palette[index++],"FieldFill",false));
             foreach(var item in Program.Actions)
             {
-                var button=Tile(item.Key,item.Value,item.Key,"#4163BF","#F5F8FF",true);
+                var button=Tile(item.Key,ActionLabel(item.Key),item.Key,"Link","FieldFill",true);
                 button.Height=29;
                 button.Margin=new Thickness(2,1,2,1);
                 Get<UniformGrid>("Activities").Children.Add(button);
             }
             var flags=Get<StackPanel>("Flags").Children;
-            flags.Insert(0,Toggle("auto","空闲时自己玩"));
+            flags.Insert(0,Toggle("auto",L("空闲时自己玩","Play when idle")));
+            if (PanelTheme.English)
+                Get<DockPanel>("SpeechRow").ToolTip="Requires Play when idle. Alerts still work with chat off.\nDaytime · Rarely 35–65 min / Often 12–22 min.\nNight · Rarely 50–65 min / Often 17–22 min.\nReselect a frequency to resume chats today.";
             // Click fires even when reselecting today's paused frequency.
             foreach(string key in new[]{"0","1","2"})
             {
@@ -294,9 +339,9 @@ namespace XiaobaDesktop
                 AutomationProperties.SetHelpText(choice,(string)Get<DockPanel>("SpeechRow").ToolTip);
                 choice.Click+=delegate { run("speech"+key); };
             }
-            flags.Add(Toggle("priority","优先提醒失败和待处理任务"));
-            flags.Add(Toggle("sense","环境感知"));
-            flags.Add(Toggle("autoUpdate","自动检查更新"));
+            flags.Add(Toggle("priority",L("优先提醒失败和待处理任务","Prioritize failed and pending tasks")));
+            flags.Add(Toggle("sense",L("环境感知","Desktop sensing")));
+            flags.Add(Toggle("autoUpdate",L("自动检查更新","Check for updates automatically")));
             RefreshUpdate(null,null,false);
             Refresh("悠闲",false,DateTime.MinValue);
             Closing += delegate { ended=true; };

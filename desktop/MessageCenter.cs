@@ -48,11 +48,6 @@ namespace XiaobaDesktop
             resetFilters = (Button)layout.FindName("ResetFilters");
             sources = (ComboBox)layout.FindName("Sources");
             mode = (ComboBox)layout.FindName("Mode");
-            var recent = (ComboBoxItem)mode.Items[0];
-            recent.Content = Messages.RecentDays > 0 ? "近期消息" : "全部消息";
-            recent.ToolTip = Messages.RecentDays > 0
-                ? "最近 " + Messages.RecentDays + " 天，以及全部未读、失败和待处理消息。搜索或指定来源可查全部历史。"
-                : "显示全部消息";
             results = (ListBox)layout.FindName("Results");
             markAll = (Button)layout.FindName("MarkAll");
             markResults = (Button)layout.FindName("MarkResults");
@@ -73,7 +68,8 @@ namespace XiaobaDesktop
             ((Button)layout.FindName("BackToSource")).Click += delegate {
                 if (viewed != null) viewed.Notice.OpenSource();
             };
-            sources.Items.Add("全部来源"); sources.SelectedIndex = 0;
+            sources.Items.Add(L("全部来源","All sources")); sources.SelectedIndex = 0;
+            RefreshLanguage();
             ShowDetail(null);
             typing.Tick += delegate { typing.Stop(); ApplyFilter(); };
             query.TextChanged += delegate { if (!changingSources) ChangeSelection(query.Text.Length > 0); };
@@ -93,6 +89,29 @@ namespace XiaobaDesktop
             watcher.Error += delegate { RequestRefresh(); };
             debounce.Tick += delegate { debounce.Stop(); LoadEntries(); };
             retry.Tick += delegate { retry.Stop(); LoadEntries(); };
+        }
+
+        private static string L(string zh, string en) { return PanelTheme.Text(zh,en); }
+
+        internal void RefreshLanguage()
+        {
+            var recent=(ComboBoxItem)mode.Items[0];
+            int days=Messages.RecentDays;
+            recent.Content=days>0 ? L("近期消息","Recent") : L("全部消息","All");
+            recent.ToolTip=days>0
+                ? L("最近 "+Messages.RecentDays+" 天，以及全部未读、失败和待处理消息。搜索或指定来源可查全部历史。",
+                    "Last "+Messages.RecentDays+" days plus unread, failed and pending messages. Search covers all history.")
+                : L("显示全部消息","Show all messages");
+            changingSources=true;
+            try
+            {
+                int choice=sources.SelectedIndex;
+                sources.Items[0]=L("全部来源","All sources");
+                sources.SelectedIndex=choice;
+            }
+            finally { changingSources=false; }
+            results.Items.Refresh();
+            ShowDetail(viewed);
         }
 
         internal bool DropDownOpen { get { return sources.IsDropDownOpen || mode.IsDropDownOpen; } }
@@ -222,7 +241,7 @@ namespace XiaobaDesktop
                 var source = sources.SelectedIndex > 0 ? (string)sources.SelectedItem : null;
                 changingSources = true;
                 sources.Items.Clear();
-                sources.Items.Add("全部来源");
+                sources.Items.Add(L("全部来源","All sources"));
                 int selectedSource = 0;
                 foreach (var item in entries.Select(e => e.Source).Distinct().OrderBy(s => s))
                 {
@@ -322,12 +341,14 @@ namespace XiaobaDesktop
             int matched = items.Count(e => e.Unread);
             bool filtered = source != null || search.HasTerms || choice == 2 || choice == 3;
             markAll.IsEnabled = unread > 0;
-            markAll.ToolTip = "将所有来源中已加载的 " + unread + " 条未读消息标为已读，不受当前筛选影响";
+            markAll.ToolTip = L("将所有来源中已加载的 " + unread + " 条未读消息标为已读，不受当前筛选影响","Mark all "+unread+" loaded unread messages as read, across all filters");
             markResults.IsEnabled = filtered && matched > 0;
             markResults.Visibility = markResults.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
-            markResults.ToolTip = "仅将当前筛选结果中的 " + matched + " 条未读消息标为已读";
+            markResults.ToolTip = L("仅将当前筛选结果中的 " + matched + " 条未读消息标为已读","Mark only these "+matched+" results as read");
             undoRead.IsEnabled = undoIds.Length > 0;
-            SetStatus("全部未读 " + unread + (filtered ? " · 当前未读 " + matched + " · " : "  ·  显示 ")
+            if (PanelTheme.English)
+                SetStatus(unread+" unread"+(filtered ? " · "+matched+" here" : "")+" · "+items.Count+"/"+all.Count+" shown");
+            else SetStatus("全部未读 " + unread + (filtered ? " · 当前未读 " + matched + " · " : "  ·  显示 ")
                 + items.Count + "/" + all.Count + " 条"
                 + (search.Description.Length > 0 ? "  ·  " + search.Description : ""));
         }
@@ -348,6 +369,7 @@ namespace XiaobaDesktop
                 }
                 catch (IOException) { failed.Add(id); }
                 catch (UnauthorizedAccessException) { failed.Add(id); }
+                catch (System.Security.SecurityException) { failed.Add(id); }
             }
             return saved;
         }
@@ -365,24 +387,48 @@ namespace XiaobaDesktop
             requested = null;
             results.IsEnabled = false;
             DisableActions();
-            feedback = undo ? "正在恢复未读…" : "正在标为已读…";
+            feedback = undo ? L("正在恢复未读…","Restoring unread…") : L("正在标为已读…","Marking as read…");
             batchFailed = false;
             ShowFeedback();
             var failed = new List<string>();
-            var saved = await Task.Run(() => MoveSnapshot(snapshot, undo, failed));
-            marking = false;
+            HashSet<string> saved;
+            try { saved = await Task.Run(() => MoveSnapshot(snapshot, undo, failed)); }
+            catch (Exception ex)
+            {
+                // An async event must also recover if the worker failed before returning a snapshot.
+                if (closed) return;
+                System.Diagnostics.Trace.TraceError("Message batch failed: {0}",ex.GetType().Name);
+                batchFailed=true;
+                feedback=L("批量操作中断，正在重新核对消息状态。","Batch interrupted. Refreshing message status.");
+                ShowFeedback();
+                marking=false;
+                LoadEntries();
+                return;
+            }
+            finally { marking=false; }
             // Undo must neither acknowledge a bubble nor re-open the restored row.
-            if (undo) afterRead(new string[0]);
-            else afterRead(saved);
+            bool notified=true;
+            try
+            {
+                if (undo) afterRead(new string[0]);
+                else afterRead(saved);
+            }
+            catch (Exception ex)
+            {
+                notified=false;
+                System.Diagnostics.Trace.TraceError("Message notification refresh failed: {0}",ex.GetType().Name);
+            }
             if (closed) return;
             if (undo && viewed != null && saved.Contains(viewed.Id)) ShowDetail(null);
             undoIds = undo ? failed.ToArray() : saved.ToArray();
             undoRead.Visibility = undoIds.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            undoRead.ToolTip = "将上次批量已读的 " + undoIds.Length + " 条消息恢复为未读，不会重复弹出提醒";
+            undoRead.ToolTip = L("将上次批量已读的 " + undoIds.Length + " 条消息恢复为未读，不会重复弹出提醒","Restore "+undoIds.Length+" unread messages without repeating alerts");
             feedback = undo ? "已恢复 " + saved.Count + " 条未读" : "已将 " + saved.Count + " 条标为已读";
-            batchFailed = failed.Count > 0;
-            if (batchFailed) feedback += " · " + failed.Count + " 条失败，请重试";
-            else if (saved.Count == 0) feedback = "消息状态已变化，无需更新";
+            if (PanelTheme.English) feedback=undo ? "Restored "+saved.Count+" unread" : "Marked "+saved.Count+" as read";
+            batchFailed = failed.Count > 0 || !notified;
+            if (failed.Count>0) feedback += L(" · " + failed.Count + " 条失败，请重试"," · "+failed.Count+" failed. Try again.");
+            else if (saved.Count == 0) feedback = L("消息状态已变化，无需更新","Message status changed. No update needed.");
+            if (!notified) feedback+=L(" · 桌面提醒未能刷新"," · Desktop alerts could not refresh");
             ShowFeedback();
             LoadEntries();
         }
@@ -392,7 +438,7 @@ namespace XiaobaDesktop
             var status = (TextBlock)layout.FindName("BatchStatus");
             status.Text = feedback;
             if (incomplete) status.Text += feedback.Length > 0 ? " · 部分消息未加载" : "部分消息暂时无法读取，将自动重试";
-            status.Foreground = PanelTheme.Paint(incomplete || batchFailed ? "#895017" : "#087D77");
+            status.Foreground = PanelTheme.ColorOf(incomplete || batchFailed ? "Gold" : "Link");
             status.Visibility = status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
@@ -414,7 +460,7 @@ namespace XiaobaDesktop
             ((Grid)layout.FindName("Detail")).Visibility = e == null ? Visibility.Collapsed : Visibility.Visible;
             ((StackPanel)layout.FindName("EmptyState")).Visibility = e == null ? Visibility.Visible : Visibility.Collapsed;
             if (e == null) ShowEmptyState();
-            ((TextBlock)layout.FindName("Metadata")).Text = e == null ? "" : e.Source + "  ·  " + e.Notice.Status + "  ·  " + e.Received;
+            ((TextBlock)layout.FindName("Metadata")).Text = e == null ? "" : e.Source + "  ·  " + PanelTheme.Status(e.Notice) + "  ·  " + e.Received;
             ((TextBlock)layout.FindName("Headline")).Text = e == null ? "" : e.Title;
             ((TextBox)layout.FindName("Body")).Text = e == null ? "" : e.Body;
             ((TextBlock)layout.FindName("NoBody")).Visibility = e != null && String.IsNullOrWhiteSpace(e.Body)
@@ -422,8 +468,10 @@ namespace XiaobaDesktop
             var back = (Button)layout.FindName("BackToSource");
             var link = e == null ? null : e.Notice.SourceLink();
             back.Visibility = link == null ? Visibility.Collapsed : Visibility.Visible;
-            ((TextBlock)layout.FindName("Destination")).Text = link == null ? "" : e.Notice.SourceCaption(link);
-            back.ToolTip = link == null ? null : e.Notice.SourceCaption(link);
+            string caption=link==null ? null : L(e.Notice.SourceCaption(link),
+                e.Notice.threadId!=null ? "Open Codex" : "Open "+link.IdnHost);
+            ((TextBlock)layout.FindName("Destination")).Text = caption ?? "";
+            back.ToolTip = caption;
         }
 
         private void ShowEmptyState()
@@ -447,6 +495,15 @@ namespace XiaobaDesktop
                 noMatch ? "可以更换关键词，或调整来源和状态筛选。" : "打开后会标为已读，正文可以复制。";
             var showAll = (Button)layout.FindName("ShowAll");
             showAll.Content = hasOlderHistory ? "查看全部历史" : "查看全部消息";
+            if (PanelTheme.English)
+            {
+                ((TextBlock)layout.FindName("EmptyTitle")).Text=partial ? "Some messages are unavailable" :
+                    noHistory ? "No messages yet" : noMatch ? "No matches" : "Select a message";
+                ((TextBlock)layout.FindName("Empty")).Text=partial ? "Retrying shortly." :
+                    noHistory ? "Incoming messages will appear here." :
+                    noMatch ? "Try another keyword, source or filter." : "Opening a message marks it as read.";
+                showAll.Content=hasOlderHistory ? "See full history" : "View all";
+            }
             showAll.Visibility = noMatch || (recent && hasOlderHistory) ? Visibility.Visible : Visibility.Collapsed;
         }
     }

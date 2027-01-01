@@ -7,21 +7,28 @@ namespace XiaobaDesktop
     // The second line belongs to the outcome, not to a timer after the first.
     internal sealed class DesktopMoment
     {
+        // Stable repertoire numbers are persisted in place of any dialogue.
+        internal readonly int Id;
         internal readonly Trait Trait;
+        internal readonly string Cue;
+        internal readonly SketchPage Page;
         internal readonly string Name, Opening, Ending;
         internal readonly string[] Steps;
         internal readonly Motif? Picture;
-        internal readonly bool Shared, RecallTea, FromBook;
+        internal readonly bool RecallTea;
+        internal bool Shared { get { return Page!=null && Page.Shared; } }
+        internal bool FromBook { get { return Page!=null; } }
         internal bool DayOnly
         {
-            get { return Array.Exists(Steps,s=>s=="invite" || s=="watchfish" || s=="catch" || s=="fishing" || s=="tend"); }
+            get { return Array.Exists(Steps,MindFrame.DayOnly); }
         }
 
-        internal DesktopMoment(Trait trait,string name,string opening,string ending,
-            string steps,Motif? picture=null,bool shared=false,bool recallTea=false,bool fromBook=false)
+        internal DesktopMoment(int id,Trait trait,string name,string opening,string ending,
+            string steps,Motif? picture=null,SketchPage page=null,bool recallTea=false,string cue=null)
         {
             Name=name; Trait=trait; Opening=opening; Ending=ending;
-            Steps=steps.Split(' '); Picture=picture; Shared=shared; RecallTea=recallTea; FromBook=fromBook;
+            Steps=steps.Split(' '); Picture=picture; Page=page; RecallTea=recallTea;
+            Id=id; Cue=cue;
         }
     }
 
@@ -39,33 +46,52 @@ namespace XiaobaDesktop
         }
 
         private static readonly DesktopMoment[] everyday={
-            new DesktopMoment(Trait.Study,"折一枚书签","刚刚那一页，我有点舍不得翻过去。","给它夹颗星，下次就从这里读。","study write postcard",Motif.Book),
-            new DesktopMoment(Trait.Study,"猜故事结尾","你猜，故事里的小船会开去哪儿？","我偷偷改了结尾。它开到月亮上啦。","study write light"),
-            new DesktopMoment(Trait.Study,"听雨写诗","我想给雨点写首小诗。","写完了。头两行都是滴答滴答。","rain write"),
-            new DesktopMoment(Trait.Study,"伸个长长的懒腰","我打算再看两页。就两页。","唔，先把自己从书里拔出来。","study stretch"),
-            new DesktopMoment(Trait.Study,"给云取名字","我给杯子上那朵云起了个名字。","叫慢慢。可它一眨眼就跑掉了。","tea write postcard",Motif.Tea),
-            new DesktopMoment(Trait.Close,"给你留杯茶","我去泡点茶。你忙你的呀。","这杯给你放在手边。小心烫。","stretch tea"),
-            new DesktopMoment(Trait.Close,"挨近一点","我能在你旁边坐一会儿吗？","嗯，这个角落刚好能装下我。","groom invite rugrest"),
-            new DesktopMoment(Trait.Close,"借一会儿肩膀","我想靠近一点点。","那我在这儿眯一会儿，醒了再陪你。","invite nap"),
-            new DesktopMoment(Trait.Close,"一起听雨","我在想，下雨天适合做点什么。","有了。捧着热茶，陪你听一小会儿。","rain tea"),
-            new DesktopMoment(Trait.Close,"藏一颗小星星","有一颗星星落到我手心里了。","夹在这一页，等你来翻。","light study"),
-            new DesktopMoment(Trait.Explore,"画一片小海","要是脚下这块地毯是海呢？","那我就给它画一头小鲸鱼。","rugrest write postcard",Motif.Whale),
-            new DesktopMoment(Trait.Explore,"给雨点排队","这些雨点落下来，像不像琴键？","我把它们排好啦。你看，像一首歌。","rain write postcard",Motif.Rain),
-            new DesktopMoment(Trait.Explore,"追一小团光","我看见一点光，想跟过去瞧瞧。","原来是月亮躲在灯里呀。","light write postcard",Motif.Moon)
+            new DesktopMoment(1,Trait.Study,"折一枚书签","刚刚那一页，我有点舍不得翻过去。","给它夹颗星，下次就从这里读。","study write postcard",Motif.Book),
+            new DesktopMoment(2,Trait.Study,"猜故事结尾","你猜，故事里的小船会开去哪儿？","我偷偷改了结尾。它开到月亮上啦。","study write light"),
+            new DesktopMoment(3,Trait.Study,"听雨写诗","我想给雨点写首小诗。","写完了。头两行都是滴答滴答。","rain write"),
+            new DesktopMoment(4,Trait.Study,"伸个长长的懒腰","我打算再看两页。就两页。","唔，先把自己从书里拔出来。","study stretch"),
+            new DesktopMoment(5,Trait.Study,"给云取名字","我给杯子上那朵云起了个名字。","叫慢慢。可它一眨眼就跑掉了。","tea write postcard",Motif.Tea),
+            new DesktopMoment(6,Trait.Close,"给你留杯茶","我去泡点茶。你忙你的呀。","这杯给你放在手边。小心烫。","stretch tea"),
+            new DesktopMoment(7,Trait.Close,"挨近一点","我能在你旁边坐一会儿吗？","嗯，这个角落刚好能装下我。","groom invite rugrest"),
+            new DesktopMoment(8,Trait.Close,"借一会儿肩膀","我想靠近一点点。","那我在这儿眯一会儿，醒了再陪你。","invite nap"),
+            new DesktopMoment(9,Trait.Close,"一起听雨","我在想，下雨天适合做点什么。","有了。捧着热茶，陪你听一小会儿。","rain tea"),
+            new DesktopMoment(10,Trait.Close,"藏一颗小星星","有一颗星星落到我手心里了。","夹在这一页，等你来翻。","light study"),
+            new DesktopMoment(11,Trait.Explore,"画一片小海","要是脚下这块地毯是海呢？","那我就给它画一头小鲸鱼。","rugrest write postcard",Motif.Whale),
+            new DesktopMoment(12,Trait.Explore,"给雨点排队","这些雨点落下来，像不像琴键？","我把它们排好啦。你看，像一首歌。","rain write postcard",Motif.Rain),
+            new DesktopMoment(13,Trait.Explore,"追一小团光","我看见一点光，想跟过去瞧瞧。","原来是月亮躲在灯里呀。","light write postcard",Motif.Moon),
+            new DesktopMoment(22,Trait.Explore,"寻找发带","咦，我的发带跑哪儿去了？","摸到了！原来一直戴着呢。","stretch groom"),
+            new DesktopMoment(23,Trait.Close,"挪挪坐垫","想找个地方歇歇脚。","这块地毯软乎乎的。分你一半。","tea rugrest"),
+            new DesktopMoment(24,Trait.Study,"认一个字","书里有个字，我横看竖看都不认识。","写了三遍，总算和它混熟了。","study write")
         };
         private static readonly DesktopMoment[] daylight={
-            new DesktopMoment(Trait.Explore,"等鱼上钩","嘘，猜猜今天能钓到什么？","看这条小鱼！尾巴比我的发带还大。","fishing catch"),
-            new DesktopMoment(Trait.Explore,"画尾巴","我想记住小鱼转弯的样子。","画着画着，尾巴变成小扇子了。","watchfish write postcard",Motif.Fish),
-            new DesktopMoment(Trait.Close,"照看小花","我去给小花送点水。","它喝好了，这下轮到我啦。","tend tea"),
-            new DesktopMoment(Trait.Study,"记一朵花","想把花开的样子记下来。","我在花心里偷偷放了个太阳。","tend write postcard",Motif.Daisy),
-            new DesktopMoment(Trait.Explore,"数泡泡","我打算数数鱼吐了几个泡泡。","数到一半，忘了。干脆看鱼吧。","watchfish catch")
+            new DesktopMoment(14,Trait.Explore,"等鱼上钩","嘘，猜猜今天能钓到什么？","看这条小鱼！尾巴比我的发带还大。","fishing catch"),
+            new DesktopMoment(15,Trait.Explore,"画尾巴","我想记住小鱼转弯的样子。","画着画着，尾巴变成小扇子了。","watchfish write postcard",Motif.Fish),
+            new DesktopMoment(16,Trait.Close,"照看小花","我去给小花送点水。","它喝好了，这下轮到我啦。","tend tea"),
+            new DesktopMoment(17,Trait.Study,"记一朵花","想把花开的样子记下来。","我在花心里偷偷放了个太阳。","tend write postcard",Motif.Daisy),
+            new DesktopMoment(18,Trait.Explore,"数泡泡","我打算数数鱼吐了几个泡泡。","数到一半，忘了。干脆看鱼吧。","watchfish catch")
         };
         private static readonly DesktopMoment[] early={
-            new DesktopMoment(Trait.Close,"早安仪式","早呀。头顶有一撮头发不肯起床。","梳过了。它决定再翘一会儿。","stretch groom")
+            new DesktopMoment(19,Trait.Close,"早安仪式","早呀。头顶有一撮头发不肯起床。","梳过了。它决定再翘一会儿。","stretch groom")
         };
         private static readonly DesktopMoment[] late={
-            new DesktopMoment(Trait.Close,"看守夜灯","想留一盏小小的灯。","我就坐在这儿，陪你慢慢收尾。","light rugrest"),
-            new DesktopMoment(Trait.Study,"给明天留句话","我给明天的自己留张纸条。","上面写着，醒来记得跟你说早安。","write nap")
+            new DesktopMoment(20,Trait.Close,"看守夜灯","想留一盏小小的灯。","我就坐在这儿，陪你慢慢收尾。","light rugrest"),
+            new DesktopMoment(21,Trait.Study,"给明天留句话","我给明天的自己留张纸条。","上面写着，醒来记得跟你说早安。","write nap"),
+            new DesktopMoment(25,Trait.Explore,"影子比高","我想和影子比比谁高。","它站在灯旁边，一下就赢了。","stretch light"),
+            new DesktopMoment(26,Trait.Close,"捂手","指尖凉凉的，找点暖和的。","两只手捧着杯子，刚刚好。","groom tea"),
+            new DesktopMoment(27,Trait.Study,"悄悄翻页","想试试翻书能有多轻。","听见了吗？刚才连翻了两页哦。","rugrest study"),
+            new DesktopMoment(28,Trait.Explore,"数窗上的星","窗上有颗星跟着我动。","凑近一看，是灯映在了窗上。","rain light"),
+            new DesktopMoment(29,Trait.Close,"枕着雨声","滴答，滴答……雨点在数拍子。","我数到第七下就困啦。","rain nap"),
+            new DesktopMoment(30,Trait.Study,"晚安书签","这本书也该休息了。","把月亮夹进去，给它做个好梦。","study postcard",Motif.Moon)
+        };
+        private static readonly DesktopMoment[] responses={
+            new DesktopMoment(33,Trait.Close,"理理刘海","刚才被你摸过的地方还痒痒的。","理好了。唔，还是翘着好玩。","stretch groom",cue:"pat"),
+            new DesktopMoment(34,Trait.Study,"专注后歇一歇","这一轮专注结束啦。","我去泡了杯茶，陪你歇歇。","stretch tea",cue:"focus"),
+            new DesktopMoment(35,Trait.Explore,"传星余兴","刚才那颗星，你接得好稳。","我想把它画在书签上。","light write postcard",Motif.Book,cue:"star"),
+            new DesktopMoment(36,Trait.Close,"让星星歇歇","刚才那颗星落在地上了。","让它歇一会儿，我也坐坐。","stretch rugrest",cue:"miss"),
+            new DesktopMoment(37,Trait.Explore,"给小鱼画像","还记得刚才你钓到的鱼吗？","尾巴摆得那么快，我差点画不及。","write postcard",Motif.Fish,cue:"catch"),
+            new DesktopMoment(38,Trait.Close,"茶歇","刚才一起喝的那杯茶，香味还在。","在这里多坐一会儿吧。","groom rugrest",cue:"tea"),
+            new DesktopMoment(39,Trait.Study,"把书接着读","你刚才叫我读书，我还想再看一页。","这页读完啦，书签也夹好了。","study postcard",Motif.Book,cue:"study"),
+            new DesktopMoment(40,Trait.Explore,"小屋新模样","刚才你把小屋布置了一番。","我找到了一个看书的好角落。","stretch study",cue:"layout")
         };
 
         private static void Remember(Queue<string> queue,string name,int size)
@@ -74,9 +100,21 @@ namespace XiaobaDesktop
             if (queue.Count>size) queue.Dequeue();
         }
 
-        internal bool MarkSpoken(DesktopMoment scene,DateTime local)
+        internal bool MarkSpoken(DesktopMoment scene,DateTime local,int seconds=2100)
         {
-            if (scene.RecallTea && !bond.Habits.TryRecall(local)) return false;
+            var mind=bond.Mind;
+            if (revision!=bond.Generation || (scene.Cue!=null && scene.Cue!=mind.Pending(local))) return false;
+            if (scene.FromBook && (!bond.Habits.Enabled || bond.Pages.Count==0 || scene.Page!=bond.Pages[0] ||
+                !mind.Rhythm.CanMention(scene.Page,local))) return false;
+            if (scene.RecallTea && (!bond.Habits.Enabled || local.Date==DateTime.MinValue ||
+                !bond.Habits.UsedOn(Furnishing.Tea,local.Date.AddDays(-1)))) return false;
+            if (bond.Habits.Enabled)
+            {
+                bool recall=scene.RecallTea || (scene.FromBook && scene.Page.Day<local.Date);
+                Func<bool> save=()=>mind.Rhythm.Spoke(scene.Id,local,seconds,scene.Page);
+                if (!(recall ? bond.Habits.TryRecall(local,save) : save())) return false;
+            }
+            if (scene.Cue!=null) mind.Answer(scene.Cue,local);
             if (scene.RecallTea || scene.FromBook) lastMemory=local.Date;
             Remember(spoken,scene.Name,6);
             return true;
@@ -92,51 +130,56 @@ namespace XiaobaDesktop
                 lastStep=null; lastMemory=DateTime.MinValue;
             }
             bool learned=bond.Habits.Enabled;
-            bool day=local.Hour>=6 && local.Hour<19;
+            var frame=bond.Mind.At(local);
+            bool day=frame.Daylight;
+            var rhythm=bond.Mind.Rhythm;
             var pool=new List<DesktopMoment>(everyday);
             if (day) pool.AddRange(daylight);
             if (day && local.Hour<11) pool.AddRange(early);
             if (!day) pool.AddRange(late);
+            if (talking && frame.Event!=null)
+                foreach (var reply in responses) if (reply.Cue==frame.Event) pool.Add(reply);
 
             DesktopMoment memory=null;
             if (learned && talking && lastMemory<local.Date)
             {
-                bool tea=day && bond.Habits.CanRecall(local) && bond.Habits.UsedOn(Furnishing.Tea,local.Date.AddDays(-1));
-                bool pageReady=!bond.Pages.Unavailable && bond.Pages.Count>0 && bond.Pages[0].Day<=local.Date;
+                bool tea=day && local.Date>DateTime.MinValue && bond.Habits.CanRecall(local) &&
+                    bond.Habits.UsedOn(Furnishing.Tea,local.Date.AddDays(-1));
+                bool pageReady=!bond.Pages.Unavailable && bond.Pages.Count>0 && rhythm.CanMention(bond.Pages[0],local) &&
+                    (bond.Pages[0].Day==local.Date || bond.Habits.CanRecall(local));
                 if (pageReady && (!tea || random.Next(2)==0))
                 {
                     var page=bond.Pages[0];
-                    memory=new DesktopMoment(Trait.Explore,"翻翻画夹",
+                    memory=new DesktopMoment(31,Trait.Explore,"翻翻画夹",
                         "还记得《"+page.Title+"》吗？",
                         page.Shared ? "你添的那颗星，我一直留着呢。" : "趁你在，我想再拿出来看一眼。",
-                        "study postcard",page.Subject,page.Shared,fromBook:true);
+                        "study postcard",page.Subject,page);
                 }
                 else if (tea)
-                    memory=new DesktopMoment(Trait.Close,"轮到我泡茶","昨天你喊我一起喝茶来着。","今天换我来。你那杯也泡好啦。","invite tea",recallTea:true);
+                    memory=new DesktopMoment(32,Trait.Close,"轮到我泡茶","昨天你喊我一起喝茶来着。","今天换我来。你那杯也泡好啦。","invite tea",recallTea:true);
                 if (memory!=null) pool.Add(memory);
             }
 
-            Furnishing? favorite=learned ? bond.Habits.Favorite(local) : null;
-            string spot=favorite.HasValue ? RoomBounds.Actions[(int)favorite.Value] : null;
-            var mood=learned ? bond.Feelings.At(local) : Feeling.Calm;
             double total=0;
             DesktopMoment choice=null;
             foreach (var scene in pool)
             {
                 if (!day && scene.DayOnly) continue;
-                if (recent.Contains(scene.Name) || (talking && spoken.Contains(scene.Name))) continue;
-                double bias=learned ? bond.Nature.Bias(scene.Trait) : 1;
+                if (recent.Contains(scene.Name) || (talking && spoken.Contains(scene.Name)) ||
+                    ((talking || recent.Count==0) && learned && rhythm.Heard(scene.Id))) continue;
+                double bias=frame.Bias(scene.Trait);
                 double weight=bias*bias;
-                if (scene==memory) weight*=12;
-                if (scene==early[0] || Array.IndexOf(late,scene)>=0) weight*=3;
+                if (scene==memory) weight*=7;
+                if (scene.Cue!=null) weight*=16;
+                if (scene==early[0]) weight*=3;
+                if (Array.IndexOf(late,scene)>=0) weight*=1.5;
                 if (scene.Steps[0]==lastStep) weight*=.08;
-                if (spot!=null && Array.IndexOf(scene.Steps,spot)>=0) weight*=2;
                 foreach (string step in scene.Steps)
-                    weight*=RoomFeelings.Weight(mood,step);
+                    weight*=frame.Weight(step);
                 total+=weight;
                 if (random.NextDouble()*total<weight) choice=scene;
             }
-            // At least 13 eligible stories even at night, at most 10 excluded.
+            // At least 19 eligible at every hour, at most 4+6+6 excluded.
             Remember(recent,choice.Name,4);
             lastStep=choice.Steps[choice.Steps.Length-1];
             return choice;

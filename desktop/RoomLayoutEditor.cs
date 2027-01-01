@@ -7,6 +7,7 @@ namespace XiaobaDesktop
 {
     internal sealed partial class CompanionWindow
     {
+        private static readonly string[] EnglishVerbs={"Read","Nap","Water","Watch fish","Look up","Rest","Drink tea"};
         private Furnishing selectedItem;
         private bool tryingPiece;
 
@@ -17,7 +18,6 @@ namespace XiaobaDesktop
                 var item=(Furnishing)i;
                 var title=RoomBounds.Names[i];
                 var b=ChoiceButton(title,"选择"+title);
-                b.ToolTip="拖动"+title+"或使用方向键微调，按住 Shift 加快";
                 b.Click+=delegate { PickPiece(item); };
                 Part<Panel>("FurniturePicker").Children.Add(b);
             }
@@ -123,19 +123,27 @@ namespace XiaobaDesktop
 
         private string LayoutNote()
         {
-            return RoomBounds.Crowded(previewDesign,selectedItem) ? "家具重叠了。点物件名可以单独移开。" :
-                "直接拖动家具，绿圈是小巴的落脚点。";
+            return RoomBounds.Crowded(previewDesign,selectedItem) ? L("家具重叠了。点物件名可以单独移开。","Items overlap. Pick one by name to move it.") :
+                L("直接拖动家具，绿圈是小巴的落脚点。","Drag furniture. Green circles show where Xiaoba stands.");
         }
 
         private void RefreshLayoutEditor()
         {
             var items=Part<Panel>("FurniturePicker").Children;
-            for (int i=0;i<items.Count;i++) MarkChoice((Button)items[i],(int)selectedItem==i);
+            for (int i=0;i<items.Count;i++)
+            {
+                var b=(Button)items[i];
+                string title=PanelTheme.PlaceName(i);
+                b.Content=title;
+                System.Windows.Automation.AutomationProperties.SetName(b,L("选择"+title,"Select "+title));
+                b.ToolTip=L("拖动"+title+"或使用方向键微调，按住 Shift 加快","Drag or use the arrow keys. Hold Shift to move faster.");
+                MarkChoice(b,(int)selectedItem==i);
+            }
             int row=selectedItem==Furnishing.Desk ? 0 : selectedItem==Furnishing.Tank ? 1 :
                 selectedItem==Furnishing.Lamp ? 2 : selectedItem==Furnishing.Rug ? 3 : -1;
             for (int i=0;i<4;i++) ShowPart("StyleRow"+i,i==row);
             ShowPart("PlaceTip",row<0);
-            Part<Button>("TryPiece").Content="试互动  ·  "+RoomBounds.Verbs[(int)selectedItem];
+            Part<Button>("TryPiece").Content=L("试互动  ·  "+RoomBounds.Verbs[(int)selectedItem],"Try  ·  "+EnglishVerbs[(int)selectedItem]);
             Part<Button>("PieceReset").IsEnabled=previewDesign.Offsets[selectedItem]!=default(Vector);
             Part<Button>("LayoutReset").IsEnabled=!previewDesign.Offsets.IsEmpty;
         }

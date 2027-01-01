@@ -13,10 +13,7 @@ internal static class PetLifeChecks
         string[] scenes = { "stretch", "groom", "rain", "catch", "write", "study", "tea", "invite", "pat" };
         var pet = new PetActivity();
         RenderOptions.SetBitmapScalingMode(pet, BitmapScalingMode.HighQuality);
-        var rest = new DrawingVisual();
-        RenderOptions.SetBitmapScalingMode(rest, BitmapScalingMode.HighQuality);
-        using (var dc = rest.RenderOpen()) dc.DrawImage(idle.Frames[0], new Rect(0, 0, 100, 108));
-        byte[] expected = Pixels(rest);
+        byte[] expected = Pixels(MotionChecks.RestPose(idle));
         if (PetActivity.Duration("study") != 6.8) throw new Exception("Study duration changed");
         CheckBlink(pet, idle, "study", 2.8, 3.48, 4.32);
         CheckBlink(pet, idle, "write", 2.1, 2.65, 3.54);

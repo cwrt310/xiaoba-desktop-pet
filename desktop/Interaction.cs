@@ -15,6 +15,9 @@ namespace XiaobaDesktop
         internal bool AutoUpdate = true;
         internal bool Prioritize = true;
         internal bool Aware = true;
+        internal bool WatchIdle = true, WatchSystem = true;
+        internal bool Pin = true, HideWhenFloating = true, RainAudio, Chime, Reduced;
+        internal PetOptions Copy() { return (PetOptions)MemberwiseClone(); }
         internal bool ReturnBrief = true;
         internal int AwayMinutes = 5;
         internal static readonly int[] Thresholds = { 3, 5, 10, 15, 30 };
@@ -23,7 +26,7 @@ namespace XiaobaDesktop
 
         internal bool CanSpeak(DateTime local)
         {
-            return Automatic && Speech > 0 && SpeechMutedOn.Date != local.Date;
+            return Automatic && Speech > 0 && (SpeechMutedOn==DateTime.MinValue || local.Date > SpeechMutedOn.Date);
         }
 
         private static PetOptions Unreadable()
@@ -52,6 +55,13 @@ namespace XiaobaDesktop
                         options.SpeechMutedOn = DateTime.Today;
                     if (line == "autoUpdate=off") options.AutoUpdate = false;
                     if (line == "priority=off") options.Prioritize = false;
+                    if (line == "system=off") options.WatchSystem=false;
+                    if (line == "idle=off") options.WatchIdle=false;
+                    if (line == "pinned=off") options.Pin=false;
+                    if (line == "singlePet=off") options.HideWhenFloating=false;
+                    if (line == "rain=on") options.RainAudio=true;
+                    if (line == "chime=on") options.Chime=true;
+                    if (line == "reduced=on") options.Reduced=true;
                     if (line == "aware=off") options.Aware = false;
                     if (line == "returnBrief=off") options.ReturnBrief = false;
                     if (line.StartsWith("awayMinutes=", StringComparison.Ordinal) &&
@@ -63,6 +73,7 @@ namespace XiaobaDesktop
             catch (DirectoryNotFoundException) { return options; }
             catch (IOException) { return Unreadable(); }
             catch (UnauthorizedAccessException) { return Unreadable(); }
+            if (!options.WatchSystem && !options.WatchIdle) options.Aware=false;
             return options;
         }
 
@@ -74,6 +85,10 @@ namespace XiaobaDesktop
                 (SpeechMutedOn == DateTime.MinValue ? "" : "\nspeechMutedOn=" + SpeechMutedOn.ToString(MuteDate, CultureInfo.InvariantCulture)) +
                 "\nautoUpdate=" + (AutoUpdate ? "on" : "off") +
                 "\naware=" + (Aware ? "on" : "off") + "\nreturnBrief=" + (ReturnBrief ? "on" : "off") +
+                "\nsystem=" + (WatchSystem ? "on" : "off") + "\nidle=" + (WatchIdle ? "on" : "off") +
+                "\npinned=" + (Pin ? "on" : "off") + "\nsinglePet=" + (HideWhenFloating ? "on" : "off") +
+                "\nrain=" + (RainAudio ? "on" : "off") + "\nchime=" + (Chime ? "on" : "off") +
+                "\nreduced=" + (Reduced ? "on" : "off") +
                 "\nawayMinutes=" + AwayMinutes.ToString(CultureInfo.InvariantCulture);
             Messages.WriteSetting(SettingsFile, text);
         }

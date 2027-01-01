@@ -70,12 +70,116 @@ internal static class RoomBondChecks
             throw new InvalidOperationException("Night "+m.Action);
     }
 
+    private static void ThirtyDays(DateTime now)
+    {
+        var keys=new[]{"focus","pat","catch"};
+        var matrix=new int[3,3];
+        for (int i=0;i<3;i++)
+        {
+            var bond=new RoomBond(new Random(727));
+            Check(bond.Clear(),"simulated month "+i);
+            double early=0;
+            for (int day=0;day<30;day++)
+            {
+                var date=now.AddDays(day-30);
+                for (int click=0;click<4;click++) bond.Mind.Event(keys[i],date.AddSeconds(click));
+                if (day==1) early=bond.Nature.Bias((Trait)i);
+                if (day%5==4) bond.Mind.Event(keys[(i+1)%3],date.AddMinutes(2));
+                bond=new RoomBond(new Random(727));
+            }
+            Check(early>1 && early<1.5 && bond.Nature.Bias((Trait)i)>early &&
+                bond.Nature.Strongest==(Trait)i && bond.Nature.Days((Trait)i)==30 &&
+                bond.Nature.Days((Trait)((i+1)%3))==6,"steady growth without click farming "+i);
+            var stories=new DesktopStories(bond,new Random(810));
+            for (int j=0;j<1500;j++)
+                matrix[i,(int)stories.Choose(now,false).Trait]++;
+            Console.WriteLine("Month "+(Trait)i+" desktop "+matrix[i,0]+"/"+matrix[i,1]+"/"+matrix[i,2]);
+        }
+        for (int i=0;i<3;i++)
+            Check(matrix[i,i]>1.2*Math.Max(matrix[(i+1)%3,i],matrix[(i+2)%3,i]),
+                "same desktop seed distinguishes "+(Trait)i);
+
+        var mixed=new RoomBond(new Random(707));
+        Check(mixed.Clear(),"mixed interests");
+        for (int day=0;day<30;day++)
+        {
+            var date=now.AddDays(day-30);
+            mixed.Mind.Event("focus",date.ToUniversalTime());
+            mixed.Mind.Event("pat",date.AddMinutes(2));
+            if (day%3==0) mixed.Mind.Event("star",date.AddMinutes(3));
+        }
+        var draws=new int[3];
+        for (int i=0;i<1200;i++) draws[(int)mixed.Mind.Preference(now).Value]++;
+        Check(mixed.Nature.Strongest==null && draws.Min()>0 && draws[0]>draws[2]*2 && draws[1]>draws[2]*2,
+            "a tie keeps all learned interests, no false diary leader or silent plans");
+        Console.WriteLine("Mixed month choices "+String.Join("/",draws));
+        Check(mixed.Habits.SetEnabled(false) && !mixed.Mind.Preference(now).HasValue &&
+            mixed.Mind.At(now).Bias(Trait.Study)==1 && mixed.Mind.Mood(now)==null,"paused decisions are neutral");
+        Check(mixed.Habits.SetEnabled(true) && mixed.Clear(),"clear simulation month");
+    }
+
+    private static void Events(DateTime now)
+    {
+        var bond=new RoomBond(new Random(701));
+        var mind=bond.Mind;
+        foreach (string action in new[]{"catch","tea","study","write","star","pat"}) mind.Finished(action,now);
+        Check(!bond.Nature.HasData && mind.Pending(now)==null,"animation alone cannot train or invent an event");
+        mind.Event("pat",now);
+        Check(mind.At(now).Mood==Feeling.Bashful && mind.At(now).Weight("tea")>mind.At(now).Weight("invite") &&
+            mind.Pending(now.AddMinutes(10))==null && mind.Pending(now.AddSeconds(-1))==null,
+            "real interaction affects the shared mood for a bounded time");
+        mind.Event("star",now.AddSeconds(2));
+        var reply=bond.Personality.Next(now.AddSeconds(3),"idle",false,1);
+        Check(reply!=null && reply.Line.Contains("星星") && !reply.FreeChoice &&
+            mind.Pending(now.AddSeconds(4))==null && !mind.Answer("star",now.AddSeconds(5)),
+            "a room reply consumes the desktop cue without training a favorite");
+        mind.Event("catch",now.AddMinutes(1));
+        var stories=new DesktopStories(bond,new Random(71));
+        var next=Enumerable.Range(0,200).Select(i=>stories.Choose(now.AddMinutes(2),true)).First(s=>s.Cue=="catch");
+        Check(mind.Pending(now.AddMinutes(2))=="catch" && stories.MarkSpoken(next,now.AddMinutes(2)) &&
+            !stories.MarkSpoken(next,now.AddMinutes(2)) && mind.Pending(now.AddMinutes(2))==null,
+            "desktop consumes the same event only at delivery");
+        Check(bond.Clear(),"reset before real catches");
+
+        var scene=new RoomScene(Animation.Load(),a=>{});
+        int scored=0,missed=0;
+        scene.VolleyResult=key=>{
+            if (key=="star") scored++;
+            if (key=="miss") missed++;
+            mind.Event(key,now);
+        };
+        scene.Configure(14,0,0,false,false);
+        scene.Act("play");
+        scene.Advance(4);
+        Check(missed==1 && scored==0 && !bond.Nature.HasData && mind.Pending(now)=="miss",
+            "a miss is real, without invented success or lost progress");
+        scene.TapStar();
+        scene.Advance(2.8);
+        Check(scored==0 && missed==1 && scene.Game.Catchable,"ground pickup gives no exploration credit");
+        scene.TapStar(); scene.ReturnStar();
+        Check(scored==1 && bond.Nature.Days(Trait.Explore)==1 && bond.Feelings.At(now)==Feeling.Thrilled,
+            "one airborne return reaches the mind immediately, even without a HUD refresh");
+        scene.Advance(2.8);
+        Check(scene.PickStar(scene.Game.Star),"catch before losing capture");
+        scene.Game.Drop();
+        scene.TapStar();
+        Check(scored==1 && missed==1 && scene.Game.Streak==1 && !scene.Game.Scored,
+            "losing capture is neither a second catch nor a miss");
+        scene.Advance(8);
+        Check(missed==2 && mind.Pending(now)=="miss" && bond.Feelings.At(now)==Feeling.Calm &&
+            bond.Nature.Days(Trait.Explore)==1,"a later miss settles the mood and preserves growth");
+        scene.EndGame();
+        Check(scene.Score.Reset() && bond.Clear(),"reset the private event fixture");
+    }
+
     internal static void Run(string output)
     {
         Check(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
             !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated profile");
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var now=DateTime.Today.AddHours(14);
+        ThirtyDays(now);
+        Events(now);
         CompareChoices(now);
         var bond=new RoomBond(new Random(493));
         Check(bond.Clear(),"clear simulation");

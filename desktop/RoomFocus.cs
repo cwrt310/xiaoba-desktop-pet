@@ -128,39 +128,39 @@ namespace XiaobaDesktop
             int focus=preferences.Focus,rest=preferences.Break;
             if (timerMenu==TimerMenu.Result && offered!=null)
             {
-                caption=offered.WasBreak ? "休息结束" : (small ? "完成 " : "已专注 ")+offered.Minutes+" 分钟";
+                caption=offered.WasBreak ? L("休息结束","Break over") : L((small ? "完成 " : "已专注 ")+offered.Minutes+" 分钟",offered.Minutes+"m done");
                 if (offered.WasBreak)
                 {
-                    Choice(1,"专注 "+focus+" 分","专注"+focus+"分钟");
+                    Choice(1,L("专注 "+focus+" 分","Focus "+focus+"m"),"专注"+focus+"分钟");
                     Choice(2,null,null);
                 }
                 else
                 {
-                    Choice(1,"休息 "+rest+" 分","休息"+rest+"分钟");
-                    Choice(2,small ? "再一轮" : "再专注 "+offered.Minutes+" 分","专注"+offered.Minutes+"分钟");
+                    Choice(1,L("休息 "+rest+" 分","Rest "+rest+"m"),"休息"+rest+"分钟");
+                    Choice(2,L(small ? "再一轮" : "再专注 "+offered.Minutes+" 分","Again"),"专注"+offered.Minutes+"分钟");
                 }
             }
             else if (timerMenu==TimerMenu.ConfirmEnd)
             {
-                caption=model.Clock.IsBreak ? "提前结束休息？" : "提前结束不计入专注";
-                Choice(1,"返回","cancel");
-                Choice(2,"结束","结束计时");
+                caption=model.Clock.IsBreak ? L("提前结束休息？","End break?") : L("提前结束不计入专注","End without credit?");
+                Choice(1,L("返回","Back"),"cancel");
+                Choice(2,L("结束","End"),"结束计时");
             }
             else if (running)
             {
                 pausedRoomClock=model.Clock.Paused;
-                caption=model.Clock.IsBreak ? "休息计时" : "专注计时";
+                caption=model.Clock.IsBreak ? L("休息计时","Break") : L("专注计时","Focus");
                 string action=pausedRoomClock ? "继续" : "暂停";
-                Choice(1,action,action);
-                Choice(2,"提前结束","ask");
+                Choice(1,L(action,pausedRoomClock ? "Go" : "Pause"),action);
+                Choice(2,L("提前结束","End early"),"ask");
             }
             else
             {
-                caption=floating ? "" : "快速计时";
+                caption=floating ? "" : L("快速计时","Timer");
                 int fast=focus==15 ? 10 : 15, slow=focus==45 ? 60 : 45;
-                Choice(1,"专注 "+fast+" 分","专注"+fast+"分钟");
-                Choice(2,"专注 "+slow+" 分","专注"+slow+"分钟");
-                Choice(3,"休息 "+rest+" 分","休息"+rest+"分钟");
+                Choice(1,L("专注 "+fast+" 分","Focus "+fast+"m"),"专注"+fast+"分钟");
+                Choice(2,L("专注 "+slow+" 分","Focus "+slow+"m"),"专注"+slow+"分钟");
+                Choice(3,L("休息 "+rest+" 分","Rest "+rest+"m"),"休息"+rest+"分钟");
             }
             Label("RoomPromptText",caption);
             ShowPart("RoomPromptText",caption.Length>0);
@@ -178,13 +178,13 @@ namespace XiaobaDesktop
             bool ready=!model.Finishing && !c.Unavailable && (!c.Active || c.RemainingSeconds(utc)>0);
             var timer=Part<Button>(floating ? "FloatClock" : "RoomClock");
             timer.IsEnabled=Part<Button>(floating ? "FloatTimes" : "RoomTimes").IsEnabled=ready;
-            string state=!c.Active ? "▶ 专注" : c.Paused ? "▶ 继续" : c.IsBreak ? "Ⅱ 休息" : "Ⅱ 专注";
-            string text=c.Unavailable ? "计时不可用" : !ready ? "正在结算" :
+            string state=!c.Active ? L("▶ 专注","▶ Focus") : c.Paused ? L("▶ 继续","▶ Go") : c.IsBreak ? L("Ⅱ 休息","Ⅱ Rest") : L("Ⅱ 专注","Ⅱ Focus");
+            string text=c.Unavailable ? L("计时不可用","Unavailable") : !ready ? L("正在结算","Finishing") :
                 state+"  "+Time(c.Active ? c.RemainingSeconds(utc) : preferences.Focus*60);
             if (!Object.Equals(timer.Content,text))
             {
                 timer.Content=text;
-                timer.ToolTip=!ready ? text : !c.Active ? "开始一轮专注" : c.Paused ? "继续计时" : "暂停计时";
+                timer.ToolTip=!ready ? text : !c.Active ? L("开始一轮专注","Start focus") : c.Paused ? L("继续计时","Resume timer") : L("暂停计时","Pause timer");
                 AutomationProperties.SetName(timer,(string)timer.ToolTip);
             }
             ShowPart("RoomTimerTrack",c.Active);

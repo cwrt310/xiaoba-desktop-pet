@@ -47,9 +47,12 @@ namespace XiaobaDesktop
         private double releaseDirection;
         private double time;
         private ImageSource pose;
+        private Animation costume;
+        internal int WatchDirection { get; set; }
         private static readonly Brush Ink = Brushes.MidnightBlue;
         private static readonly Pen Ripple = new Pen(Brushes.LightSkyBlue, 1);
-        private static readonly Pen Pole = new Pen(Brushes.SaddleBrown, 1.8);
+        private static readonly Pen Pole = new Pen(Brushes.SaddleBrown, 2.2);
+        private static readonly Pen Cane = new Pen(Brushes.BurlyWood, .9);
         private static readonly Pen Line = new Pen(Brushes.SlateGray, .85);
         private static readonly Pen SleepInk = new Pen(Brushes.CornflowerBlue, 1.8);
         private static readonly Geometry SleepMark = Geometry.Parse("M 0,0 H 6 L 0,6 H 6");
@@ -133,6 +136,8 @@ namespace XiaobaDesktop
         {
             if (name != "fishing" || seconds == 0) caughtAt = null;
             scene = name;
+            costume = idle;
+            cloth = Clothes[idle.Outfit == null ? 0 : idle.Outfit.Id];
             releaseDirection = direction;
             asleep = name == "nap";
             time = seconds;
@@ -148,7 +153,7 @@ namespace XiaobaDesktop
             else if (name == "stretch") ms = Blink(1.69, 3.74, end);
             else if (name == "rugrest") ms = Blink(2.16, 5.04, end);
             else if (name == "groom") ms = Blink(1.83, 1.98, end);
-            else if (name == "rain" || name == "catch" || RoomVisits.IsVisit(name))
+            else if (name == "rain" || name == "catch" || name == "fishing" || RoomVisits.IsVisit(name))
                 ms = Math.Min(1, Math.Max(0, seconds / Duration(name))) * end;
             pose = idle.Frames[Math.Max(0, (int)(ms / idle.Interval)) % idle.Frames.Length];
             InvalidateVisual();
@@ -218,10 +223,11 @@ namespace XiaobaDesktop
             double sample = time * 6.8 / FishingSeconds;
             double amount = Ease(sample / .65) * Ease((6.8 - sample) / .72);
             double lift = Ease((sample - 3.65) / .55) * Ease((5.9 - sample) / .85);
-            double tilt = -3.0 + 6 * lift;
-            dc.PushTransform(new RotateTransform(tilt * amount, 50, 99));
-            dc.DrawImage(pose, new Rect(0, 0, 100, 108));
+            double tilt = DesktopPreferences.ReduceMotion ? 0 : -2.2 + 4.7 * lift;
+            dc.PushTransform(new RotateTransform(tilt * amount, 50, 102));
+            TurnHead(dc,HeadPose((-2.5 + lift*5) * amount,1.2 * amount),10,amount);
             dc.PushOpacity(amount);
+            Dress(dc);
             DrawFishing(dc, sample, lift);
             dc.Pop();
             dc.Pop();
@@ -253,6 +259,40 @@ namespace XiaobaDesktop
             dc.PushTransform(new MatrixTransform(head));
             dc.DrawImage(pose, body);
             dc.Pop(); dc.Pop();
+        }
+
+        // Use the same registered neck and coat beneath every direction.
+        // Only the upper layer changes when looking at a fish or float.
+        private void TurnHead(DrawingContext dc, Matrix head, int direction, double amount)
+        {
+            if (costume.Directions == null || amount <= 0 || DesktopPreferences.ReduceMotion)
+            {
+                LookDown(dc, head);
+                return;
+            }
+            double progress = Math.Min(4, 4 * amount);
+            int level = (int)progress;
+            Rect body = new Rect(0, 0, 100, 108);
+            dc.PushClip(BodyClip);
+            dc.DrawImage(pose, body);
+            dc.Pop();
+            dc.PushOpacityMask(ShoulderFade);
+            dc.PushTransform(new MatrixTransform(head));
+            dc.DrawImage(HeadFrame(direction, level), body);
+            if (progress > level)
+            {
+                dc.PushOpacity(progress - level);
+                dc.DrawImage(HeadFrame(direction, level + 1), body);
+                dc.Pop();
+            }
+            dc.Pop(); dc.Pop();
+        }
+
+        private ImageSource HeadFrame(int direction, int level)
+        {
+            if (level == 0) return pose;
+            var face = costume.Directions.Look(direction, level);
+            return costume.Outfit == null ? face : costume.Outfit.Dressed(face);
         }
 
         // The gaze, wrist, nib and revealed ink use the same pen clock.
@@ -290,12 +330,13 @@ namespace XiaobaDesktop
             if (show == 0) return;
 
             dc.PushOpacity(show);
+            Dress(dc);
             // The right hand follows the fore-edge all the way over the spine.
             double spread = Math.Cos(Math.PI * close);
             double arc = Math.Sin(Math.PI * close);
             Point hand = new Point(50 + 19.5 * spread, 61 - 5 * arc);
             Vector offset = new Vector(10 * close, 6 * (1 - show) + 2 * close);
-            Arm(dc, 1, hand + offset + new Vector(2, 1), -155, false);
+            Arm(dc, 1, hand + offset + new Vector(2, 1), -155, false, true);
             dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
             // One pass for the open book. Split the pages only during the fold.
             if (close>0) dc.PushClip(BookLeft);
@@ -336,7 +377,7 @@ namespace XiaobaDesktop
                 if (close>0) dc.Pop();
             }
             dc.DrawLine(Fold, new Point(50, 56), new Point(50, 71));
-            dc.DrawEllipse(Brushes.SeaShell, HandEdge, hand, 2.5, 3.1);
+            Grip(dc,hand);
 
             // The tip follows the same curve as the ink. Lift clear of the page
             // on the return stroke and pause briefly to read the finished line.
@@ -345,14 +386,14 @@ namespace XiaobaDesktop
             var tilt = new RotateTransform(-41 - 12 * line.Raise - 3 * Math.Sin(16 * (line.First + line.Second)));
             Point wrist = tilt.Transform(new Point(-3.7, -7));
             dc.Pop();
-            Arm(dc, -1, new Point(x + wrist.X, yTip + wrist.Y) + offset, -158, false);
+            Arm(dc, -1, new Point(x + wrist.X, yTip + wrist.Y) + offset, -158, false, true);
             dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
             dc.PushTransform(new TranslateTransform(x, yTip));
             dc.PushTransform(tilt);
             dc.DrawGeometry(Brushes.Wheat, Outline, Pencil);
             dc.DrawRectangle(Brushes.Orange, null, new Rect(-1.15, -16, 2.3, 12));
             dc.DrawRectangle(Brushes.LightCoral, null, new Rect(-1.15, -18.5, 2.3, 2.6));
-            dc.DrawEllipse(Brushes.SeaShell, HandEdge, new Point(-1.2, -7), 2.3, 2.8);
+            Grip(dc,new Point(-1.2, -7));
             dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
         }
 
@@ -421,17 +462,53 @@ namespace XiaobaDesktop
             dc.Pop(); dc.Pop();
         }
 
+        internal static void Grip(DrawingContext dc, Point at)
+        {
+            dc.DrawEllipse(Skin, HandEdge, at, 2.65, 3.05);
+            dc.DrawLine(HandEdge, at + new Vector(-2.2,-.9), at + new Vector(-.2,-.5));
+            dc.DrawLine(HandEdge, at + new Vector(-2.2,.55), at + new Vector(-.2,.95));
+        }
+
+        // The lake draws the rod and both grips in its own world coordinates.
+        // Here the sleeves meet those same points behind the rod.
+        internal void DrawLakePose(DrawingContext dc,Animation idle,int index,double hold,
+            Point rear,Point fore,double cast)
+        {
+            costume=idle;
+            pose=idle.Frames[index];
+            cloth=Clothes[idle.Outfit==null ? 0 : idle.Outfit.Id];
+            TurnHead(dc,Matrix.Identity,5,hold*(.45+.55*cast));
+            if (hold<=0) return;
+            dc.PushOpacity(hold);
+            Dress(dc);
+            Arm(dc,-1,rear+new Vector(-2,0),-155,false,true);
+            Arm(dc,1,fore+new Vector(0,1),-155,false,true);
+            dc.Pop();
+        }
+
         private void DrawFishing(DrawingContext dc, double sample, double lift)
         {
             double nibble = Math.Max(0, 1 - Math.Abs(sample - 2.98) / .65);
             double dip = nibble * 4 * (1 - Math.Cos((sample - 2.33) * 11));
-            var rotate = new RotateTransform(29 * lift, 44, 59);
+            double play = DesktopPreferences.ReduceMotion ? 0 : .7 * Math.Sin(sample * 3.5) + nibble * .24 * dip;
+            var rotate = new RotateTransform(29 * lift + play, 44, 59);
             Point tip = rotate.Transform(new Point(9, 39));
             Point floatAt = new Point(10 + 3 * lift + Math.Sin(sample * 2) * 1.4, 84 + dip - 27 * lift);
+            Point near = rotate.Transform(new Point(35.5,51.6));
+            Point far = rotate.Transform(new Point(46,61));
+            Arm(dc, -1, near + new Vector(-1,2), -150, false, true);
+            Arm(dc, 1, far + new Vector(2,0), -150, false, true);
             dc.DrawEllipse(null, Ripple, new Point(12, 88), 6 + nibble * 3, 1.6);
             dc.PushTransform(rotate);
             dc.DrawGeometry(null, Pole, Rod);
+            dc.DrawGeometry(null, Cane, Rod);
+            dc.DrawLine(Pole,new Point(43.6,58.5),new Point(51,66));
+            dc.DrawEllipse(Porcelain,Seam,new Point(39.4,59),2.9,2.9);
+            dc.DrawEllipse(Brushes.White,Seam,new Point(39.4,59),1.3,1.3);
+            dc.DrawEllipse(Brushes.White,Seam,new Point(9,39),1.3,1.3);
             dc.Pop();
+            Grip(dc,near);
+            Grip(dc,far);
             dc.DrawLine(Line, tip, floatAt);
             dc.DrawEllipse(Brushes.Coral, null, floatAt, 2, 3);
             dc.DrawEllipse(Brushes.WhiteSmoke, null, new Point(floatAt.X, floatAt.Y + 1), 1.8, 1.4);

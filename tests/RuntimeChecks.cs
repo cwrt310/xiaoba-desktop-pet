@@ -35,7 +35,9 @@ internal static class RuntimeChecks
                 File.WriteAllText(done+".done", "done");
                 return 0;
             }
-            if (args[0] == "mail") CheckMail();
+            if (args[0].StartsWith("pet-window-")) PetWindow.TestHost(args[0].Substring(11));
+            else if (args[0] == "connections") ConnectionChecks.Run();
+            else if (args[0] == "mail") CheckMail();
             else if (args[0] == "inbox") CheckInbox();
             else if (args[0] == "triage") CheckTriage(args.Length == 2 ? args[1] : null);
             else if (args[0] == "replies") ReplyChecks.Run();
@@ -70,7 +72,6 @@ internal static class RuntimeChecks
             else if (args[0] == "room-star-score") RoomStarScoreChecks.Run();
             else if (args[0] == "room-volley") CheckRoomVolley(args.Length == 2 ? args[1] : null);
             else if (args[0] == "assistant") AssistantChecks.Run(args.Length==2 ? args[1] : null);
-            else if (args[0] == "assistant-model") AssistantModelChecks.Run();
             else if (args[0] == "build-notice") BuildNoticeChecks.Run();
             else if (args[0] == "today-brief") TodayBriefChecks.Run();
             else if (args[0] == "room-focus") CheckRoomFocus(args.Length == 2 ? args[1] : null);

@@ -14,6 +14,9 @@ namespace XiaobaDesktop
         internal double Angle { get; private set; }
         internal int Streak { get; private set; }
         internal int Last { get; private set; }
+        // Streak can survive lost pointer capture. Only an airborne catch
+        // earns credit, even at the score cap or upon resuming from the floor.
+        internal bool Scored { get; private set; }
         internal bool Catchable { get { return Phase==Step.Waiting || (Phase==Step.Flying && age>=.22); } }
         internal bool Moving { get { return Phase==Step.Flying || Phase==Step.Returning; } }
         internal double Distance { get { return PetX-startX; } }
@@ -84,6 +87,7 @@ namespace XiaobaDesktop
         {
             if (!Hit(point)) return false;
             inTime=Phase==Step.Flying;
+            Scored=false;
             Phase=Step.Held;
             age=0;
             return true;
@@ -108,7 +112,8 @@ namespace XiaobaDesktop
         internal bool Throw(bool aimed)
         {
             if (Phase!=Step.Held) return false;
-            if (inTime)
+            Scored=inTime;
+            if (Scored)
             {
                 Streak=Math.Min(999,Streak+1);
                 if (assists>0) assists--;
@@ -161,6 +166,7 @@ namespace XiaobaDesktop
                 age=0;
                 if (Phase==Step.Flying)
                 {
+                    Scored=false;
                     Last=Streak;
                     Streak=0;
                     assists=Math.Min(2,assists+1);

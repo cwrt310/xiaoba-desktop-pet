@@ -236,12 +236,18 @@ namespace XiaobaDesktop
             return Enabled && (!data.Surprise.HasValue || now.Date > data.Surprise.Value);
         }
 
-        internal bool TryRecall(DateTime now)
+        internal bool TryRecall(DateTime now,Func<bool> deliver=null)
         {
             if (!CanRecall(now)) return false;
+            var before = data;
             var next = data.Copy();
             next.Recall = now.Date;
-            return Commit(next, now);
+            if (!Commit(next, now)) return false;
+            if (deliver==null || deliver()) return true;
+            // A second file (speech cooldown or page marker) may be locked.
+            // Give back the unused allowance via the normal snapshot guard.
+            Commit(before);
+            return false;
         }
 
         internal bool TrySurprise(DateTime now)

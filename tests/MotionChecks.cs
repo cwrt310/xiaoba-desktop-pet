@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using XiaobaDesktop;
@@ -30,6 +31,49 @@ internal static class MotionChecks
         foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 }) CheckJump(motions["jumping"], scale);
         CheckGait(motions["running-left"]);
         CheckGait(motions["running-right"]);
+        if (idle.Frames[0].PixelWidth == 192) CheckGaze(motions);
+    }
+
+    // At native resolution WPF uses a different downsampling path for a
+    // FrameworkElement than for a bare DrawingVisual. Match the real stage.
+    internal static Image RestPose(Animation idle)
+    {
+        var rest = new Image { Source = idle.Frames[0], Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapScalingMode(rest, BitmapScalingMode.HighQuality);
+        rest.Measure(new Size(100, 108));
+        rest.Arrange(new Rect(0, 0, 100, 108));
+        rest.UpdateLayout();
+        return rest;
+    }
+
+    private static void CheckGaze(Dictionary<string, Animation> motions)
+    {
+        foreach (var pair in motions)
+            foreach (var frame in pair.Value.Frames)
+                Check(frame.PixelWidth == 192 && frame.PixelHeight == 208, pair.Key + " native resolution");
+        var looks = motions["gaze"];
+        Check(looks.Frames.Length == 16 && new HashSet<BitmapSource>(looks.Frames).Count == 16, "direction cells");
+        var idle = motions["idle"].Frames[0];
+        var gaze = new PetGaze();
+        var center = new Point(50, 40);
+        Check(gaze.Follow(motions, idle, center, 0) == idle, "pointer at eyes");
+        Check(gaze.Follow(motions, idle, new Point(50, 540), 50) == idle, "far pointer");
+        for (int i = 0; i < 16; ++i)
+        {
+            double a = i * Math.PI / 8;
+            var p = center + new Vector(90 * Math.Sin(a), -90 * Math.Cos(a));
+            gaze.Reset();
+            for (int n = 1; n <= 4; n++)
+                Check(gaze.Follow(motions, idle, p, n * 60) == looks.Look(i, n), "radial turn " + i);
+            Check(gaze.Follow(motions, idle, p, 300) == looks.Frames[i], "clockwise gaze " + i);
+        }
+        Point north = new Point(50, -50);
+        Check(gaze.Follow(motions, idle, north, 360) == looks.Look(15, 4, true), "north wrap");
+        Check(gaze.Follow(motions, idle, north, 420) == looks.Frames[0], "north arrival");
+        Check(gaze.Follow(motions, idle, new Point(69, -49), 480) == looks.Frames[0], "sector jitter");
+        BitmapSource settled = null;
+        for (int n = 0; n < 4; n++) settled = gaze.Follow(motions, idle, new Point(69, -49), 2600 + 60 * n);
+        Check(settled == idle, "gaze releases a stationary pointer");
     }
 
     private static double FrameChange(BitmapSource frame, int stride, ref byte[] previous, ref byte[] current)
@@ -156,6 +200,9 @@ internal static class MotionChecks
             Check(frame.Format == PixelFormats.Pbgra32, "gait requires premultiplied pixels");
             double delta = FrameChange(frame, stride, ref previous, ref current);
             Check(delta > 0 && delta < 8, "repeated or abrupt gait frame " + i);
+            if (frame.PixelWidth == 192)
+                for (int j = previous.Length - stride + 3; j < previous.Length; j += 4)
+                    Check(previous[j] == 0, "boot clipped at floor " + i);
         }
     }
 }

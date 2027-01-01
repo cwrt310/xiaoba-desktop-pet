@@ -13,16 +13,17 @@ namespace XiaobaDesktop
         internal readonly Sketchbook Pages=new Sketchbook();
         internal readonly RoomFeelings Feelings;
         internal readonly RoomPersonality Personality;
+        internal readonly XiaobaMind Mind;
         private readonly Random random;
         internal int Generation { get; private set; }
-        private string lastSuggestion;
         private int desktopTurns;
 
         internal RoomBond(Random source=null)
         {
             random=source ?? new Random();
-            Personality=new RoomPersonality(Habits,Nature,random);
             Feelings=new RoomFeelings(this,random);
+            Mind=new XiaobaMind(this,random);
+            Personality=new RoomPersonality(this,random);
             desktopTurns=random.Next(4,9);
         }
 
@@ -34,10 +35,11 @@ namespace XiaobaDesktop
         internal void Interact(string key)
         {
             if (!Habits.Enabled) return;
-            int i=Array.IndexOf(RoomBounds.Actions,key=="water" ? "tend" : key);
-            if (i>=0) Habits.Use((Furnishing)i,DateTime.Now);
-            if (key=="pat" || key=="tea") Experience(Trait.Close);
-            if (key=="study") Experience(Trait.Study);
+            DateTime local=DateTime.Now;
+            string action=key=="water" ? "tend" : key;
+            int i=Array.IndexOf(RoomBounds.Actions,action);
+            if (i>=0) Habits.Use((Furnishing)i,local);
+            Mind.Event(action,local);
         }
 
         internal void ResetSession()
@@ -45,7 +47,7 @@ namespace XiaobaDesktop
             Generation++;
             Personality.Reset();
             Feelings.Reset();
-            lastSuggestion=null;
+            Mind.Reset();
             desktopTurns=random.Next(4,9);
         }
 
@@ -54,30 +56,20 @@ namespace XiaobaDesktop
             ResetSession();
             bool habits=Habits.Clear();
             bool sketches=Pages.Clear();
-            return Nature.Clear() && sketches && habits;
+            bool rhythm=Mind.Rhythm.Clear();
+            return Nature.Clear() && sketches && habits && rhythm;
         }
 
         internal bool DesktopButterfly(DateTime now)
         {
-            if (now.Hour<6 || now.Hour>=19 || !Habits.CanSurprise(now) || --desktopTurns>0) return false;
+            if (!MindFrame.Day(now.Hour) || !Habits.CanSurprise(now) || --desktopTurns>0) return false;
             desktopTurns=random.Next(4,9);
             return Habits.TrySurprise(now);
         }
 
         internal string DesktopChoice(string candidate,int hour)
         {
-            if (!Habits.Enabled) return candidate;
-            var trait=Nature.Strongest;
-            if (trait.HasValue && random.NextDouble()<(Nature.Bias(trait.Value)-1)*.34)
-            {
-                bool night=hour<6 || hour>=19;
-                bool alternate=random.Next(2)==0;
-                string suggestion=trait==Trait.Study ? (alternate ? "study" : "write") :
-                    trait==Trait.Close ? (alternate && !night ? "invite" : "tea") :
-                    (alternate && !night ? "fishing" : "stretch");
-                if (suggestion!=lastSuggestion) candidate=suggestion;
-            }
-            return lastSuggestion=candidate;
+            return Mind.DesktopAction(DateTime.Today.AddHours(hour),candidate,null);
         }
     }
 
@@ -109,6 +101,7 @@ namespace XiaobaDesktop
         private void ConnectBond()
         {
             ConnectSketches();
+            interior.VolleyResult=action=>bond.Mind.Event(action,DateTime.Now);
             interior.Closeness=()=>bond.Habits.Enabled ? bond.Nature.Bias(Trait.Close) : 1;
             interior.PickMoment=last=>CanAct() && timerMenu==TimerMenu.None && !roomStyle.Unavailable
                 ? bond.Personality.Next(DateTime.Now,last,roomStyle.Saved.Rain,interior.ActualStage,bond.Feelings) : null;
@@ -206,17 +199,20 @@ namespace XiaobaDesktop
             var now=DateTime.Now;
             var favorite=h.Favorite(now);
             var trait=n.Strongest;
+            bool mixed=!trait.HasValue && n.ActiveDays>=2 && !n.Unavailable;
+            string interests=String.Join("、",new[]{"一起读书","靠近你","找点新鲜事"}.Where((text,i)=>n.Days((Trait)i)>0));
             RefreshSketchbook();
             bool error=h.Unavailable || n.Unavailable || h.SaveFailed || n.SaveFailed || memoryError ||
-                bond.Pages.Unavailable || bond.Pages.SaveFailed;
-            Label("BondTitle",PetName+"的心事");
-            Label("BondState",h.Unavailable ? "暂不可用" : !h.Enabled ? "记忆已暂停" :
-                trait==Trait.Study ? "安静陪读" : trait==Trait.Close ? "喜欢亲近" :
-                trait==Trait.Explore ? "爱探索" : "慢慢熟悉");
+                bond.Pages.Unavailable || bond.Pages.SaveFailed || bond.Mind.Rhythm.Unavailable || bond.Mind.Rhythm.SaveFailed;
+            Label("BondTitle",L(PetName+"的心事",PetName+" · Personality"));
+            Label("BondState",h.Unavailable ? L("暂不可用","Unavailable") : !h.Enabled ? L("记忆已暂停","Paused") :
+                trait==Trait.Study ? L("安静陪读","Studious") : trait==Trait.Close ? L("喜欢亲近","Affectionate") :
+                trait==Trait.Explore ? L("爱探索","Adventurous") : mixed ? L("兴趣多样","Versatile") : L("慢慢熟悉","Getting closer"));
             Label("BondVoice",!h.Enabled ? "先把这些回忆收好。等你想继续的时候，再一起写吧。" :
                 trait==Trait.Study ? "你一坐下来，我也想翻开书。各自忙一会儿，偶尔抬头看看你。" :
                 trait==Trait.Close ? "我发现，挨着你坐的那一会儿，连茶都好像更香一点。" :
                 trait==Trait.Explore ? "每次一起玩，我都想再发现点什么。今天去哪个角落探险呢？" :
+                mixed ? interests+"……这些我都喜欢。今天就看心情吧。" :
                 "我喜欢收集小小的星光。以后我们会一起养成什么习惯呢？");
             ShowPart("BondLike",favorite.HasValue);
             Label("BondLike",favorite.HasValue ? RoomPersonality.Preference(favorite.Value) : "");
@@ -228,19 +224,21 @@ namespace XiaobaDesktop
                 h.Latest!=null ? RoomPersonality.Recall(h.Latest,now,null) : null;
             ShowPart("BondVisit",revisit!=null);
             Part<Button>("BondVisit").Content=favorite.HasValue ?
-                "去"+RoomBounds.Names[(int)favorite.Value]+"旁" : "回去看看";
+                L("去"+RoomBounds.Names[(int)favorite.Value]+"旁","Visit "+PanelTheme.PlaceName((int)favorite.Value)) : L("回去看看","Revisit");
             Part<Button>("BondVisit").IsEnabled=Part<Button>("BondFlutter").IsEnabled=!model.Clock.Active;
-            Label("BondDays","一起读书或专注 "+n.Days(Trait.Study)+" 天    ·    亲近 "+n.Days(Trait.Close)+
-                " 天    ·    探索 "+n.Days(Trait.Explore)+" 天");
+            Label("BondDays",L("相处 "+n.ActiveDays+" 天    ·    读书或专注 "+n.Days(Trait.Study)+" 天    ·    亲近 "+n.Days(Trait.Close)+
+                " 天    ·    探索 "+n.Days(Trait.Explore)+" 天",n.ActiveDays+" active days  ·  Study "+n.Days(Trait.Study)+
+                "  ·  Closeness "+n.Days(Trait.Close)+"  ·  Exploration "+n.Days(Trait.Explore)));
             var places=Enumerable.Range(0,RoomBounds.Count).Where(i=>h.Visits((Furnishing)i,now)+h.Count((Furnishing)i,now)>0)
-                .Select(i=>RoomBounds.Names[i]+" "+h.Visits((Furnishing)i,now)+"/"+h.Count((Furnishing)i,now)).ToArray();
-            Label("BondPlaces",places.Length==0 ? "" : "近 7 天（她自己去 / 你带她去）  "+String.Join("   ",places)+"。每处每类每天最多记 3 次，10 秒内连点合并。");
+                .Select(i=>PanelTheme.PlaceName(i)+" "+h.Visits((Furnishing)i,now)+"/"+h.Count((Furnishing)i,now)).ToArray();
+            Label("BondPlaces",places.Length==0 ? "" : L("近 7 天（她自己去 / 你带她去）  ","Last 7 days (alone / together)  ")+String.Join("   ",places)+
+                L("。每处每类每天最多记 3 次，10 秒内连点合并。",". Up to three visits per type and place each day. Repeat taps within 10 seconds count once."));
             ShowPart("BondPlaces",places.Length>0);
-            Part<Button>("BondToggle").Content=h.Enabled ? "暂停记忆" : "继续记忆";
+            Part<Button>("BondToggle").Content=h.Enabled ? L("暂停记忆","Pause learning") : L("继续记忆","Resume learning");
             Part<Button>("BondToggle").IsEnabled=!h.Unavailable;
             ShowPart("BondManage",!confirmForget);
             ShowPart("BondDelete",confirmForget);
-            Part<Button>("BondForget").IsEnabled=h.HasData || n.HasData || bond.Pages.Count>0;
+            Part<Button>("BondForget").IsEnabled=h.HasData || n.HasData || bond.Pages.Count>0 || bond.Mind.Rhythm.HasData;
             ShowPart("BondError",error);
         }
     }

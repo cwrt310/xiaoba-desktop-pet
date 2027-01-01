@@ -45,7 +45,7 @@ namespace XiaobaDesktop
             Playing=AfterFocus=false;
         }
 
-        private static bool Night(int hour) { return hour<6 || hour>=19; }
+        private static bool Night(int hour) { return !MindFrame.Day(hour); }
 
         // Return true only when an animation owned by this plan needs stopping.
         // A cancelled idea waiting behind a notice must leave the notice alone.
@@ -53,7 +53,7 @@ namespace XiaobaDesktop
         {
             bool reset=version!=generation;
             if (reset) { generation=version; previous=null; nextPat=0; }
-            bool lively=action=="fishing" || action=="catch" || action=="invite";
+            bool lively=MindFrame.DayOnly(action);
             if (!Active || (!reset && allowed && now<expires && !(lively && Night(hour)))) return false;
             bool stop=Playing;
             Cancel();

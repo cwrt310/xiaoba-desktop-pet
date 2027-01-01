@@ -2,11 +2,11 @@
 
 **English** · [**中文**](README.zh-CN.md)
 
-**[Download the 2.0 preview · v2.0.0-preview.11 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
+**[Download the 2.0 preview · v2.0.0-preview.12 for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.12/Xiaoba-v2.0.0-preview.12-Windows-Codex.zip)** · [Preview SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.12/Xiaoba-v2.0.0-preview.12-Windows-Codex.zip.sha256) · [Visit Xiaoba’s room](#room-preview)
 
 **[Download the latest stable version for Windows (ZIP)](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [Stable release](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-Choose the **2.0 preview** for [desktop stories](#desktop-stories), the room, outfits and assistant. GitHub’s Latest label and the in-app updater track stable releases. The updater skips older versions when you’re running a preview.
+Use the **2.0 preview** for the new desktop stories, room, bilingual controls and local developer tools. The in-app updater and GitHub’s Latest button follow stable releases. They will skip older stable builds when you run a preview.
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
@@ -14,7 +14,7 @@ Pat Xiaoba on the head, take her fishing under the stars, then watch your catch 
 
 **To start, extract the entire ZIP and double-click `Windows/XiaobaDesktop.exe`.** The app uses .NET Framework 4.8. You can skip the `Codex` folder.
 
-The app’s menus, commands and [full Windows guide](desktop/README.md) are in Simplified Chinese. This page pairs the on-screen labels with English instructions. You can paste the Chinese examples directly into the app.
+Open **设置 → English** to switch the main interface and quick menu. The pet speaks Chinese. Some game prompts and the [Windows manual](desktop/README.md) are also in Chinese.
 
 [Quick start](#quick-start) · [Play with Xiaoba](#play-with-xiaoba) · [Integrations](#connect-other-apps) · [Build and test](#build-and-test) · [Changelog](CHANGELOG.md)
 
@@ -22,23 +22,24 @@ The app’s menus, commands and [full Windows guide](desktop/README.md) are in S
 
 Click Xiaoba’s head for a heart, click her body for a wave, or double-click to make her jump. Drag her to a new spot and she’ll remember it next time. Double-click the tray icon to bring her back into view.
 
-![Xiaoba beside the quick menu with shortcuts for messages, games and desktop actions](docs/quick-desktop.png)
+<img src="docs/p12-quick-menu-dark.png" alt="Desktop shortcuts" width="250">
 
 - **Right-click** Xiaoba or the tray icon to open the quick menu. Choose **全部动作** for 20 desktop actions in the preview (15 in stable) or the top-right **偏好设置** button for preferences.
-- **Hold Ctrl and scroll** over Xiaoba to resize her from 100% to 200%. The menu’s − and + buttons do the same. Click the percentage to reset to 125%.
-- **Middle-click** Xiaoba to open the Companion panel. The stable version has four tabs. The preview adds a fifth tab in the same window. Closing it leaves Xiaoba and any active timer running.
+- **Middle-click** for one window with Focus, Inbox and Xiaoba. Settings opens as a drawer. Closing the window leaves your pet and timer running.
+- **Hold Ctrl and scroll** over Xiaoba to resize her from 100% to 200%. Click the percentage in the quick menu to restore 125%.
 
 | Shortcut in the panel | Tab | What you can do |
 | --- | --- | --- |
 | `Ctrl+1` | 陪伴面板 · Companion | Start a timer, set reminders and manage tasks |
 | `Ctrl+2` | 消息中心 · Messages | Search notifications and turn one into a task |
-| `Ctrl+3` | 感知与记忆 · Context & memory | Check why alerts are quiet and edit saved notes |
+| `Ctrl+3` | 小巴 · Xiaoba | Open the room, wardrobe, journal or games |
+| `Ctrl+,` | 设置 · Settings | Connect tools, manage memory, choose a language and theme |
 | `Ctrl+4` | 一起玩 · Play | Return to the puzzle, fishing or your aquarium |
-| `Ctrl+5` | 小屋 · Room (preview) | Visit Xiaoba, decorate her room and read the diary |
+| `Ctrl+5` | Room shortcut | Still available for existing users |
 
-[Unread messages](docs/recent-4.png) · [Message center](docs/center.png) · [All actions](docs/quick-actions.png) · [Preferences](docs/quick-settings.png)
+[Unread messages](docs/recent-4.png) · [Message center](docs/p12-panel-inbox-dark.png) · [All actions](docs/quick-actions.png) · [Preferences](docs/quick-settings.png)
 
-[2.0 development plan (中文)](docs/roadmap-2.0.md) · [Assistant permissions](docs/assistant-access.png) · [Milestone album](#milestone-album-and-moving-to-another-pc)
+[Development plan](docs/roadmap-2.0.md) · [Connection settings](docs/p12-panel-access.png) · [Milestones](#milestone-album-and-moving-to-another-pc)
 
 ## Desktop stories
 
@@ -57,20 +58,16 @@ Timers, Do Not Disturb and incoming alerts take priority. Interrupted lines neve
 
 Xiaoba chooses from built-in lines offline, without using a model or reading your messages. When room memory is enabled, her personality, favorite spot and saved sketches can shape a story. Xiaoba saves the frequency and mute date in `preferences.txt` on your PC. She keeps no transcript. [Timing, controls and local data (中文)](desktop/README.md#桌面日常与主动搭话)
 
-## Xiaoba Assistant (Windows preview)
+## A quiet desktop while you work
 
-Middle-click Xiaoba and choose **小巴助手** for the daily brief. For a first visit, press `Ctrl+3` and choose **小巴助手** to open [permissions](docs/assistant-access.png). Each of the five features starts off. You can use them all without a model.
+<img src="docs/p12-panel-home-dark.png" width="46%" alt="Focus panel in dark mode"> <img src="docs/p12-panel-room-dark.png" width="46%" alt="Xiaoba in the room with her fish and desk">
 
-[<img src="docs/assistant-today.png" width="320" alt="Daily unread counts with a failed build and two messages awaiting action">](docs/assistant-today.png) [<img src="docs/assistant-diary.png" width="320" alt="Draft diary with one selected memory and the day's focus total">](docs/assistant-diary.png)
+- **Focus** shows timers, tasks and an optional daily brief. Enable the brief, recurring meeting hours, build alerts or aggregate focus habits separately in Settings.
+- **Inbox** keeps unread items and recent history together. Search older items, open the source, or mark the entire inbox as read and undo the batch.
+- **Xiaoba** uses the same local personality and short-term mood on the desktop and in the room. A real catch, a pat and a completed focus session can lead to different choices. The desktop can earn the same daily visit after 90 seconds when room memory is on and the desktop is available. There is no double credit.
+- **Connections & desktop** offers a preview before changing your own Codex or Claude Code hook configuration. Reload the tool and review Codex commands in `/hooks`. Startup, rain and message sounds are optional. You can turn off always-on-top, gaze tracking and motion effects.
 
-- **今日简报** shows up to three unread items that need action today, failures first. Open an item to read it. Earlier unresolved items get a separate count. The brief uses only messages Xiaoba received.
-- **构建结果提醒** gives you a PowerShell snippet for your build script. It sends the exit code and an optional project name. Logs stay with your build.
-- **学习专注习惯** counts completed sessions by duration and time of day. After three sessions, you can start another at your usual length. A saved preference such as `默认专注40分钟` takes priority. View and delete notes and habit counts separately.
-- **工作日会议静默** silences alerts during a weekday time slot you set. Windows presentation and full-screen game signals are controlled separately under **环境感知**. No microphone or calendar access is needed.
-- **陪伴日记** combines one to three memories you select with today’s focus totals. The page is generated locally and clears when you leave the assistant. The room’s existing visit log stays separate.
-
-**模型问答** is an optional, session-only connection to an OpenAI-compatible Chat Completions endpoint. Try a local service such as [Ollama](https://docs.ollama.com/api/openai-compatibility) or specify an HTTPS provider. Review the destination, model and text before confirming each request. Only the current prompt is included, with no automatic message or memory history. Your provider may charge for requests. Xiaoba clears the key and conversation when you leave the assistant. [Setup and build instructions in Chinese](desktop/README.md#让构建脚本报告结果)
-
+The preview removes the separate assistant overlay, temporary generated diary and model client. Room history and your saved notes remain available. No language model runs. With room memory enabled, `room-rhythm.txt` keeps a cooldown, six story IDs and the last sketch date mentioned, never a transcript. From 19:00 to 06:00 the minimum waits rise to 50 and 17 minutes respectively. A new alert or a focus session always takes priority.
 ## Milestone album and moving to another PC
 
 In the preview, press `Ctrl+5` and click **相伴 N 天** beside the room name. Your existing visits count. Each date counts once and gaps never reset progress. Open a postcard for days 1, 3, 7, 14, 30, 100 or 365. Use **保存图片** to save a PNG with your nickname, dates and activity totals.
@@ -79,7 +76,7 @@ In the preview, press `Ctrl+5` and click **相伴 N 天** beside the room name. 
 
 Your third visit unlocks a heart wave. The seventh adds an optional blossom bow. A whale appears below the bookshelf on day 14. The 100th and 365th visits include a letter based on your actual activity counts. The examples above use simulated data.
 
-**Switching PCs?** Choose **日记 → 换电脑**. Locate `Windows/Transfer-Xiaoba.ps1` in the extracted ZIP and exit Xiaoba from the tray. Right-click the script and choose **Run with PowerShell**. Choose **Yes** to export on the old PC, then **No** on the new PC to restore your own `.xiaoba` file. The tool backs up existing progress first. Keep the file private. It includes your nickname and room journal, bow preference, outfit and furniture settings, fishing collection, puzzle and catch records. Xiaoba’s personality, favorite spots, memories and sketchbook (`room-sketches.txt`) under **心事** stay on the original PC. The export also excludes messages, tasks, personal notes, assistant permissions, model keys and focus habit statistics. [Migration guide in Chinese](desktop/README.md#换电脑与备份)
+**Switching PCs?** Quit from the tray and run `Windows/Transfer-Xiaoba.ps1` with PowerShell. Choose Yes on the old PC to export, No on the new PC to import. Both ends ask separately about personality, furniture history and sketches. These are off by default. Messages, tasks, private notes, integration permissions and focus habits are excluded. The file is unencrypted. Keep it private. Restore makes a backup first and keeps items absent from an older file. [Transfer guide](desktop/README.md#换电脑与备份)
 
 ## Room preview
 
@@ -256,7 +253,7 @@ To remove the Windows app, quit Xiaoba, remove any hooks you configured and dele
 
 ## Build and test
 
-Use 64-bit Windows with .NET Framework 4.8 and PowerShell. The [build script](desktop/build.ps1) compiles the WPF app and embeds its artwork in `outputs/xiaoba/desktop/XiaobaDesktop.exe`. Run it from the repository root.
+Use 64-bit Windows, .NET Framework 4.8 and PowerShell. The [script](desktop/build.ps1) validates sprite sizes and frame indexes, then builds the single-file WPF application via [MSBuild](desktop/XiaobaDesktop.csproj). The checked-in PNGs need no Python packages. Re-exporting them with `python desktop/export_art.py` requires Pillow, NumPy and OpenCV.
 
 ```powershell
 .\desktop\build.ps1
@@ -285,7 +282,7 @@ The installer handles quoted keys and table names, indentation and files without
 
 ### Prepare a release
 
-1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.11`.
+1. In [Program.cs](desktop/Program.cs), set `AssemblyVersion` and `AssemblyFileVersion` to the same `X.Y.Z.0`. Set `AssemblyInformationalVersion` to `X.Y.Z` or `X.Y.Z-preview.N`. Start [CHANGELOG.md](CHANGELOG.md) with the full release name, for example `## v2.0.0-preview.12`.
 2. Run `python work/release.py`. It checks versions, sprite dimensions, gaze mappings, checksums and the archive’s exact contents. It extracts the ZIP, checks the packaged EXE’s version and installs the pet into a temporary `CODEX_HOME`. Verified files land in `dist/`.
 3. [GitHub Actions](.github/workflows/windows.yml) runs tests and uploads artifacts on branch pushes, pull requests and manual runs. A matching `vX.Y.Z` tag publishes the verified ZIP under both a versioned name and `Xiaoba-Windows-Codex.zip`, each with a SHA-256 file. A `vX.Y.Z-preview.N` tag publishes the versioned ZIP and checksum as a prerelease, leaving the stable download links unchanged.
 

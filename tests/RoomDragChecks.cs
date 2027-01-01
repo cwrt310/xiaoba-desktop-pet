@@ -29,12 +29,43 @@ internal static class RoomDragChecks
         for (int i=0;i<180 && room.Walking;i++) room.Advance(1.0/30);
     }
 
+    private static void CheckForeground(System.Collections.Generic.Dictionary<string,Animation> art)
+    {
+        string chosen=null;
+        var room=new RoomScene(art,action=>chosen=action) { AllowPlacement=true };
+        room.Configure(12,0,0,false,false);
+        var design=new RoomDesign();
+        design.Offsets[Furnishing.Plant]=new Vector(-105,25);
+        room.SetFurniture(design);
+        var pot=new Point(292,260);
+        Check(room.Hit(pot)=="water" && room.PieceAt(pot)==Furnishing.Plant,
+            "foreground pot covers pet");
+        Check(room.Hit(new Point(324,260))=="pat","empty space beside pot stays tappable");
+        Check(room.PressFurniture(pot),"press visible pot");
+        room.FinishFurniture(pot);
+        Check(chosen=="water" && room.Pats==0,"foreground click waters the plant");
+        room.SetPlacementMode(true,Furnishing.Plant);
+        Check(room.Hit(pot)=="pat" && room.PieceAt(pot)==Furnishing.Plant,"edit uses selected furniture");
+        room.SetPlacementMode(false,Furnishing.Plant);
+        Check(room.Hit(pot)=="water","foreground restored after edit");
+        design.Offsets[Furnishing.Desk]=new Vector(261,19);
+        room.SetFurniture(design);
+        Check(room.Hit(new Point(292,246))=="water","topmost visible furnishing wins");
+        design.Offsets[Furnishing.Plant]=default(Vector);
+        room.SetFurniture(design);
+        Check(room.Hit(new Point(292,246))=="study","drawer covers boots");
+        design.Offsets[Furnishing.Desk]=default(Vector);
+        room.SetFurniture(design);
+        Check(room.Hit(pot)=="pat","pet returns to the front");
+    }
+
     internal static void Run(string output)
     {
         Check(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
             !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated layout profile");
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var art=Animation.Load();
+        CheckForeground(art);
         Func<CompanionWindow> open=()=>new CompanionWindow(new Companion(),art["idle"].Frames[0],
             a=>{},id=>{},ids=>{},lakeMotions:art);
         string path=Path.Combine(Profile.Home,"room-style.txt");

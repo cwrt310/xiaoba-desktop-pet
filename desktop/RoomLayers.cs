@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -15,6 +16,22 @@ namespace XiaobaDesktop
             internal readonly TranslateTransform Move = new TranslateTransform();
             private Rect bounds;
             private BitmapSource bitmap;
+            internal Image Front;
+            private readonly byte[] probe=new byte[4];
+
+            internal bool Covers(Point at)
+            {
+                if (bitmap==null || Front==null || Front.Visibility!=Visibility.Visible || Front.Opacity<.5)
+                    return false;
+                Point local=new Point(at.X-Move.X-bounds.Left,at.Y-Move.Y-bounds.Top);
+                if (!Front.Clip.Bounds.Contains(local)) return false;
+                int x=(int)(2*local.X), y=(int)(2*local.Y);
+                if (x<0 || y<0 || x>=bitmap.PixelWidth || y>=bitmap.PixelHeight) return false;
+                // Avoid catching a pat in the gap under the desk, between
+                // leaves, or inside a translucent floor shadow.
+                bitmap.CopyPixels(new Int32Rect(x,y,1,1),probe,4,0);
+                return probe[3]>=192;
+            }
 
             internal FurnitureLayer()
             {
@@ -32,6 +49,14 @@ namespace XiaobaDesktop
                 bounds = new Rect(new Point(Math.Floor(b.Left), Math.Floor(b.Top)),
                                   new Point(Math.Ceiling(b.Right), Math.Ceiling(b.Bottom)));
                 bitmap = Rasterize(art, bounds);
+                if (Front != null)
+                {
+                    Front.Source=bitmap;
+                    Front.Width=bounds.Width;
+                    Front.Height=bounds.Height;
+                    SetLeft(Front,bounds.X);
+                    SetTop(Front,bounds.Y);
+                }
                 InvalidateVisual();
             }
 
@@ -54,6 +79,50 @@ namespace XiaobaDesktop
             }
         }
 
+        // Reuse the same raster and translation on both sides of the actor.
+        // Only the near edge can occlude her. Keep the monitor, lamp, pillow
+        // and other tall details behind the face, including on moved furniture.
+        private static readonly Furnishing[] FrontOrder={ Furnishing.Desk, Furnishing.Bed, Furnishing.Plant };
+
+        private Furnishing? FrontAt(Point at)
+        {
+            for (int i=FrontOrder.Length-1;i>=0;--i)
+                if (furnitureLayers[FrontOrder[i]].Covers(at)) return FrontOrder[i];
+            return null;
+        }
+
+        private void InitForeground()
+        {
+            foreach (var item in FrontOrder)
+            {
+                var layer=furnitureLayers[item];
+                layer.Front=new Image { IsHitTestVisible=false, Visibility=Visibility.Collapsed,
+                    RenderTransform=layer.Move, Stretch=Stretch.Fill };
+                Children.Add(layer.Front);
+            }
+        }
+
+        private void SortLayers()
+        {
+            foreach (var item in FrontOrder)
+            {
+                var front=furnitureLayers[item].Front;
+                Rect box=RoomBounds.Box(arrangement,item);
+                double depth=box.Bottom-FootY;
+                bool visible=depth>0 && !Playing && !EditingLayout && !DraggingFurniture &&
+                    bed.Visibility!=Visibility.Visible && Position>box.Left-58 && Position<box.Right+58;
+                if (visible) front.Opacity=Math.Min(1,depth/8);
+                front.Visibility=visible ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private void ClipFront(Furnishing item,Rect region)
+        {
+            var front=furnitureLayers[item].Front;
+            region.Offset(-GetLeft(front),-GetTop(front));
+            front.Clip=new RectangleGeometry(region);
+        }
+
         private void PaintLayers(int period, int rug, int level)
         {
             var backdropArt = RoomArt.Layer(null, period, rug, level, deskSlot, aquariumSlot, pendantSlot, Rainy);
@@ -63,6 +132,9 @@ namespace XiaobaDesktop
                 var art = RoomArt.Layer(item, period, rug, level, deskSlot, aquariumSlot, pendantSlot, Rainy);
                 furnitureLayers[item].Paint(art);
             }
+            ClipFront(Furnishing.Desk,Rect.Transform(new Rect(-5,179,195,86),RoomFurniture.Table(deskSlot)));
+            ClipFront(Furnishing.Bed,new Rect(409,178,191,67));
+            ClipFront(Furnishing.Plant,new Rect(357,186,82,69));
         }
 
         private static BitmapSource Rasterize(Drawing art, Rect bounds)
@@ -90,6 +162,7 @@ namespace XiaobaDesktop
                 if (move.X != position.X) move.X = position.X;
                 if (move.Y != position.Y) move.Y = position.Y;
             }
+            SortLayers();
         }
     }
 }

@@ -117,8 +117,11 @@ internal static class FocusChecks
             Check(!clock.Active && clock.TotalRounds == 0 && File.ReadAllText(path) == invalid,
                 "bad state loads safely without rewriting on read");
         }
+        string damaged=File.ReadAllText(path);
         clock.Start(1, "", false, start);
         clock.Cancel();
         Check(!new FocusClock().Active, "can save a new session after damaged state");
+        Check(Array.Exists(Directory.GetFiles(Profile.Home,"focus.json.damaged-*.bak"),f=>File.ReadAllText(f)==damaged),
+            "damaged original backed up before overwrite");
     }
 }

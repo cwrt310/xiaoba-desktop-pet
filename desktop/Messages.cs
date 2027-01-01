@@ -534,7 +534,7 @@ namespace XiaobaDesktop
         internal string Id;
         internal Notice Notice;
         internal bool Unread = true;
-        public string Badge { get { return (Unread ? "● 未读 · " : "") + Notice.Status; } }
+        public string Badge { get { return (Unread ? PanelTheme.Text("● 未读 · ","● Unread · ") : "") + PanelTheme.Status(Notice); } }
         public string State { get { return Notice.state; } }
         public bool Failed { get { return Notice.state == "failed"; } }
         internal DateTime ReceivedUtc;

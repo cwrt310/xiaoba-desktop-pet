@@ -113,10 +113,13 @@ namespace XiaobaDesktop
             return default(T);
         }
 
-        internal static DesktopSignals Sample()
+        internal static DesktopSignals Sample() { return Sample(true,true); }
+
+        internal static DesktopSignals Sample(bool system,bool idle)
         {
-            uint? last = TryRead(ReadLastInput);
+            uint? last = idle ? TryRead(ReadLastInput) : null;
             uint now = unchecked((uint)Environment.TickCount);
+            if (!system) return FromReadings(last,now,(int)ShellState.AcceptsNotifications);
             // Focus sessions and restricted toast delivery can each be active independently.
             return FromReadings(last, now, (int)TryRead(ReadShellState),
                 ReadPolicy(FocusManager, "IsFocusActive") == 1, ReadPolicy(ToastManager, "NotificationMode"));

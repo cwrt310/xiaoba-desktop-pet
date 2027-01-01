@@ -8,9 +8,10 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-preview.11")]
+[assembly: AssemblyInformationalVersion("2.0.0-preview.12")]
 [assembly: AssemblyTitle("小巴桌宠 · Xiaoba Desktop Pet")]
 [assembly: AssemblyProduct("Xiaoba Desktop Pet")]
 [assembly: AssemblyDescription("Windows 桌面宠物与 Codex 消息提醒助手")]
@@ -99,6 +100,7 @@ namespace XiaobaDesktop
                 bool playroom = args.Length == 1 && args[0] == "--playroom";
                 bool openRoom = args.Length == 1 && args[0] == "--room";
                 bool codexStop = args.Length == 1 && args[0] == "--codex-stop";
+                bool claudeStop = args.Length == 1 && args[0] == "--claude-stop";
                 bool json = args.Length == 1 && args[0] == "--notify-json";
                 bool play = args.Length == 2 && (args[0] == "--play" || args[0] == "--start-with");
                 if (play && !Actions.ContainsKey(args[1])) return 2;
@@ -117,6 +119,19 @@ namespace XiaobaDesktop
                     Notice n;
                     bool buildResult = args[0] == "--build-result";
                     if (buildResult) n = BuildNotice.Parse(args);
+                    else if (claudeStop)
+                    {
+                        // Accept only a completed turn. Invalid hook events do not block the terminal.
+                        bool oversized;
+                        Dictionary<string,object> fields;
+                        using (var input=Console.OpenStandardInput()) fields=Messages.ReadFields(input,1024*1024,out oversized);
+                        object kind;
+                        if (fields==null || !fields.TryGetValue("hook_event_name",out kind) || kind as string!="Stop") {
+                            Console.WriteLine("{}");
+                            return 0;
+                        }
+                        n=new Notice {source="Claude Code",title="Claude Code 已回答",text="回到终端继续对话。",state="review"};
+                    }
                     else if (json || codexStop)
                     {
                         using (var input = Console.OpenStandardInput()) n = Messages.FromInput(input, codexStop);
@@ -146,7 +161,7 @@ namespace XiaobaDesktop
                             Launch("");
                         }
                     }
-                    if (codexStop) Console.WriteLine("{}");
+                    if (codexStop || claudeStop) Console.WriteLine("{}");
                     return 0;
                 }
 

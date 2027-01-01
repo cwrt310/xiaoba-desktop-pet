@@ -10,7 +10,17 @@ namespace XiaobaDesktop
 {
     internal sealed class Animation
     {
-        internal BitmapSource[] Frames;
+        // Most sessions use only a few actions. Decode the larger native
+        // sheets on first use, and retain one frozen tile per distinct pose.
+        private string[] spec;
+        private BitmapSource[] frames, turns;
+        internal BitmapSource[] Frames
+        {
+            get { if (frames == null) ReadSheet(); return frames; }
+            set { frames = value; }
+        }
+        internal Animation Directions;
+        internal PetWardrobe Outfit;
         internal int Interval;
         private const int WaveRate = 60;
 
@@ -24,7 +34,18 @@ namespace XiaobaDesktop
 
         // Leave ten logical pixels above the hair without expanding the hit area.
         internal static readonly Matrix Rest = new Matrix(.91, 0, 0, .91, 4.5, 9.72);
-        internal Matrix Placement(int frame) { return jump == null ? Rest : jump[frame]; }
+        internal Matrix Placement(int frame)
+        {
+            if (frames == null) ReadSheet();
+            return jump == null ? Rest : jump[frame];
+        }
+
+        internal BitmapSource Look(int direction, int depth = 4, bool inTurn = false)
+        {
+            var full = Frames[direction & 15];
+            if (turns == null || (!inTurn && depth >= 4)) return full;
+            return turns[(inTurn ? 3 : depth - 1) * 16 + (direction & 15)];
+        }
 
         // Symmetric weights keep the timing of the apex. Shrink the window at the
         // ends so take-off and landing join the original rest pose exactly.
@@ -176,6 +197,52 @@ namespace XiaobaDesktop
             return (long)(elapsed / FrameMs(name));
         }
 
+        private static BitmapSource Crop(BitmapSource sheet, int index, int columns, int width, int height)
+        {
+            var tile = new CroppedBitmap(sheet, new Int32Rect(index % columns * width,
+                index / columns * height, width, height));
+            tile.Freeze();
+            return tile;
+        }
+
+        private void ReadSheet()
+        {
+            string name = spec[0];
+            int width = int.Parse(spec[2]), height = int.Parse(spec[3]), columns = int.Parse(spec[4]);
+            var samples = new BitmapSource[int.Parse(spec[1])];
+            var indices = spec[6].Split(',');
+            var tiles = new Dictionary<int, BitmapSource>();
+            using (var input = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".png"))
+            {
+                BitmapSource sheet = BitmapFrame.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                if (name != "idle" && sheet.Format != PixelFormats.Pbgra32)
+                    sheet = new FormatConvertedBitmap(sheet, PixelFormats.Pbgra32, null, 0);
+                sheet.Freeze();
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    int index = int.Parse(indices[i]);
+                    BitmapSource tile;
+                    if (!tiles.TryGetValue(index, out tile))
+                    {
+                        tile = Crop(sheet, index, columns, width, height);
+                        tiles.Add(index, tile);
+                    }
+                    samples[i] = tile;
+                }
+                if (name == "gaze" && columns == 16 && sheet.PixelHeight == height * 5)
+                {
+                    turns = new BitmapSource[64];
+                    for (int i = 0; i < turns.Length; ++i)
+                        turns[i] = Crop(sheet, 16 + i, columns, width, height);
+                }
+            }
+            frames = samples;
+            if (name == "jumping") RegisterJump();
+            // Old preview strips lack the native exporter's in-between poses.
+            if (width < 192 && (name == "waving" || name == "running-left" || name == "running-right"))
+                SoftenSteps(name == "waving");
+        }
+
         internal static Dictionary<string, Animation> Load()
         {
             var motions = new Dictionary<string, Animation>();
@@ -186,42 +253,68 @@ namespace XiaobaDesktop
                 while ((line = catalog.ReadLine()) != null)
                 {
                     var v = line.Split(' ');
-                    int width = int.Parse(v[2]), height = int.Parse(v[3]), columns = int.Parse(v[4]);
-                    var frames = new BitmapSource[int.Parse(v[1])];
-                    var indices = v[6].Split(',');
-                    var tiles = new Dictionary<int, BitmapSource>();
-                    bool gait = v[0] == "running-left" || v[0] == "running-right";
-                    bool wave = v[0] == "waving";
-                    using (var input = resources.GetManifestResourceStream(v[0] + ".png"))
-                    {
-                        BitmapSource bitmap = BitmapFrame.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-                        // Read alpha directly from BGRA for the jump. Exposure blending
-                        // needs premultiplied colors, so share one converter per sheet.
-                        if ((gait || wave || (v[0] == "jumping" && bitmap.Format != PixelFormats.Bgra32))
-                            && bitmap.Format != PixelFormats.Pbgra32)
-                            bitmap = new FormatConvertedBitmap(bitmap, PixelFormats.Pbgra32, null, 0);
-                        bitmap.Freeze();
-                        for (int i = 0; i < frames.Length; i++)
-                        {
-                            int index = int.Parse(indices[i]);
-                            BitmapSource tile;
-                            if (!tiles.TryGetValue(index, out tile))
-                            {
-                                tile = new CroppedBitmap(bitmap, new Int32Rect(index % columns * width,
-                                    index / columns * height, width, height));
-                                tile.Freeze();
-                                tiles.Add(index, tile);
-                            }
-                            frames[i] = tile;
-                        }
-                    }
-                    var animation = new Animation { Frames = frames, Interval = int.Parse(v[5]) };
-                    if (v[0] == "jumping") animation.RegisterJump();
-                    if (gait || wave) animation.SoftenSteps(wave);
-                    motions.Add(v[0], animation);
+                    motions.Add(v[0], new Animation { spec = v, Interval = int.Parse(v[5]) });
                 }
             }
+            Animation directions;
+            if (motions.TryGetValue("gaze", out directions)) motions["idle"].Directions = directions;
             return motions;
+        }
+    }
+
+    // The pointer is sampled by the existing idle scheduler. Keep no global
+    // hook and no timer. Sixteen directions run clockwise from twelve o'clock.
+    internal sealed class PetGaze
+    {
+        private int bearing, depth;
+        internal bool Turning { get { return depth>0; } }
+        private long movedAt, nextTurn;
+        private Point previous;
+        private bool active;
+
+        internal void Reset()
+        {
+            active = false;
+            depth = 0;
+            nextTurn = 0;
+        }
+
+        internal static int Direction(Vector delta)
+        {
+            return (int)Math.Round(Math.Atan2(delta.X, -delta.Y) * 8 / Math.PI) & 15;
+        }
+
+        internal BitmapSource Follow(Dictionary<string, Animation> motions, BitmapSource idle, Point pointer, long now)
+        {
+            Animation views;
+            if (!motions.TryGetValue("gaze", out views)) return idle;
+            Vector delta = pointer - new Point(50, 40);
+            if (!active || (pointer - previous).LengthSquared > 4)
+            {
+                active = true;
+                movedAt = now;
+                previous = pointer;
+            }
+            bool look = now - movedAt < 1750 && delta.LengthSquared > 12 * 12 && delta.LengthSquared < 260 * 260;
+            if (now >= nextTurn)
+            {
+                // A half-sector is a baked in-between. Take the short way
+                // round at north, with hysteresis near each sector boundary.
+                double raw = Math.Atan2(delta.X, -delta.Y) * 16 / Math.PI;
+                int target = 2 * Direction(delta);
+                double distance = Math.IEEERemainder(raw - bearing, 32);
+                if (!look || (depth > 0 && Math.Abs(distance) > 9))
+                    depth = Math.Max(0, depth - 1);
+                else
+                {
+                    if (depth == 0) bearing = target;
+                    else if ((bearing & 1) != 0 || Math.Abs(distance) > 1.28)
+                        bearing = (bearing + Math.Sign(Math.IEEERemainder(target - bearing, 32))) & 31;
+                    depth = Math.Min(4, depth + 1);
+                }
+                nextTurn = now + 43;
+            }
+            return depth == 0 ? idle : views.Look(bearing / 2, depth, depth == 4 && (bearing & 1) != 0);
         }
     }
 }

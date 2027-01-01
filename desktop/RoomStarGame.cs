@@ -14,6 +14,7 @@ namespace XiaobaDesktop
         private readonly Point shelf=new Point(126,47);
         internal readonly RoomStarScore Score=new RoomStarScore();
         internal RoomVolley Game { get; private set; }
+        internal Action<string> VolleyResult;
         internal bool Playing { get { return Game!=null || queued=="play"; } }
         private Point pickedAt;
         private bool draggingStar;
@@ -89,8 +90,12 @@ namespace XiaobaDesktop
         {
             if (Game==null || !Game.Throw(draggingStar)) return;
             if (IsMouseCaptured) ReleaseMouseCapture();
-            newRecord=Game.Streak>Score.Best;
-            if (Game.Streak>0) Score.Record(Game.Streak);
+            newRecord=Game.Scored && Game.Streak>Score.Best;
+            if (Game.Scored)
+            {
+                Score.Record(Game.Streak);
+                if (VolleyResult!=null) VolleyResult("star");
+            }
             starArt.Burst(Game.Star,true);
         }
 
@@ -140,6 +145,8 @@ namespace XiaobaDesktop
             starArt.Frame(game.Star+new Vector(0,movement.Y),game.Angle,game.Clock,game.Scale,game.Catchable,game.Moving,game.Streak);
             if (game.Phase!=phase && (game.Phase==RoomVolley.Step.Landing || game.Phase==RoomVolley.Step.Waiting))
                 starArt.Burst(game.Star,game.Phase==RoomVolley.Step.Landing);
+            if (game.Phase!=phase && game.Phase==RoomVolley.Step.Waiting && VolleyResult!=null)
+                VolleyResult("miss");
             Cursor=game.Phase==RoomVolley.Step.Held ? Cursors.SizeAll :
                 game.Catchable && IsMouseOver && game.Hit(Mouse.GetPosition(this)) ? Cursors.Hand : Cursors.Arrow;
         }
@@ -225,7 +232,6 @@ namespace XiaobaDesktop
                 g!=null && g.Catchable ? (small ? "接星星" : "点星星或按空格") : "准备接住";
             if (playCount!=count || playBest!=score.Best || score.Saved!=playSaved)
             {
-                if (count>0 && playCount<=0) bond.Experience(Trait.Explore);
                 playCount=count;
                 playBest=score.Best;
                 playSaved=score.Saved;

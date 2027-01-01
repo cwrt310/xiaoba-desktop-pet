@@ -52,7 +52,8 @@ namespace XiaobaDesktop
         private readonly Random random;
         // Only complete unscripted visits count. Being sent to a chair, or
         // walking towards one and getting interrupted, is not a preference.
-        private readonly RoomNature nature;
+        private readonly XiaobaMind mind;
+        private readonly System.Collections.Generic.Queue<string> recentLines=new System.Collections.Generic.Queue<string>();
         private string interrupted,lastChoice,priorChoice;
         private DateTime resumeBy;
         private int turns, surpriseAt, lastTalk=-4, lastNap, lastGreeting=-5;
@@ -62,9 +63,9 @@ namespace XiaobaDesktop
         private string reflection;
         private DateTime reflectBy;
         private int recallAt;
-        internal RoomPersonality(RoomHabits memory,RoomNature traits,Random rng)
+        internal RoomPersonality(RoomBond owner,Random rng)
         {
-            habits=memory; nature=traits; random=rng;
+            habits=owner.Habits; mind=owner.Mind; random=rng;
             Reset();
         }
 
@@ -79,6 +80,7 @@ namespace XiaobaDesktop
         internal void Reset()
         {
             reflection=interrupted=lastChoice=priorChoice=null;
+            recentLines.Clear();
             recallAt=random.Next(2,5);
             lastTalk=-4; lastGreeting=-5; turns=lastNap=0;
             followedUp=raining=false; weatherSeen=-1;
@@ -158,7 +160,7 @@ namespace XiaobaDesktop
             var a=reflection;
             reflection=null;
             if (a==null || a!=previous || now>reflectBy || now<reflectBy.AddMinutes(-2)) return null;
-            var trait=nature.Strongest;
+            var trait=mind.Preference(now);
             if (trait==Trait.Study)
                 return new RoomMoment("write",a=="watchfish" ? "尾巴像一把小扇子，趁还记得画下来。" :
                     "等一下，想给这一刻留张小纸条。","写在书页的空白处，下次翻开就能看到。",freeChoice:false);
@@ -185,11 +187,11 @@ namespace XiaobaDesktop
 
         // Fixed identity: a curious stargazer who saves a seat for you.
         // Temperament changes the odds, never locks out another activity.
-        private RoomMoment Choose(DateTime now,string previous,bool rain,int growth,Feeling mood)
+        private RoomMoment Choose(DateTime now,string previous,bool rain,int growth,MindFrame frame)
         {
-            bool night=now.Hour>=19 || now.Hour<6;
-            double study=nature.Bias(Trait.Study), close=nature.Bias(Trait.Close), explore=nature.Bias(Trait.Explore);
-            var favorite=habits.Favorite(now);
+            bool night=!frame.Daylight;
+            double study=frame.Bias(Trait.Study), close=frame.Bias(Trait.Close), explore=frame.Bias(Trait.Explore);
+            var favorite=frame.Place;
             bool tired=turns-lastNap>=6;
             var candidates=new System.Collections.Generic.List<RoomMoment>();
             var weights=new System.Collections.Generic.List<double>();
@@ -197,9 +199,8 @@ namespace XiaobaDesktop
             Action<double,RoomMoment> add=(weight,option)=>{
                 string a=option.Action;
                 if (weight<=0 || a==previous || a==lastChoice) return;
-                weight*=RoomFeelings.Weight(mood,a);
+                weight*=frame.Weight(a);
                 if (a==priorChoice) weight*=.22;
-                if (favorite.HasValue && a==RoomBounds.Actions[(int)favorite.Value]) weight*=1.8;
                 candidates.Add(option);
                 weights.Add(weight); sum+=weight;
             };
@@ -234,15 +235,40 @@ namespace XiaobaDesktop
             lastChoice=choice.Action;
             if (lastChoice=="nap" || lastChoice=="rugrest") lastNap=turns;
             if (lastChoice=="invite") lastGreeting=turns;
-            if (talk) { lastTalk=turns; return choice; }
+            if (talk && (choice.Remembering || choice.Butterfly || choice.Sketch!=null || !recentLines.Contains(choice.Line)))
+            {
+                lastTalk=turns;
+                recentLines.Enqueue(choice.Line);
+                if (recentLines.Count>4) recentLines.Dequeue();
+                return choice;
+            }
             return new RoomMoment(choice.Action,null,null,freeChoice:choice.FreeChoice);
+        }
+
+        // A response belongs to the real interaction that prompted it. The
+        // other surface can still see the mood, but cannot repeat the answer.
+        private RoomMoment Respond(DateTime now,string previous)
+        {
+            string key=mind.Pending(now);
+            RoomMoment moment;
+            switch (key)
+            {
+                case "star": moment=new RoomMoment("light","还记得刚才传的星星吗？","灯里也藏了一颗，正好凑一对。",freeChoice:false); break;
+                case "miss": moment=new RoomMoment("rugrest","星星在地毯上歇脚呢。","我也坐一会儿。下回咱们慢慢抛。",freeChoice:false); break;
+                case "catch": moment=new RoomMoment("write","你钓到的那条鱼，尾巴一晃一晃的。","我用笔尖也试了试。",freeChoice:false); break;
+                case "focus": moment=new RoomMoment("stretch","专注完这一轮，手臂有点酸。","伸个懒腰，好多啦。",freeChoice:false); break;
+                case "sketch": moment=new RoomMoment("study","刚收好的那一页，我又翻开了。","你添的那颗星，亮得很。",freeChoice:false); break;
+                default: return null;
+            }
+            if (moment.Action==previous || moment.Action==lastChoice || recentLines.Contains(moment.Line)) return null;
+            return mind.Answer(key,now) ? moment : null;
         }
 
         internal RoomMoment Next(DateTime now,string previous,bool rain,int growth,RoomFeelings feelings=null)
         {
             if (!habits.Enabled || habits.Unavailable) return null;
             turns++;
-            bool daylight=now.Hour>=6 && now.Hour<19;
+            bool daylight=MindFrame.Day(now.Hour);
             bool freshRain=rain && !raining;
             raining=rain;
             var yesterday=habits.Yesterday(now);
@@ -277,9 +303,14 @@ namespace XiaobaDesktop
                 var shared=SharedYesterday(now,daylight);
                 if (shared!=null) return CommitChoice(shared,true);
             }
+            if (turns-lastTalk>=(daylight ? 2 : 3))
+            {
+                var reply=Respond(now,previous);
+                if (reply!=null) return CommitChoice(reply,true);
+            }
             if (feelings!=null && (turns==1 || turns-lastTalk>=2))
             {
-                var idea=feelings.Think(now,rain,true,previous);
+                var idea=feelings.Think(now,rain,true,previous,present:true);
                 if (idea!=null) return CommitChoice(idea.Observe(),true);
             }
             if (turns>=surpriseAt && daylight && habits.CanSurprise(now))
@@ -303,11 +334,11 @@ namespace XiaobaDesktop
             followedUp=false;
             // Keep ordinary routines such as grooming and morning stretches.
             if (turns>1 && random.NextDouble()<.32) return null;
-            Feeling mood=feelings==null ? Feeling.Calm : feelings.At(now);
-            var choice=Choose(now,previous,rain,growth,mood);
-            var temperament=nature.Strongest;
+            var frame=mind.At(now);
+            var choice=Choose(now,previous,rain,growth,frame);
+            var temperament=mind.Preference(now);
             double talk=temperament==Trait.Study ? .38 : temperament==Trait.Close ? .82 : .62;
-            return CommitChoice(choice,lastTalk+2<=turns && random.NextDouble()<talk);
+            return CommitChoice(choice,lastTalk+(daylight ? 2 : 3)<=turns && random.NextDouble()<talk);
         }
     }
 

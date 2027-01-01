@@ -58,7 +58,7 @@ namespace XiaobaDesktop
                 return;
             }
             double show=Ease(seconds/.56)*Ease(left/.64);
-            angle=(name=="watchfish" ? 6.8*Math.Cos((seconds-1.24)*1.47) :
+            angle=(name=="watchfish" ? 2.9*Math.Cos((seconds-1.24)*1.47) :
                 name=="tend" ? 5+breath : 5.5+1.8*breath)*show;
             drop=(name=="tend" ? 2+.5*breath : -.65+.32*breath)*show;
         }
@@ -89,7 +89,15 @@ namespace XiaobaDesktop
                 WaterCan(dc, show, reach, left, breath, tilt, nod);
                 return;
             }
-            LookDown(dc,tilt,nod);
+            if (scene=="watchfish")
+            {
+                // On the desktop the two fish take turns swimming past. In
+                // the room the target follows the actual fish inside the glass.
+                int direction=DesktopView ? (time<3.2 ? 4 : 12) : WatchDirection;
+                double turn=DesktopView ? Ease(Math.Abs(time-3.2)/.46) : 1;
+                TurnHead(dc,HeadPose(tilt,nod),direction,reach*turn);
+            }
+            else LookDown(dc,tilt,nod);
             dc.PushOpacity(show);
             Dress(dc);
             if (scene == "watchfish")
@@ -222,19 +230,40 @@ namespace XiaobaDesktop
             }
         }
 
-        private static readonly Geometry SkirtClip = new RectangleGeometry(new Rect(0, 0, 100, 75));
-        private static readonly Geometry LegsClip = new RectangleGeometry(new Rect(0, 75, 100, 33));
+        private static readonly Geometry SkirtClip = new RectangleGeometry(new Rect(0, 0, 100, 75.5));
+        private static readonly Geometry HemClip = new RectangleGeometry(new Rect(0, 75, 100, 14.5));
+        private static readonly Geometry LeftShoe = new RectangleGeometry(new Rect(0,89,49.5,19));
+        private static readonly Geometry RightShoe = new RectangleGeometry(new Rect(49.5,89,50.5,19));
 
         private void SitOnRug(DrawingContext dc, double show, double reach)
         {
             double angle,drop,sink;
             VisitHead(scene,time,out angle,out drop,out sink);
-            // Foreshorten just the legs, keeping the shoes on the rug and the
-            // decorated hem attached to the unscaled upper body.
-            dc.PushTransform(new ScaleTransform(1, 1 - sink / 33, 50, 108));
-            dc.PushClip(LegsClip);
+            // The knees tuck under the hem while the boots turn out onto the
+            // rug. Keep the toes full-sized and on a common contact line.
+            double ankle=89+2.3*reach;
+            double scale=1-.48*reach;
+            dc.PushTransform(new MatrixTransform(1,0,0,scale,0,75+sink-75*scale));
+            dc.PushClip(HemClip);
             dc.DrawImage(pose, new Rect(0, 0, 100, 108));
             dc.Pop(); dc.Pop();
+            for (int side=-1;side<=1;side+=2)
+            {
+                // Keep the rounded knees between the turned-out cuffs and
+                // the skirt. The leg bends while the shoe retains its volume.
+                double ankleX=49.5+side*5.6;
+                dc.PushOpacity(reach);
+                dc.DrawEllipse(Skin,HandEdge,new Point(ankleX+side*1.25,ankle),4.4,4.75);
+                dc.Pop();
+                var shoe=Matrix.Identity;
+                shoe.ScaleAt(1,1-.15*reach,ankleX,89);
+                shoe.RotateAt(-side*12*reach,ankleX,89);
+                shoe.Translate(side*1.25*reach,ankle-89);
+                dc.PushTransform(new MatrixTransform(shoe));
+                dc.PushClip(side<0 ? LeftShoe : RightShoe);
+                dc.DrawImage(pose,new Rect(0,0,100,108));
+                dc.Pop(); dc.Pop();
+            }
             dc.PushTransform(new TranslateTransform(0, sink));
             dc.PushClip(SkirtClip);
             LookDown(dc,angle,drop);
@@ -242,7 +271,7 @@ namespace XiaobaDesktop
             dc.PushOpacity(show);
             Dress(dc);
             for (int side = -1; side <= 1; side += 2)
-                Arm(dc, side, new Point(50 + side * (6 + 2 * reach), 56 + 13 * reach), -165, false);
+                Arm(dc, side, new Point(50 + side * (6 + 3.5 * reach), 56 + 14 * reach), -165, false);
             dc.Pop(); dc.Pop();
         }
     }

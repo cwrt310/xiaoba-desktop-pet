@@ -2,11 +2,11 @@
 
 [**English**](README.md) · **中文**
 
-**[下载 Windows 2.0 预览版 v2.0.0-preview.11（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.11/Xiaoba-v2.0.0-preview.11-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
+**[下载 Windows 2.0 预览版 v2.0.0-preview.12（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.12/Xiaoba-v2.0.0-preview.12-Windows-Codex.zip)** · [预览版 SHA-256](https://github.com/cwrt310/xiaoba-desktop-pet/releases/download/v2.0.0-preview.12/Xiaoba-v2.0.0-preview.12-Windows-Codex.zip.sha256) · [看看小巴的小屋](#小屋预览版)
 
 **[下载 Windows 最新正式版（ZIP）](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip)** · [SHA-256 校验文件](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest/download/Xiaoba-Windows-Codex.zip.sha256) · [正式版发布页](https://github.com/cwrt310/xiaoba-desktop-pet/releases/latest)
 
-想看[小巴的桌面日常](#小巴的桌面日常)，或使用小屋、换装和小巴助手，请选上面的 **2.0 预览版**。GitHub 的 Latest 标签和程序内的「检查更新」只跟踪正式版。安装 2.0 预览版后，更新检查会跳过较低版本。
+想体验桌面日常、换装、小屋和新版消息提醒，选上方 **2.0 预览版**。程序内的「检查更新」和 GitHub 的 Latest 跟踪正式版，预览版不会自动回退到旧版。
 
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="小巴歪头眨眼的待机动画">
 
@@ -24,19 +24,20 @@
 
 - **右键点小巴或托盘图标**打开快捷菜单。点「全部动作」查看 20 个桌面动作（正式版 15 个）。右上角的「偏好设置」可以调整提醒和主动互动。
 - **按住 Ctrl 在小巴身上滚动滚轮**，或点菜单底部的 − / +，可在 100% 到 200% 之间调整大小。点百分比恢复默认的 125%。
-- **中键点小巴**打开陪伴面板。正式版有四个页面，预览版在同一窗口增加了第五页「小屋」。关闭窗口后，小巴和计时器仍会继续运行。
+- **中键点小巴**打开主窗口。顶部切换「陪伴、消息、小巴」，点「设置」拉出侧栏。关窗后小巴和计时器继续运行。
 
 | 面板快捷键 | 页面 | 可以做什么 |
 | --- | --- | --- |
 | `Ctrl+1` | 陪伴面板 | 开始专注、设置提醒、管理待办 |
 | `Ctrl+2` | 消息中心 | 搜索消息、把消息转为待办 |
-| `Ctrl+3` | 感知与记忆 | 查看静默原因、编辑已保存的记忆 |
+| `Ctrl+3` | 小巴 | 进入小屋，装扮、查看日记或玩游戏 |
+| `Ctrl+,` | 设置 | 软件接入、感知、记忆、语言与深色外观 |
 | `Ctrl+4` | 一起玩 | 消除鱼群、去星湖夜钓或看水族箱 |
 | `Ctrl+5` | 小屋（预览版） | 陪小巴玩、布置小屋、翻看日记 |
 
 [未读卡片](docs/recent-4.png) · [消息中心](docs/center.png) · [全部动作](docs/quick-actions.png) · [偏好设置](docs/quick-settings.png)
 
-[2.0 分阶段计划](docs/roadmap-2.0.md) · [助手权限](docs/assistant-access.png) · [成长相册与换电脑](#成长相册与换电脑)
+[2.0 开发计划](docs/roadmap-2.0.md) · [接入设置](docs/p12-panel-access.png) · [成长相册与换电脑](#成长相册与换电脑)
 
 ## 小巴的桌面日常
 
@@ -55,20 +56,14 @@
 
 小巴在本机从内置台词里挑选，不用模型，也不读取消息正文。开启小屋记忆后，她还会参考性格、偏爱的角落和画夹里的作品。搭话频率和暂停日期存在本机 `preferences.txt`，闲聊内容不存档。[时间安排、操作与本机数据](desktop/README.md#桌面日常与主动搭话)
 
-## 小巴助手（Windows 预览版）
+## 陪伴与接入
 
-中键点小巴，在陪伴面板点「小巴助手」查看今日简报。第一次用时，按 `Ctrl+3`，点「小巴助手」进入[权限管理](docs/assistant-access.png)。五项新功能默认关闭，按需开启，都可以离线用。
+<img src="docs/p12-panel-today.png" width="46%" alt="今日简报与专注计时"> <img src="docs/p12-panel-room-dark.png" width="46%" alt="深色外观的小巴和房间">
 
-[<img src="docs/assistant-today.png" width="320" alt="今日简报显示构建失败和两条待处理消息">](docs/assistant-today.png) [<img src="docs/assistant-diary.png" width="320" alt="用一条选中的长期记忆和今日专注轮数写成的陪伴日记">](docs/assistant-diary.png)
-
-- **今日简报**只汇总小巴收到的未读消息。今天需要处理的最多显示三条，失败优先，点标题可查看原文。更早的积压单独计数。看简报不会标为已读。
-- **构建结果提醒**开启后会显示一段可复制到 PowerShell 构建脚本的代码。只接收退出码和可选项目名，不读取构建日志。[构建接入示例](desktop/README.md#让构建脚本报告结果)
-- **学习专注习惯**按时长和时段累计完成次数。三轮后可以一键按习惯开始下一轮。手动保存的偏好优先，例如 `默认专注40分钟`。统计和长期记忆可分别查看和删除。
-- **工作日会议静默**按你设定的时段收起提醒。Windows 报告的演示和全屏游戏状态由「环境感知」单独控制。两者都不需要麦克风或日历。
-- **陪伴日记**用你勾选的一至三条长期记忆和今天的专注统计在本机写成。离开助手就清除这一页，小屋原有的到访记录单独保留。
-
-**模型问答**每次打开助手都要单独授权。可以接入本机的 [Ollama](https://docs.ollama.com/api/openai-compatibility) 或自选兼容 Chat Completions 的 HTTPS 服务。先预览地址、模型和正文，再确认发送。不会自动附加消息或记忆。外部服务可能收费，离开助手会清除密钥和问答。[模型设置说明](desktop/README.md#可选的模型问答)
-
+- 在「设置」里按需开启今日简报、会议静默、构建提醒和专注习惯统计。今日简报直接显示在陪伴页，优先列出失败和待处理项。
+- 在「接入与桌面偏好」里预览 Codex、Claude Code 的个人配置。确认后才写入，已有文件会在原目录备份。重载后在 Codex 的 `/hooks` 中审核。开机自启、雨声和提示音默认关闭。
+- 桌面和小屋共享性格和心情。摸头、真正上钩、完成专注分别影响不同倾向。记忆开启且桌面可用时，启动 90 秒后可累计当天相伴，与进屋合计每天一次。
+- 新版移除了独立助手浮层、临时生成日记和模型问答。长期笔记与成长日记保留。不接大模型。开启记忆时会在本机保留冷却、最近六次故事编号和最后提过的画作日期，清除心事时一并删除。19 点到次日 6 点，「偶尔」为 50–65 分钟，「常聊」为 17–22 分钟。
 ## 成长相册与换电脑
 
 在预览版按 `Ctrl+5` 进小屋，点屋名旁的「相伴 N 天」。已有到访日期都会计入，每天最多一次，中断不清零。第 1、3、7、14、30、100、365 天各有一张不同的湖畔来信。点「保存图片」可导出含昵称、日期和累计数字的 PNG。
@@ -77,7 +72,7 @@
 
 第 3 天会「送心心」，第 7 天能戴上或摘下桃花结，第 14 天书架下会多一只小鲸。百日来信和第 365 天的回忆录会用到已经存下的互动次数。上图使用模拟存档。
 
-**换电脑前**在「小屋 → 日记 → 换电脑」定位迁移工具，从托盘退出小巴。右键解压后的 `Windows/Transfer-Xiaoba.ps1`，选择「使用 PowerShell 运行」。原电脑选「是」导出，新电脑选「否」恢复自己的 `.xiaoba` 文件。恢复前会备份已有进度。文件含昵称、小屋日记、发带偏好、衣服、家具布置、钓鱼、鱼群派对和传星记录，请妥善保管。「心事」里的性格、偏爱、回忆和画夹（`room-sketches.txt`）只保存在本机。消息、待办、长期记忆、助手权限、密钥和专注习惯也不随包迁移。[完整迁移说明](desktop/README.md#换电脑与备份)
+**换电脑前**先从托盘退出小巴，右键 `Windows/Transfer-Xiaoba.ps1`，选「使用 PowerShell 运行」。在原电脑选「是」导出，新电脑选「否」恢复。默认带上小屋、昵称、装扮、日记和游戏进度。性格、家具互动与画夹需在导出、导入时分别同意。消息、待办、个人笔记、接入权限和专注习惯不迁移。文件未加密，请妥善保管。恢复前先备份，旧包没有的项目保留。[迁移说明](desktop/README.md#换电脑与备份)
 
 ## 小屋预览版
 
@@ -283,7 +278,7 @@ python work/render_xiaoba_contact.py work/xiaoba/native/spritesheet.webp outputs
 
 ### 准备发版
 
-1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.11`。
+1. 将 [Program.cs](desktop/Program.cs) 的 `AssemblyVersion` 和 `AssemblyFileVersion` 设为相同的四段版本号 `X.Y.Z.0`，将 `AssemblyInformationalVersion` 设为 `X.Y.Z` 或 `X.Y.Z-preview.N`。在 [CHANGELOG.md](CHANGELOG.md) 顶部写入完整版本号，例如 `## v2.0.0-preview.12`。
 2. 运行 `python work/release.py`。打包程序会检查版本号、图集尺寸、注视方向、SHA-256、ZIP 文件清单和内容，再解压同一个 ZIP，运行其中的 EXE 查询版本，并在临时 `CODEX_HOME` 中试装 Codex 本地外观。验证通过后输出到 `dist/`。
 3. [GitHub Actions](.github/workflows/windows.yml) 在分支推送、PR 和手动运行时测试并上传构建产物。推送与版本一致的 `vX.Y.Z` 标签后，正式版会同时上传带版本号的 ZIP 和固定文件名 `Xiaoba-Windows-Codex.zip`，各附一份 SHA-256 校验文件。推送 `vX.Y.Z-preview.N` 标签时，仅作为预览版发布带版本号的 ZIP 和校验文件，正式版下载链接保持不变。
 

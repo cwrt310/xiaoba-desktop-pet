@@ -12,7 +12,9 @@ namespace XiaobaDesktop
         private long nextActivity, nextSpeech, stepDue, deadline, lineDue, hideAt, lastTick;
         private int index, revision, cadence;
         private DateTime date;
-        private bool speaking, firstSpoken;
+        private bool speaking, firstSpoken, readingEnding;
+        private bool restoreCooldown=true, deferredOnce;
+        private long inputWait;
         internal DesktopMoment Scene { get; private set; }
         internal bool Active { get { return Scene!=null; } }
         internal bool Playing { get; private set; }
@@ -30,11 +32,14 @@ namespace XiaobaDesktop
         {
             Showing=speaking=false;
             lineDue=0;
+            if (readingEnding) Scene=null;
+            readingEnding=false;
         }
 
         internal void Cancel(long now)
         {
             Hush();
+            inputWait=0;
             if (Active) nextActivity=Math.Max(nextActivity,now+45000);
             Scene=null;
             Playing=false;
@@ -45,6 +50,8 @@ namespace XiaobaDesktop
         internal void FrequencyChanged(long now)
         {
             Hush();
+            restoreCooldown=deferredOnce=false;
+            inputWait=0;
             nextActivity=nextSpeech=now+random.Next(18000,30001);
         }
 
@@ -56,6 +63,8 @@ namespace XiaobaDesktop
             lastTick=now;
             bool changed=revision!=bond.Generation;
             revision=bond.Generation;
+            if (changed) restoreCooldown=true;
+            if (readingEnding && now>=hideAt) Hush();
             if (available && !gap && !changed && (!Active || (now<deadline && local.Date==date &&
                 (!Scene.DayOnly || (local.Hour>=6 && local.Hour<19))))) return true;
             Cancel(now);
@@ -65,11 +74,27 @@ namespace XiaobaDesktop
 
         internal bool Due(long now) { return !Active && now>=nextActivity; }
 
-        internal void Begin(long now,DateTime local,PetOptions options)
+        internal void Begin(long now,DateTime local,PetOptions options,bool recentInput=false)
         {
             if (!Due(now)) return;
+            if (restoreCooldown)
+            {
+                if (bond.Habits.Enabled) nextSpeech=Math.Max(nextSpeech,now+bond.Mind.Rhythm.Remaining(local));
+                restoreCooldown=false;
+            }
             date=local.Date;
-            speaking=options.CanSpeak(local) && now>=nextSpeech;
+            speaking=options.CanSpeak(local) && now>=nextSpeech && (!bond.Habits.Enabled || !bond.Mind.Rhythm.Unavailable);
+            // Look for a brief pause before starting. No input history or
+            // keystrokes are read. Defer at most one entire speaking turn.
+            if (speaking && recentInput)
+            {
+                if (inputWait==0) inputWait=now+8000;
+                if (now<inputWait) { nextActivity=Math.Min(inputWait,now+1000); return; }
+                speaking=deferredOnce;
+                deferredOnce=true;
+            }
+            if (speaking) deferredOnce=false;
+            inputWait=0;
             firstSpoken=false;
             cadence=options.Speech;
             Scene=stories.Choose(local,speaking);
@@ -81,7 +106,7 @@ namespace XiaobaDesktop
 
         internal string Take(long now)
         {
-            if (!Active || Playing || now<stepDue || now>=deadline) return null;
+            if (!Active || Playing || readingEnding || now<stepDue || now>=deadline) return null;
             Playing=true;
             deadline=now+(long)(PetActivity.Duration(Action)*1000)+2500;
             if (speaking && (index==0 || (firstSpoken && index==Scene.Steps.Length-1)))
@@ -93,6 +118,15 @@ namespace XiaobaDesktop
         {
             if (!Active || !Playing) return;
             Playing=false;
+            // A short pose (especially a catch) may finish while the reader
+            // still has a few seconds left. Return the sprite to idle while
+            // keeping the same cancellable scene, with no step left to replay.
+            if (index==Scene.Steps.Length-1 && Showing && now<hideAt && now<deadline)
+            {
+                readingEnding=true;
+                deadline=hideAt;
+                return;
+            }
             if (index==Scene.Steps.Length-1 || now>=deadline) { Cancel(now); return; }
             if (!firstSpoken) Hush();
             lineDue=0;
@@ -115,9 +149,10 @@ namespace XiaobaDesktop
             lineDue=0;
             if (!firstSpoken)
             {
-                if (!stories.MarkSpoken(Scene,local)) { Hush(); return null; }
                 // Count from the first visible line even if dismissed straight away.
-                int seconds=cadence==2 ? random.Next(720,1321) : random.Next(2100,3901);
+                bool day=MindFrame.Day(local.Hour);
+                int seconds=cadence==2 ? random.Next(day ? 720 : 1020,1321) : random.Next(day ? 2100 : 3000,3901);
+                if (!stories.MarkSpoken(Scene,local,seconds)) { Hush(); return null; }
                 nextSpeech=now+seconds*1000L;
                 firstSpoken=true;
             }

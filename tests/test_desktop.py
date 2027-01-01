@@ -68,6 +68,19 @@ class DesktopTests(unittest.TestCase):
         path.write_text(json.dumps(notice), encoding="utf-8")
         return path
 
+    def test_claude_completion_only(self):
+        inbox = self.home / "inbox"
+        before = set(inbox.glob("*.json"))
+        for raw in (b"", b"{", b" "*(1024*1024+1), b'{"hook_event_name":"Notification"}'):
+            self.invoke("--claude-stop", data=raw)
+        self.assertEqual(set(inbox.glob("*.json")), before)
+        raw = b'{"hook_event_name":"Stop","last_assistant_message":"PRIVATE_TEST_MARKER"}'
+        proc = subprocess.run([str(self.exe), "--claude-stop"], input=raw, capture_output=True, timeout=10)
+        self.assertEqual((proc.returncode,proc.stdout.strip()),(0,b"{}"))
+        notice, = set(inbox.glob("*.json")) - before
+        self.assertEqual(json.loads(notice.read_text(encoding="utf8"))["source"],"Claude Code")
+        self.assertNotIn(b"PRIVATE_TEST_MARKER", notice.read_bytes())
+
     def test_codex_continue(self):
         session = str(uuid.uuid4())
         before = set((self.home / "inbox").glob("*.json"))

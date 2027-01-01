@@ -61,7 +61,7 @@ namespace XiaobaDesktop
             if (dressedIdle!=null) return dressedIdle;
             var samples=new BitmapSource[idle.Frames.Length];
             for (int i=0;i<samples.Length;i++) samples[i]=Dressed(idle.Frames[i]);
-            dressedIdle=new Animation { Interval=idle.Interval,Frames=samples };
+            dressedIdle=new Animation { Interval=idle.Interval,Frames=samples,Directions=idle.Directions,Outfit=this };
             return dressedIdle;
         }
 
@@ -100,7 +100,9 @@ namespace XiaobaDesktop
             source.CopyPixels(pixels,w*4,0);
             double unit=w/132.0;
             double weight=0,cx=0,cy=0;
-            for (int y=h*36/100;y<h*61/100;y++)
+            // The light at the centre of the core is always cyan. Keep eyes,
+            // ribbons and the outer rim of the coat out of the measurement.
+            for (int y=h*40/100;y<h*61/100;y++)
             for (int x=w*23/100;x<w*77/100;x++)
             {
                 int i=4*(y*w+x);
@@ -113,9 +115,15 @@ namespace XiaobaDesktop
             int side=cx<w*.39 ? 1 : cx>w*.61 ? -1 : 0;
             // A jumping pose contracts towards the top of the sheet. Measure its
             // boot line so the hem shortens with it, before jump registration.
-            int foot=h-1;
-            while (foot>0 && pixels[4*(foot*w+w/2)+3]<128 &&
-                pixels[4*(foot*w+w*45/100)+3]<128 && pixels[4*(foot*w+w*55/100)+3]<128) foot--;
+            int foot=0;
+            if (side==0)
+                for (int y=h-1;y>h*.6 && foot==0;y--)
+                {
+                    int opaque=0;
+                    for (int x=w*38/100;x<w*62/100;x++)
+                        if (pixels[4*(y*w+x)+3]>=140) ++opaque;
+                    if (opaque>=w/20) foot=y;
+                }
             double scale=side!=0 ? unit : Math.Min(unit,Math.Max(unit*.87,(foot-cy+3)/67));
             for (int y=0;y<h;y++)
             for (int x=0;x<w;x++)
@@ -124,8 +132,10 @@ namespace XiaobaDesktop
                 double u=(x+.5-cx)/scale,v=(y+.5-cy)/scale;
                 if (pixels[i+3]>0)
                 {
+                    // Side-looking eyes can move well beyond the cheeks of
+                    // the neutral pose. Follow the bows above the eye line.
                     bool bow=side==0 ? Math.Abs(u)>17 : u*side>15 || u*side < -9;
-                    if ((bow && v < -21 && v > -54) || (v > -13 && (v>7 || Math.Abs(u)>9)))
+                    if ((bow && v < -30 && v > -54) || (v > -13 && (v>7 || Math.Abs(u)>9)))
                         Tint(i);
                 }
                 if (side!=0)

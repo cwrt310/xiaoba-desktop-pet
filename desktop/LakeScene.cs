@@ -11,6 +11,8 @@ namespace XiaobaDesktop
     {
         private readonly LakeGame game;
         private readonly Animation idle, jump;
+        private readonly PetActivity angler = new PetActivity();
+        internal PetWardrobe Wardrobe { get; set; }
         private static readonly Lazy<ImageSource> Landscape = new Lazy<ImageSource>(Bake);
         private static readonly Geometry Bounds = new RectangleGeometry(new Rect(0, 0, 600, 280), 14, 14);
         private static readonly Geometry Star = Geometry.Parse("M0,-1 Q.13,-.12 .86,0 Q.13,.12 0,1 Q-.13,.12 -.86,0 Q-.13,-.12 0,-1Z");
@@ -103,7 +105,8 @@ namespace XiaobaDesktop
 
         protected override void OnRender(DrawingContext d)
         {
-            double t = game.Clock, age = game.Age;
+            bool quiet=DesktopPreferences.ReduceMotion;
+            double t = quiet ? 0 : game.Clock, age = game.Age;
             var phase = game.Phase;
             d.PushClip(Bounds);
             d.DrawImage(Landscape.Value, new Rect(0, 0, 600, 280));
@@ -124,36 +127,49 @@ namespace XiaobaDesktop
             double lift = phase == LakePhase.Landing ? Math.Min(1, age / LakeGame.LandingTime) :
                 phase == LakePhase.Caught ? 1 : 0;
             double reel = phase == LakePhase.Reel ? game.Progress : landed ? 1 : 0;
-            double tug = phase == LakePhase.Reel ? Math.Sin(age * 6.2) : 0;
+            double tug = !quiet && phase == LakePhase.Reel ? Math.Sin(age * 6.2) : 0;
             double dip = phase == LakePhase.Bite ? 3 + 3.5 * Math.Sin(12 * age) : 0;
             double pull = phase == LakePhase.Reel ? .54 + game.Tension * .46 :
                 phase == LakePhase.Bite ? .42 : 0;
-            double flick = Math.Sin(2 * Math.PI * cast) * 8;
+            double flick = quiet ? 0 : Math.Sin(2 * Math.PI * cast) * 8;
             var pivot = new Point(126, 192);
-            double lean = flick + 3.7 * pull - 4.2 * Math.Sin(lift * Math.PI);
+            double lean = quiet ? 0 : flick + 3.7 * pull - 4.2 * Math.Sin(lift * Math.PI);
             double happy = phase == LakePhase.Landing ? Math.Max(0, age - .42) :
                 phase == LakePhase.Caught ? age + LakeGame.LandingTime - .42 : 0;
+            // Use a single actor-to-lake transform for the body, rod grips
+            // and jump. Both hands remain on the bent rod during a pull.
+            var actor=new Matrix(1.32,0,0,143.0/108,60,51);
+            actor.RotateAt(lean,pivot.X,pivot.Y);
+            var hand=actor.Transform(new Point(55,58-2.4*pull-4*lift));
+            var tip = new Point(226 + cast * 37 + flick * 2 - lift * 25, 53 + cast * 35 + pull * 19 + tug * 4 - lift * 34);
+            var bend = new Point(189,55 - flick - 22 * lift + pull*12);
+            const double u=.087;
+            var fore=hand+2*u*(1-u)*(bend-hand)+u*u*(tip-hand);
+            double hold=1-Ease(lift/.36);
             d.DrawEllipse(Shade, null, pivot, 32, 5);
-            d.PushTransform(new RotateTransform(lean, pivot.X, pivot.Y));
+            d.PushTransform(new MatrixTransform(actor));
             int pose = (int)jump.FrameAt("jumping", (long)(happy * 1000));
-            if (happy > 0 && pose < jump.Frames.Length)
+            if (!quiet && happy > 0 && pose < jump.Frames.Length)
             {
-                d.PushTransform(new TranslateTransform(53.5, 37));
-                d.PushTransform(new ScaleTransform(1.45,1.45));
-                d.PushTransform(new MatrixTransform(jump.Placement(pose)));
-                d.DrawImage(jump.Frames[pose], new Rect(0, 0, 100, 108));
-                d.Pop(); d.Pop(); d.Pop();
+                var placement=jump.Placement(pose);
+                var margin=Animation.Rest;
+                margin.Invert();
+                placement.Append(margin);
+                d.PushTransform(new MatrixTransform(placement));
+                var bitmap=jump.Frames[pose];
+                d.DrawImage(Wardrobe==null ? bitmap : Wardrobe.Dressed(bitmap), new Rect(0, 0, 100, 108));
+                d.Pop();
             }
             else
             {
                 int index = (int)(idle.FrameAt("idle", (long)(t*1000)) % idle.Frames.Length);
-                d.DrawImage(idle.Frames[index], new Rect(60, 51, 132, 143));
+                actor.Invert();
+                angler.DrawLakePose(d, Wardrobe==null ? idle : Wardrobe.DressedIdle(), index, hold,
+                    actor.Transform(hand),actor.Transform(fore),cast);
             }
             d.Pop();
 
             var water = new Point(380 - reel * 94 + 6 * Math.Sin(t * 2) + tug * 8, 190 + Math.Sin(3 * t) * 1.5);
-            var hand = new Point(133 + lean, 129);
-            var tip = new Point(226 + cast * 37 + flick * 2 - lift * 25, 53 + cast * 35 + pull * 19 + tug * 4 - lift * 34);
             var lineEnd = new Point(tip.X + (water.X - tip.X) * cast - 16 * (1-cast),
                 (tip.Y + 52) * (1 - cast) + (water.Y + dip) * cast - 295 * cast * (1-cast));
             double arc = Ease(lift);
@@ -162,8 +178,8 @@ namespace XiaobaDesktop
 
             if (lift < 1)
             {
-                d.PushOpacity(1 - Ease(lift/.52));
-                var rod = Curve(hand, new Point(189, 55 - flick - 22 * lift), tip);
+                d.PushOpacity(hold);
+                var rod = Curve(hand, bend, tip);
                 d.DrawGeometry(null, RodEdge, rod);
                 d.DrawGeometry(null, RodShine, rod);
                 d.DrawLine(RodEdge, new Point(hand.X-8,hand.Y+10),hand);
@@ -172,9 +188,11 @@ namespace XiaobaDesktop
                 d.DrawGeometry(null, StringPen, Curve(tip, new Point((tip.X + lineEnd.X) / 2 - 8,
                     (tip.Y + lineEnd.Y)/2 + 12 * cast),lineEnd));
                 d.DrawEllipse(Light, Rim, tip, 2.8, 2.8);
+                PetActivity.Grip(d,hand);
+                PetActivity.Grip(d,fore);
                 d.Pop();
             }
-            if (cast >= 1 && lift < .65)
+            if (!quiet && cast >= 1 && lift < .65)
             {
                 Ripple(d, water, t * (phase == LakePhase.Bite ? 1.75 : .8), 37 + 12 * pull);
                 if (phase == LakePhase.Wait || phase == LakePhase.Bite) Splash(d, water, age / .52);
@@ -214,7 +232,7 @@ namespace XiaobaDesktop
                 d.PushTransform(new RotateTransform(-22 * Math.Sin(lift * Math.PI) + 4 * Math.Sin(t*2.1),c.X,c.Y));
                 d.DrawImage(LakeFish.Image(game.Kind),new Rect(c.X-size/2, c.Y-size*.36, size, size*.72));
                 d.Pop();
-                for(int i=0; i<8; i++)
+                for(int i=0; !quiet && i<8; i++)
                 {
                     double angle = i*Math.PI/4 + t*.22;
                     Spark(d, c.X+size*.65*Math.Cos(angle),c.Y+size*.47*Math.Sin(angle),

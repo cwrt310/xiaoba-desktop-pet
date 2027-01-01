@@ -34,12 +34,7 @@ namespace XiaobaDesktop
             InitAlbum();
             InitBond();
             InitDesign();
-            RoomButton("RoomPat","pat","摸头");
-            RoomButton("RoomWave","waving","挥手");
-            RoomButton("RoomTea","tea","喝茶");
-            RoomButton("RoomBook","study","读书");
-            RoomButton("RoomNap","nap","小睡");
-            RoomButton("RoomTank","tank","鱼缸");
+            RefreshRoomButtons(true);
             ClickOn("StarVisit",ShowDiary);
             ClickOn("StarPat",delegate { Interact("pat"); });
             ClickOn("StarTea",delegate { Interact("tea"); });
@@ -60,7 +55,17 @@ namespace XiaobaDesktop
             Closed+=delegate { StopRoom(); if (interior!=null) interior.EndGame(); };
         }
 
-        private void RoomButton(string name,string icon,string text)
+        private void RefreshRoomButtons(bool bind=false)
+        {
+            RoomButton(bind,"RoomPat","pat",L("摸头","Pat"));
+            RoomButton(bind,"RoomWave","waving",L("挥手","Wave"));
+            RoomButton(bind,"RoomTea","tea",L("喝茶","Tea"));
+            RoomButton(bind,"RoomBook","study",L("读书","Read"));
+            RoomButton(bind,"RoomNap","nap",L("小睡","Nap"));
+            RoomButton(bind,"RoomTank","tank",L("鱼缸","Tank"));
+        }
+
+        private void RoomButton(bool bind,string name,string icon,string text)
         {
             var b=Part<Button>(name);
             var line=new StackPanel { Orientation=Orientation.Horizontal };
@@ -68,7 +73,7 @@ namespace XiaobaDesktop
             line.Children.Add(new TextBlock { Text=text,Margin=new Thickness(5,0,0,0),VerticalAlignment=VerticalAlignment.Center });
             b.Content=line;
             AutomationProperties.SetName(b,text);
-            ClickOn(name,delegate { Interact(icon=="tank" ? "garden" : icon); });
+            if (bind) ClickOn(name,delegate { Interact(icon=="tank" ? "garden" : icon); });
         }
 
         internal void OpenRoom()
@@ -140,7 +145,7 @@ namespace XiaobaDesktop
             whisperVisible=false;
             if (editingRoom || readingDiary) EndToss();
             if (timerMenu!=TimerMenu.None) HideTimerMenu();
-            Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
+            Label("RoomTitle",albumOpen ? L("成长相册","Album") : readingDiary ? L("相伴日记","Journal") : L(PetName+"的小屋",PetName+" · Room"));
             ShowPart("RoomFrame",!readingDiary);
             ShowPart("RoomLiving",!floating && !readingDiary && !editingRoom);
             ShowPart("DailyMenu",!readingDiary && !editingRoom);
@@ -152,7 +157,7 @@ namespace XiaobaDesktop
             ShowPart("RoomDecor",!editingRoom);
             ShowPart("RoomLog",!editingRoom);
             ShowPart("RoomDiary",readingDiary);
-            Part<Button>("RoomLog").Content=readingDiary ? "回小屋" : "日记";
+            Part<Button>("RoomLog").Content=readingDiary ? L("回小屋","Room") : L("成长","Growth");
             Part<Button>("RoomLog").IsEnabled=!editingRoom;
             Part<Button>("RoomDecor").IsEnabled=!editingRoom && !RoomData.Unavailable && !roomStyle.Unavailable;
             SetLayoutPage();
@@ -212,7 +217,7 @@ namespace XiaobaDesktop
             if (!roomStyle.Save(previewDesign,()=>room.Customize(name,previewDesign.Rug)))
             { Label("RoomEditNote","保存失败，请检查文件权限或重新打开面板。"); return; }
             roomFailure=null;
-            if (bond.Habits.Remember(before,previewDesign,DateTime.Now)) bond.Experience(Trait.Explore);
+            if (bond.Habits.Remember(before,previewDesign,DateTime.Now)) bond.Mind.Event("layout",DateTime.Now);
             // On save a trial interaction can finish in its current pose.
             bool visit=moved && !tryingPiece;
             tryingPiece=false;
@@ -223,8 +228,9 @@ namespace XiaobaDesktop
 
         private void ClearRoom()
         {
-            if (MessageBox.Show(this,"将清除昵称、装扮、星光、相册、传星纪录、小屋日记、画夹和养成的性格与偏好。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
-                "重置小屋",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this,L("将清除昵称、装扮、星光、相册、传星纪录、小屋日记、画夹和养成的性格与偏好。已导出的照片、计时、图鉴和消息都会保留。确定重置吗？",
+                "Reset nickname, decor, stars, album, toss records, journal, drawings, traits and preferences? Exported photos, timers, fish collection and messages will stay."),
+                L("重置小屋","Reset room"),MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
             int prior=SavedOutfit;
             resetRoom=roomStyle.Save(new RoomDesign(),room.Reset,true);
             roomFailure=resetRoom ? null : "重置失败，之前的记录仍在。请稍后重试。";
@@ -323,10 +329,10 @@ namespace XiaobaDesktop
             interior.ShowRibbon(ribbonOn && data.TotalDays>=7);
             SyncRoom();
             RefreshRoomTimer(utc);
-            Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
+            Label("RoomTitle",albumOpen ? L("成长相册","Album") : readingDiary ? L("相伴日记","Journal") : L(PetName+"的小屋",PetName+" · Room"));
             Part<Button>("VisitAlbum").IsEnabled=!editingRoom && data.TotalDays>0 && !data.Unavailable;
-            Label("RoomDays","相伴 "+data.TotalDays+" 天"+(albumOpen ? "  ‹" : "  ›"));
-            Label("RoomPeriod",new[]{"晨光","白天","黄昏","夜色"}[interior.Period]+"  ·  "+date.ToString("HH:mm"));
+            Label("RoomDays",L("相伴 "+data.TotalDays+" 天",data.TotalDays+(data.TotalDays==1 ? " day" : " days"))+(albumOpen ? "  ‹" : "  ›"));
+            Label("RoomPeriod",(PanelTheme.English ? new[]{"Morning","Day","Dusk","Night"} : new[]{"晨光","白天","黄昏","夜色"})[interior.Period]+"  ·  "+date.ToString("HH:mm"));
             if (floating) FloatStatus();
             var error=timerError ?? roomFailure ?? (roomStyle.Unavailable ?
                 "外观文件无法读取，已保留原件。请检查 room-style.txt 后重新打开面板。" :
@@ -338,17 +344,19 @@ namespace XiaobaDesktop
             if (readingDiary && bondClockActive!=model.Clock.Active) RefreshBond();
             if (day==lastDay && day!=null) return;
             lastDay=day;
-            Label("RoomStars","★  "+data.Stars+"  星光");
+            Label("RoomStars","★  "+data.Stars+L("  星光",data.Stars==1 ? " star" : " stars"));
             int next=data.NextLevelAt;
-            Label("RoomNext",next==0 ? "三件装饰都已点亮" : "再收集 "+(next-data.Stars)+" 颗，点亮"+Rewards[data.Level]);
+            Label("RoomNext",next==0 ? L("三件装饰都已点亮","All three decorations unlocked") :
+                L("再收集 "+(next-data.Stars)+" 颗，点亮"+Rewards[data.Level],(next-data.Stars)+" more for "+
+                    new[]{"window lights","star lamp","paper crane"}[data.Level]));
             var bar=Part<Grid>("RoomMeter").ColumnDefinitions;
             bar[0].Width=new GridLength(next==0 ? 1 : data.Stars,GridUnitType.Star);
             bar[1].Width=new GridLength(next==0 ? 0 : next-data.Stars,GridUnitType.Star);
-            Star("StarVisit","到访",day!=null);
-            Star("StarPat","摸头",day!=null && day.Pat);
-            Star("StarTea","喝茶",day!=null && day.Tea);
-            Star("StarFocus","专注",day!=null && day.Focused);
-            Star("StarPlay","派对",day!=null && day.PuzzleStar);
+            Star("StarVisit",L("到访","Visit"),day!=null);
+            Star("StarPat",L("摸头","Pat"),day!=null && day.Pat);
+            Star("StarTea",L("喝茶","Tea"),day!=null && day.Tea);
+            Star("StarFocus",L("专注","Focus"),day!=null && day.Focused);
+            Star("StarPlay",L("派对","Party"),day!=null && day.PuzzleStar);
             if (readingDiary) DrawDiary();
         }
 
@@ -356,8 +364,8 @@ namespace XiaobaDesktop
         {
             var b=Part<Button>(id);
             b.Content=(earned ? "✓ " : "")+label;
-            b.Background=PanelTheme.Paint(earned ? "#FFF1D9" : "#EFF3FD");
-            b.Foreground=PanelTheme.Paint(earned ? "#955011" : "#455B85");
+            b.Background=Tone(earned ? "GoldFill" : "FieldFill");
+            b.Foreground=Tone(earned ? "Gold" : "Muted");
         }
 
         private void UpdateRoomLine()
@@ -422,7 +430,7 @@ namespace XiaobaDesktop
                 key=="nap" ? "借我一小会儿，去梦里看看星湖。" :
                 key=="study" ? "你忙你的，我来读完这一页。" :
                 key=="invite" ? "书架上那颗星星，想不想一起玩？" :
-                "点地毯叫我过去，拖动家具就能重新布置。";
+                L("点地毯叫我过去，拖动家具就能重新布置。","Tap the rug to call me over, or drag furniture to rearrange the room.");
             Label("RoomLine",text);
         }
 
@@ -432,10 +440,12 @@ namespace XiaobaDesktop
             RefreshBond();
             var list=Part<StackPanel>("RoomEntries");
             list.Children.Clear();
-            Label("RoomFirst",room.StartDate.HasValue ? room.StartDate.Value.ToString("yyyy 年 M 月 d 日")+"，我们第一次见面" : "小屋准备好了");
-            Label("RoomKeepsakes","★  "+room.Stars+"  星光    ·    "+(room.Level==0 ? "攒到 3 颗就能挂上窗边灯串" :
+            Label("RoomFirst",room.StartDate.HasValue ? L(room.StartDate.Value.ToString("yyyy 年 M 月 d 日")+"，我们第一次见面","First met on "+room.StartDate.Value.ToString("yyyy-MM-dd")) : L("小屋准备好了","The room is ready"));
+            Label("RoomKeepsakes",L("★  "+room.Stars+"  星光    ·    "+(room.Level==0 ? "攒到 3 颗就能挂上窗边灯串" :
                 "已点亮  "+String.Join("、",Rewards.Take(room.Level)))+
-                (interior.Score.Best>0 ? "    ·    传星最佳 "+interior.Score.Best+" 连击" : ""));
+                (interior.Score.Best>0 ? "    ·    传星最佳 "+interior.Score.Best+" 连击" : ""),
+                "★  "+room.Stars+(room.Stars==1 ? " star" : " stars")+"  ·  "+room.Level+" / 3 decorations"+
+                (interior.Score.Best>0 ? "  ·  Best toss streak "+interior.Score.Best : "")));
             var entries=room.Days.ToList();
             for (int i=0;i<entries.Count;i++)
             {
@@ -444,8 +454,8 @@ namespace XiaobaDesktop
                 var content=new DockPanel { Margin=new Thickness(14,11,14,11) };
                 var date=new StackPanel { Width=90,VerticalAlignment=VerticalAlignment.Center };
                 date.Children.Add(new TextBlock { Text=day.Date.ToString("MM / dd"),FontWeight=FontWeights.SemiBold,
-                    FontSize=17,Foreground=PanelTheme.Paint("#4559AE") });
-                date.Children.Add(new TextBlock { Text="第 "+day.TotalDays+" 天",FontSize=12,Foreground=PanelTheme.Paint("#617292") });
+                    FontSize=17,Foreground=Tone("Link") });
+                date.Children.Add(new TextBlock { Text=L("第 "+day.TotalDays+" 天","Day "+day.TotalDays),FontSize=12,Foreground=Tone("Muted") });
                 content.Children.Add(date);
                 var story=new StackPanel { VerticalAlignment=VerticalAlignment.Center };
                 story.Children.Add(new TextBlock { Text=DiaryLine(day,prior),
@@ -453,8 +463,11 @@ namespace XiaobaDesktop
                 var stats=(day.Pat ? "摸头    " : "")+(day.Tea ? "喝茶    " : "")+
                     (day.FocusMinutes>0 ? "专注 "+day.FocusMinutes+" 分钟    " : day.Focused ? "完成专注    " : "")+
                     (day.PuzzleStar ? "派对摘星    " : "")+"图鉴 "+day.Species+" / "+LakeBook.Species;
+                if (PanelTheme.English) stats=(day.Pat ? "Pat    " : "")+(day.Tea ? "Tea    " : "")+
+                    (day.FocusMinutes>0 ? "Focus "+day.FocusMinutes+" min    " : day.Focused ? "Focused    " : "")+
+                    (day.PuzzleStar ? "Party star    " : "")+"Fish "+day.Species+" / "+LakeBook.Species;
                 story.Children.Add(new TextBlock { Text=stats,FontSize=13,Margin=new Thickness(0,4,0,0),
-                    Foreground=PanelTheme.Paint("#506684"),TextWrapping=TextWrapping.Wrap });
+                    Foreground=Tone("Muted"),TextWrapping=TextWrapping.Wrap });
                 content.Children.Add(story);
                 list.Children.Add(new Border { Child=content,Style=(Style)view.FindResource("Pane"),Margin=new Thickness(0,0,0,7) });
             }

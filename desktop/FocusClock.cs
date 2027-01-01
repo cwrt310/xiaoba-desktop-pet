@@ -45,6 +45,7 @@ namespace XiaobaDesktop
         }
 
         private State state;
+        private bool damaged;
         internal FocusClock() { state = Load(); }
         internal bool Unavailable { get; private set; }
 
@@ -160,6 +161,13 @@ namespace XiaobaDesktop
         {
             if (Unavailable) throw new IOException("The previous timer could not be read.");
             if (!next.Valid()) throw new ArgumentOutOfRangeException("utc");
+            if (damaged && File.Exists(FileName))
+            {
+                // Never overwrite malformed user data without a recoverable copy.
+                string backup=FileName+".damaged-"+Guid.NewGuid().ToString("N")+".bak";
+                File.Copy(FileName,backup,false);
+                damaged=false;
+            }
             Messages.WriteSetting(FileName, new JavaScriptSerializer().Serialize(next));
             state = next;
         }
@@ -177,12 +185,14 @@ namespace XiaobaDesktop
         private State Load()
         {
             Unavailable = false;
+            damaged=false;
             var empty = new State { Label = "" };
             try
             {
                 using (var file = new FileStream(FileName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                 using (var reader = new StreamReader(file, new UTF8Encoding(false, true)))
                 {
+                    damaged=true;
                     if (file.Length > 4096) return empty;
                     var json = new JavaScriptSerializer { RecursionLimit = 4, MaxJsonLength = 4096 };
                     var data = json.DeserializeObject(reader.ReadToEnd()) as Dictionary<string, object>;
@@ -194,7 +204,8 @@ namespace XiaobaDesktop
                         DayTicks = Field<long>(data, "DayTicks"), DayRounds = Field<int>(data, "DayRounds"),
                         DayMinutes = Field<int>(data, "DayMinutes"), TotalRounds = Field<int>(data, "TotalRounds")
                     };
-                    return saved.Valid() ? saved : empty;
+                    damaged=!saved.Valid();
+                    return damaged ? empty : saved;
                 }
             }
             catch (FileNotFoundException) { }

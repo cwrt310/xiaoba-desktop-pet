@@ -85,7 +85,7 @@ namespace XiaobaDesktop
 
         // ShowActivated only covers Show(). Also let a click reach the button
         // while leaving the foreground app's keyboard focus where it was.
-        private static IntPtr KeepFocus(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
+        internal static IntPtr KeepFocus(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
             const int WM_MOUSEACTIVATE = 0x21, MA_NOACTIVATE = 3;
             if (msg != WM_MOUSEACTIVATE) return IntPtr.Zero;

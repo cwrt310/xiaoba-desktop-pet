@@ -11,6 +11,14 @@ namespace XiaobaDesktop
         private ChatBridge chat;
         private bool choosingChats, digestAttention;
         private string displayedStatus;
+        private string quietSummary, quietSummaryEnglish;
+        private bool hasUnread;
+        private void RefreshChatLanguage()
+        {
+            displayedStatus=null;
+            UpdateChatControls();
+            if (quietSummary!=null) ShowDigestSummary();
+        }
         private void InitChat(ChatBridge bridge)
         {
             chat = bridge;
@@ -60,19 +68,42 @@ namespace XiaobaDesktop
             ShowPart("RetryChat", !busy && chat.Failed && chat.Enabled);
             if (displayedStatus == chat.Status) return;
             displayedStatus = chat.Status;
-            Label("ChatStatus", displayedStatus);
-            Part<TextBlock>("ChatStatus").Foreground = PanelTheme.Paint(chat.Failed ? "#87491A" : "#086B68");
-            Part<Border>("ChatStatusCard").Background = PanelTheme.Paint(chat.Failed ? "#FFF4E4" : "#ECF9F8");
+            string english=displayedStatus;
+            switch (displayedStatus)
+            {
+                case "尚未接入 · 开启后只接收新的系统通知": english="Disconnected. Only new system notifications will be received."; break;
+                case "正在检查 Windows 通知权限…": english="Checking Windows notification permissions…"; break;
+                case "正在连接 Windows 通知中心…": english="Connecting to Windows Notification Center…"; break;
+                case "已断开 · 不再读取系统通知": english="Disconnected. System notifications are no longer read."; break;
+                case "请在 Windows 中允许通知访问…": english="Allow notification access in Windows…"; break;
+                default:
+                    if (displayedStatus.StartsWith("已连接 · 通知中心现有 ",StringComparison.Ordinal))
+                        english=displayedStatus.Replace("已连接 · 通知中心现有 ","Connected · ").Replace("微信","WeChat")
+                            .Replace(" 条、"," · ").Replace(" 条","");
+                    break;
+            }
+            Label("ChatStatus",L(displayedStatus,english));
+            Part<TextBlock>("ChatStatus").Foreground = Tone(chat.Failed ? "Gold" : "Link");
+            Part<Border>("ChatStatusCard").Background = Tone(chat.Failed ? "GoldFill" : "Soft");
         }
 
         private void ShowUnreadDigest(Briefing report)
         {
             digestAttention = report.Attention > 0;
+            hasUnread=report.Unread > 0 || report.Incomplete;
+            quietSummary=report.Unread>0 ? report.ReturnSummary() :
+                report.Incomplete ? "部分消息暂时无法读取" : "暂无未读消息";
+            quietSummaryEnglish=report.Unread+" unread · "+report.Failed+" failed · "+report.Waiting+" pending"+
+                (report.Incomplete ? " · Some messages are unavailable" : "");
+            ShowDigestSummary();
+        }
+
+        private void ShowDigestSummary()
+        {
             var button = Part<Button>("OpenDigest");
-            button.Content = digestAttention ? "查看需关注" : "查看未读";
-            button.IsEnabled = report.Unread > 0 || report.Incomplete;
-            Label("QuietDigest", report.Unread > 0 ? report.ReturnSummary() :
-                report.Incomplete ? "部分消息暂时无法读取" : "暂无未读消息");
+            button.Content = digestAttention ? L("查看需关注","View priority") : L("查看未读","View unread");
+            button.IsEnabled = hasUnread;
+            Label("QuietDigest",L(quietSummary,quietSummaryEnglish));
         }
     }
 }

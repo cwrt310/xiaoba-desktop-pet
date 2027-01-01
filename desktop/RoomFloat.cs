@@ -14,6 +14,8 @@ namespace XiaobaDesktop
     {
         private RoomPlacement roomPlacement;
         private bool floating, restoreMaximized, draggingRoom;
+        internal bool FloatingRoom { get { return floating && IsVisible && WindowState!=WindowState.Minimized; } }
+        internal bool AudibleRain { get { return InRoom && interior!=null && (roomStyle.Saved.Rain || interior.ListeningToRain); } }
         private Rect panelBounds;
         private Brush panelBackground;
         private string timerError;
@@ -72,9 +74,8 @@ namespace XiaobaDesktop
         {
             var src=PresentationSource.FromVisual(this);
             if (src==null || src.CompositionTarget==null) return SystemParameters.WorkArea;
-            var screen=(target ?? Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle)).WorkingArea;
-            var toDip=src.CompositionTarget.TransformFromDevice;
-            return new Rect(toDip.Transform(new Point(screen.Left,screen.Top)),toDip.Transform(new Point(screen.Right,screen.Bottom)));
+            var screen=target ?? Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
+            return MonitorSpace.For(screen,src.CompositionTarget.TransformFromDevice.M11).Work;
         }
 
         private void RoomDisplayChanged(object sender, EventArgs e)
@@ -96,7 +97,9 @@ namespace XiaobaDesktop
             var screen=Array.Find(Forms.Screen.AllScreens,s=>s.DeviceName==roomPlacement.Display);
             var bounds=roomPlacement.Bounds(PanelWorkArea(screen));
             Width=bounds.Width; Height=bounds.Height;
-            Left=bounds.Left; Top=bounds.Top;
+            if (screen==null || !IsVisible || !MonitorSpace.Move(this,MonitorSpace.For(screen,1).Pixel(bounds.Location))) {
+                Left=bounds.Left; Top=bounds.Top;
+            }
             if (timerMenu!=TimerMenu.None) ShowTimerMenu();
             FloatStatus();
         }

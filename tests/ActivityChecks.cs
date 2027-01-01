@@ -15,10 +15,7 @@ internal static class ActivityChecks
             var idle = motions["idle"];
             var pet = new PetActivity();
             RenderOptions.SetBitmapScalingMode(pet, BitmapScalingMode.HighQuality);
-            var rest = new DrawingVisual();
-            RenderOptions.SetBitmapScalingMode(rest, BitmapScalingMode.HighQuality);
-            using (var dc = rest.RenderOpen()) dc.DrawImage(idle.Frames[0], new Rect(0, 0, 100, 108));
-            var expected = Render(rest);
+            var expected = Render(MotionChecks.RestPose(idle));
             double duration = PetActivity.Duration(name);
             if (duration <= 0) throw new InvalidOperationException("Missing activity " + name);
 

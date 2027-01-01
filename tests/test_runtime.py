@@ -44,14 +44,8 @@ class RuntimeTests(unittest.TestCase):
             f'internal static readonly string Home = System.Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") ?? @"{cls.home}"; '
             fr'internal static readonly string Channel = @"Local\XiaobaTest-{uuid.uuid4().hex}"; '
             '}}', encoding="utf-8")
-        for checks in ("Runtime", "Motion", "Query", "Command", "Focus", "Activity", "Companion",
-                       "Signal", "Memory", "Context", "Feed", "Update", "Reply", "Chat", "LakeBook", "LakeRules", "Shoal",
-                       "RoomJournal", "RoomPlacement", "RoomRoutine", "RoomStarScore", "RoomPostcard", "RoomAlbum",
-                       "RoomWardrobe", "RoomFurniture", "PetLife", "RoomLife", "RoomDesign", "RoomDrag", "RoomStyle", "RoomVisits",
-                       "RoomHabits", "RoomNature", "RoomDelight", "RoomBond",
-                       "DesktopIntent", "RoomWalk", "RoomSketch", "DesktopDay", "DesktopAside",
-                       "Assistant", "AssistantModel", "BuildNotice", "TodayBrief"):
-            shutil.copy2(ROOT / f"tests/{checks}Checks.cs", src)
+        for checks in (ROOT / "tests").glob("*Checks.cs"):
+            shutil.copy2(checks, src)
         result = subprocess.run(SHELL+[str(src/"build.ps1"), "-TestHarness"], capture_output=True, timeout=40)
         if result.returncode:
             raise RuntimeError(f"Harness build failed: {result.stdout} {result.stderr}")
@@ -67,6 +61,27 @@ class RuntimeTests(unittest.TestCase):
         run = subprocess.run(args, capture_output=True, timeout=300 if recording else 100, env=env)
         self.assertEqual(run.returncode, 0, (run.stdout,run.stderr))
         print(run.stdout.decode(errors="replace"))
+
+    def test_desktop_autonomous_window(self):
+        self.check_runtime("pet-window-life")
+
+    def test_desktop_delivery_priority(self):
+        self.check_runtime("pet-window-interrupt")
+
+    def test_desktop_memory_and_resume(self):
+        self.check_runtime("pet-window-privacy")
+
+    def test_desktop_clocks(self):
+        self.check_runtime("pet-window-clocks")
+
+    def test_desktop_float_and_day_credit(self):
+        self.check_runtime("pet-window-float")
+
+    def test_desktop_preferences_and_monitors(self):
+        self.check_runtime("pet-window-display")
+
+    def test_developer_connections(self):
+        self.check_runtime("connections")
 
     def test_messages(self):
         self.check_runtime("mail")
@@ -166,9 +181,6 @@ class RuntimeTests(unittest.TestCase):
 
     def test_assistant(self):
         self.check_runtime("assistant")
-
-    def test_assistant_model(self):
-        self.check_runtime("assistant-model")
 
     def test_build_notice(self):
         self.check_runtime("build-notice")

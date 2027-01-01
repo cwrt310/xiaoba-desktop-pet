@@ -34,9 +34,19 @@ namespace XiaobaDesktop
         private Animation IdleLook { get { return clothes==null ? motions["idle"] : clothes.DressedIdle(); } }
         private BitmapSource Dress(BitmapSource frame) { return clothes==null ? frame : clothes.Dressed(frame); }
         private readonly Stopwatch clock = Stopwatch.StartNew();
+        private long ElapsedMs
+        {
+            get {
+#if TEST_HARNESS
+                if (testTime.HasValue) return testTime.Value;
+#endif
+                return clock.ElapsedMilliseconds;
+            }
+        }
         private readonly Image character = new Image();
         private BitmapSource[] waveEntry;
         private readonly MatrixTransform placement = new MatrixTransform(Animation.Rest);
+        private readonly PetGaze gaze=new PetGaze();
         private readonly PetMood mood = new PetMood();
         private readonly DragMotion drag = new DragMotion();
         private readonly Grid stage = new Grid { Width = PetLayout.Width, Height = PetLayout.Height, ClipToBounds = true };
@@ -62,6 +72,7 @@ namespace XiaobaDesktop
         private bool ticking;
         private QuickPanel quick;
         private Rect? trayAnchor, trayArea;
+        private MonitorSpace traySpace;
         private bool hasUnread;
         private RecentBubble recent;
         private readonly EventWaitHandle showCenter;
@@ -97,7 +108,7 @@ namespace XiaobaDesktop
         {
             intent=new DesktopIntent(random);
             day=new DesktopDay(bond,random);
-            context = new DesktopContext(options, DesktopSignals.Sample);
+            context = new DesktopContext(options, () => DesktopSignals.Sample(options.WatchSystem,options.WatchIdle));
             companion.Assistant.ApplyTo(context);
             int look=new RoomStyle().Saved.Outfit;
             if (look!=0) clothes=new PetWardrobe(look,motions);
@@ -113,7 +124,8 @@ namespace XiaobaDesktop
             ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
-            Topmost = true;
+            Topmost = options.Pin;
+            DesktopPreferences.ReduceMotion=options.Reduced;
             ShowActivated = false;
             ShowInTaskbar = false;
             Width = PetLayout.Width * options.Percent / 100;
@@ -165,6 +177,8 @@ namespace XiaobaDesktop
                 Poll();
                 timer.Start();
                 SystemEvents.DisplaySettingsChanged += DisplayChanged;
+                SystemEvents.PowerModeChanged += PowerChanged;
+                DpiChanged += DisplayChanged;
                 UpdateSwap.OnLoaded();
             };
             Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
@@ -181,13 +195,18 @@ namespace XiaobaDesktop
             Closed += delegate {
                 closed = true;
                 SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+                SystemEvents.PowerModeChanged -= PowerChanged;
+                DpiChanged -= DisplayChanged;
+                audio.Dispose();
                 desktopDelight.Stop();
                 SetRendering(false);
                 idleWake.Stop();
                 timer.Stop();
                 inbox.Dispose();
                 tray.Visible = false;
+                var icon=tray.Icon;
                 tray.Dispose();
+                if (icon!=null) icon.Dispose();
             };
             timer.Interval = TimeSpan.FromMilliseconds(140);
             timer.Tick += delegate { Poll(); };
@@ -231,7 +250,8 @@ namespace XiaobaDesktop
             {
                 desk = new CompanionWindow(companion, Dress(motions["idle"].Frames[0]), CompanionChanged,
                     MarkRead, AfterRead, context, chats, motions, bond);
-                desk.Closed += delegate { desk = null; };
+                desk.OpenDesktopPreferences = ShowDesktopPreferences;
+                desk.Closed += delegate { desk = null; SyncRoom(); };
             }
             return desk;
         }
@@ -280,7 +300,7 @@ namespace XiaobaDesktop
 
         private bool FreeForGesture
         {
-            get { return motion=="idle" && options.Automatic && !companion.Muted && !companion.Finishing &&
+            get { return motion=="idle" && options.Automatic && !folded && !companion.Muted && !companion.Finishing &&
                 !pressed && bubble==null && recent==null && quick==null; }
         }
 
@@ -297,10 +317,10 @@ namespace XiaobaDesktop
         private void ConsiderResponse(bool focus)
         {
             if (!CanPlan || day.Active || pressed || motion=="settle" || motion=="nap" || desktopLife.Pending) return;
-            long now=clock.ElapsedMilliseconds;
+            long now=ElapsedMs;
             int hour=DateTime.Now.Hour;
             intent.Interrupt(now,bond.Generation,true,hour);
-            intent.Respond(now,bond.Nature.Strongest,hour,focus);
+            intent.Respond(now,bond.Mind.Preference(DateTime.Now),hour,focus);
         }
 
         private void PlaceDelight()
@@ -323,7 +343,7 @@ namespace XiaobaDesktop
             // A summary notice can change the pose on the same tick. Keep the
             // overlay on its own timeline while sharing the pet's render loop.
             celebrating=celebrate;
-            delightFrame=clock.ElapsedMilliseconds;
+            delightFrame=ElapsedMs;
             desktopDelight.Begin(celebrate);
             idleWake.Stop();
             SetRendering(true);
@@ -331,7 +351,7 @@ namespace XiaobaDesktop
 
         private void ObserveContext()
         {
-            var now = clock.ElapsedMilliseconds;
+            var now = ElapsedMs;
             nextSample = now + 1500;
             bool muted = heldMail != null && !releaseAt.HasValue;
             var utc = DateTime.UtcNow;
@@ -369,14 +389,14 @@ namespace XiaobaDesktop
         private async void TickCompanion()
         {
             ticking = true;
-            nextTick = clock.ElapsedMilliseconds + 900;
+            nextTick = ElapsedMs + 900;
             var utc = DateTime.UtcNow;
             var c = companion.Clock;
             try
             {
-                if (clock.ElapsedMilliseconds >= nextRestore)
+                if (ElapsedMs >= nextRestore)
                 {
-                    nextRestore = clock.ElapsedMilliseconds + 5000;
+                    nextRestore = ElapsedMs + 5000;
                     if (companion.RestoreList() && desk != null) desk.Restored();
                 }
                 bool delivered = false;
@@ -391,7 +411,7 @@ namespace XiaobaDesktop
                 bool longFocus = finished && companion.TakeLongFocus(utc);
                 if (finished && !wasBreak)
                 {
-                    bond.Experience(Trait.Study,due);
+                    bond.Mind.Event("focus",due);
                     if (utc>=due && utc-due<TimeSpan.FromMinutes(2)) ConsiderResponse(true);
                 }
                 if (finished || delivered)
@@ -410,7 +430,7 @@ namespace XiaobaDesktop
                     AutomationProperties.SetName(countdown, status + " 打开陪伴面板");
                 }
                 string thought=day.Active ? day.Scene.Name : intent.Playing && CanPlan ? intent.Thought : null;
-                string feeling = status ?? (context.Suppress ? "静默收件" : thought ?? mood.Describe(clock.ElapsedMilliseconds));
+                string feeling = status ?? (context.Suppress ? "静默收件" : thought ?? bond.Mind.Mood(DateTime.Now) ?? mood.Describe(ElapsedMs));
                 if (currentMood != feeling)
                 {
                     currentMood = feeling;
@@ -434,7 +454,7 @@ namespace XiaobaDesktop
 
         private void RetryCompanion()
         {
-            nextTick = clock.ElapsedMilliseconds + 5000;
+            nextTick = ElapsedMs + 5000;
             if (desk != null) desk.ShowFailure();
         }
 
@@ -442,6 +462,7 @@ namespace XiaobaDesktop
         {
             if (hasUnread==unread && envelope.Content is Viewbox) return;
             hasUnread=unread;
+            envelope.Visibility=unread ? Visibility.Visible : Visibility.Collapsed;
             envelope.Background = unread ? new SolidColorBrush(Color.FromRgb(56,89,217)) : Brushes.White;
             envelope.BorderBrush = unread ? Brushes.Lavender : Brushes.LightSteelBlue;
             envelope.Content = QuickPanel.Icon("mail",unread?Brushes.White:Brushes.SlateBlue,16);
@@ -467,10 +488,10 @@ namespace XiaobaDesktop
             if (fromTray)
             {
                 var cursor = Forms.Cursor.Position;
-                var area = Forms.Screen.FromPoint(cursor).WorkingArea;
-                var transform = PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
-                trayArea = new Rect(transform.Transform(new Point(area.Left,area.Top)),transform.Transform(new Point(area.Right,area.Bottom)));
-                trayAnchor = new Rect(transform.Transform(new Point(cursor.X,cursor.Y)),new Size(1,1));
+                var monitor = MonitorSpace.For(Forms.Screen.FromPoint(cursor),PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice.M11);
+                traySpace=monitor;
+                trayArea = monitor.Work;
+                trayAnchor = new Rect(monitor.Dip(cursor.X,cursor.Y),new Size(1,1));
             }
             var panel = new QuickPanel(options,Dress(motions["idle"].Frames[0]),catches,QuickAction,
                 desk == null ? new RoomJournal().Nickname : desk.PetName) { Owner=this };
@@ -495,6 +516,7 @@ namespace XiaobaDesktop
             var desired = ((Grid)quick.Content).DesiredSize;
             double height = quick.ActualHeight>0 ? quick.ActualHeight : desired.Height;
             var p = PetLayout.Beside(trayArea ?? WorkArea(),anchor,Math.Min(quick.Width,quick.MaxWidth),height);
+            if (trayArea.HasValue && quick.IsVisible && MonitorSpace.Move(quick,traySpace.Pixel(p))) return;
             quick.Left=p.X; quick.Top=p.Y;
         }
 
@@ -530,14 +552,16 @@ namespace XiaobaDesktop
                 case "autoUpdate":
                     options.AutoUpdate = !options.AutoUpdate;
                     SaveOptions();
-                    updates.Configure(options.AutoUpdate, clock.ElapsedMilliseconds);
+                    updates.Configure(options.AutoUpdate, ElapsedMs);
                     break;
                 case "speech0":
                 case "speech1":
                 case "speech2":
-                    options.Speech=key[key.Length-1]-'0';
+                    int requested=key[key.Length-1]-'0';
+                    if (requested==options.Speech && (requested==0 || options.SpeechMutedOn.Date<DateTime.Today)) return;
+                    options.Speech=requested;
                     options.SpeechMutedOn=DateTime.MinValue;
-                    day.FrequencyChanged(clock.ElapsedMilliseconds);
+                    day.FrequencyChanged(ElapsedMs);
                     SaveOptions();
                     break;
                 case "auto": options.Automatic=!options.Automatic; SaveOptions(); Play("idle"); break;
@@ -567,8 +591,9 @@ namespace XiaobaDesktop
                 default:
                     if (Program.Actions.ContainsKey(key))
                     {
+                        RestoreActor();
                         desktopDelight.Stop();
-                        if (key=="pat") bond.Experience(Trait.Close);
+                        if (key=="pat") bond.Mind.Event("pat",DateTime.Now);
                         Play(key);
                         if (key=="pat") ConsiderResponse(false);
                     }
@@ -601,12 +626,9 @@ namespace XiaobaDesktop
         private Rect WorkArea()
         {
             var screen = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
-            var area = screen.WorkingArea;
             var source = PresentationSource.FromVisual(this);
             if (source == null || source.CompositionTarget == null) return SystemParameters.WorkArea;
-            var transform = source.CompositionTarget.TransformFromDevice;
-            return new Rect(transform.Transform(new Point(area.Left, area.Top)),
-                transform.Transform(new Point(area.Right, area.Bottom)));
+            return MonitorSpace.For(screen,source.CompositionTarget.TransformFromDevice.M11).Work;
         }
 
         private void DisplayChanged(object sender, EventArgs e)
@@ -629,10 +651,11 @@ namespace XiaobaDesktop
 
         private void RecallPet()
         {
+            RestoreActor();
             desktopDelight.Stop();
-            var area = SystemParameters.WorkArea;
-            Left = area.Right - Width - 28;
-            Top = area.Bottom - Height - 24;
+            var monitor=MonitorSpace.For(Forms.Screen.PrimaryScreen,1);
+            var area=monitor.Work;
+            MonitorSpace.Move(this,monitor.Restored(area.Width-Width-28,area.Height-Height-24,Width,Height));
             SavePosition();
             Play("waving");
         }
@@ -643,6 +666,15 @@ namespace XiaobaDesktop
             {
                 var values = File.ReadAllText(position).Split(' ');
                 double x, y;
+                if (values.Length==4 && values[0]=="v2" &&
+                    Double.TryParse(values[2],NumberStyles.Float,CultureInfo.InvariantCulture,out x) &&
+                    Double.TryParse(values[3],NumberStyles.Float,CultureInfo.InvariantCulture,out y) &&
+                    Math.Abs(x)<100000 && Math.Abs(y)<100000)
+                {
+                    var screen=Array.Find(Forms.Screen.AllScreens,s=>s.DeviceName==values[1]) ?? Forms.Screen.PrimaryScreen;
+                    var monitor=MonitorSpace.For(screen,1);
+                    if (MonitorSpace.Move(this,monitor.Restored(x,y,Width,Height))) return;
+                }
                 if (values.Length == 2 && double.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
                     && double.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y)
                     && Math.Abs(x) < 100000 && Math.Abs(y) < 100000)
@@ -663,7 +695,12 @@ namespace XiaobaDesktop
 
         private void SavePosition()
         {
-            try { File.WriteAllText(position, String.Format(CultureInfo.InvariantCulture, "{0} {1}", Left, Top)); }
+            try {
+                var screen=Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
+                var origin=MonitorSpace.For(screen,1).SavedOrigin(PointToScreen(new Point()));
+                Messages.WriteSetting(position,String.Format(CultureInfo.InvariantCulture,
+                    "v2 {0} {1:R} {2:R}",screen.DeviceName,origin.X,origin.Y));
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -677,6 +714,7 @@ namespace XiaobaDesktop
 
         private void SetRendering(bool enabled)
         {
+            if (folded || waitingForUnlock) enabled=false;
             if (rendering == enabled) return;
             rendering = enabled;
             if (enabled) CompositionTarget.Rendering += RenderMotion;
@@ -685,13 +723,15 @@ namespace XiaobaDesktop
 
         private void ScheduleIdleFrame(long elapsed)
         {
-            if (waitingForUnlock) return;
+            if (waitingForUnlock || folded) return;
             int delay = IdlePlayback.Delay(motions["idle"], elapsed);
             if (desktopDelight.Active) delay=Math.Min(delay,33);
             if (desktopLife.Pending && nextGesture>started+elapsed)
                 delay=(int)Math.Min(delay,nextGesture-started-elapsed);
             // Dense sequences such as the blink stay synchronized to display refresh.
             // Held poses need no per-refresh callbacks.
+            if (options.Reduced && !desktopDelight.Active) delay=Math.Max(150,delay);
+            else if (options.Aware && !SilentDesktop && !pressed) delay=Math.Min(gaze.Turning ? 45 : 150,delay);
             if (delay <= 24) { SetRendering(true); return; }
             SetRendering(false);
             idleWake.Interval = TimeSpan.FromMilliseconds(delay);
@@ -709,10 +749,11 @@ namespace XiaobaDesktop
             var previous=name=="waving" && motion=="idle" ? character.Source as BitmapSource : null;
             if (previous!=null && clothes!=null) previous=clothes.Undressed(previous);
             waveEntry=previous!=null && previous!=motions["idle"].Frames[0] ? motions[name].WaveEntry(previous) : null;
+            if (name!="idle") gaze.Reset();
             motion = name;
-            started = clock.ElapsedMilliseconds;
+            started = ElapsedMs;
             if (name == "idle") nextGesture = started + (scheduled && desktopLife.Pending ?
-                (long)(desktopLife.Pause*1000) : random.Next(16000, 31001));
+                (long)(desktopLife.Pause*1000) : random.Next(36000, 62001));
             bool scene = PetActivity.Duration(name) > 0;
             placement.Matrix = Animation.Rest;
             if (name == "pat")
@@ -732,19 +773,24 @@ namespace XiaobaDesktop
 
         private Point ScreenPointer(MouseEventArgs e)
         {
-            return PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice.Transform(
-                PointToScreen(e.GetPosition(this)));
+            return PointToScreen(e.GetPosition(this));
         }
 
         private void BeginDrag(object sender, MouseButtonEventArgs e)
         {
+            // Resolve a bite before cancelling the story on mouse-down.
+            bool bite=motion=="fishing" && PetActivity.CanCatch((ElapsedMs-started)/1000.0);
+            if (bite && CompleteCatch((ElapsedMs-started)/1000.0)) {
+                e.Handled=true;
+                return;
+            }
             EndStory(motion!="fishing");
             desktopDelight.Stop();
             pointerStart = ScreenPointer(e);
             var local = e.GetPosition(stage);
             touchedHead = local.Y < 53 && local.X >= 21 && local.X <= 79;
             dragDirection = 0;
-            windowStart = new Point(Left, Top);
+            windowStart = PointToScreen(new Point());
             drag.Reset();
             clicks = e.ClickCount;
             pressed = CaptureMouse();
@@ -755,12 +801,12 @@ namespace XiaobaDesktop
             if (!pressed) return;
             var delta = ScreenPointer(e) - pointerStart;
             if (!drag.Track(delta)) return;
-            var x = windowStart.X + delta.X;
+            var pixels=windowStart+delta;
+
             dragDirection = drag.Direction;
             var direction = dragDirection < 0 ? "running-left" : dragDirection > 0 ? "running-right" : "idle";
             if (motion != direction) Play(direction);
-            Left = x;
-            Top = windowStart.Y + delta.Y;
+            MonitorSpace.Move(this,pixels);
         }
 
         private void EndDrag(object sender, MouseButtonEventArgs e)
@@ -775,22 +821,30 @@ namespace XiaobaDesktop
             if (IsMouseCaptured) ReleaseMouseCapture();
             if (drag.Moving) FitToScreen();
             if (cancelled && !drag.Moving) return;
-            mood.Touch(clock.ElapsedMilliseconds);
-            double elapsed = (clock.ElapsedMilliseconds - started) / 1000.0;
+            mood.Touch(ElapsedMs);
+            double elapsed = (ElapsedMs - started) / 1000.0;
             if (!drag.Moving && motion == "fishing" && PetActivity.CanCatch(elapsed))
             {
-                if (activity.TryCatch(elapsed)) catches++;
+                CompleteCatch(elapsed);
                 return;
             }
-            if (!drag.Moving && clicks==1) bond.Experience(Trait.Close);
+            if (!drag.Moving && clicks==1 && touchedHead) bond.Mind.Event("pat",DateTime.Now);
             Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : touchedHead ? "pat" : "waving");
             if (motion=="pat") ConsiderResponse(false);
         }
 
         private void Poll()
         {
-            long now = clock.ElapsedMilliseconds;
+            long now = ElapsedMs;
+            CheckResume(now,DateTime.UtcNow);
             if (now >= nextSample) ObserveContext();
+            SyncRoom();
+            if (closed) return;
+            var delay=waitingForUnlock ? 1200 : day.Active || pressed || intent.Active || dirty ? 100 : 320;
+            if (timer.Interval.TotalMilliseconds!=delay) timer.Interval=TimeSpan.FromMilliseconds(delay);
+            if (now>=nextDesktopDay) CreditDesktop(now);
+            audio.SetRain(options.RainAudio && !SilentDesktop && !companion.Clock.Active &&
+                ((!folded && motion=="rain") || (desk!=null && desk.AudibleRain)));
             if (chats.Enabled) chats.Poll(now, () => Quiet || Focusing, delegate {
                 dirty = true;
                 if (!closed && desk != null) desk.MessagesChanged();
@@ -803,17 +857,17 @@ namespace XiaobaDesktop
             if (showPlayroom.WaitOne(0)) OpenLake(false);
             if (showRoom.WaitOne(0)) OpenRoom();
             if (!pressed && motion != "settle")
-                foreach (var pair in signals) if (pair.Value.WaitOne(0)) Play(pair.Key);
+                foreach (var pair in signals) if (pair.Value.WaitOne(0)) { RestoreActor(); Play(pair.Key); }
             if (bubble != null && now >= dismissAt && !bubble.IsMouseOver) Dismiss();
             if (!reading && !companion.Finishing && (dirty || now >= nextPoll)) ReadNext();
             PollUpdates(now);
-            if (!closed) StoryTick(clock.ElapsedMilliseconds);
+            if (!closed) StoryTick(ElapsedMs);
         }
 
         private void RenderMotion(object sender, EventArgs e)
         {
             if (closed) return;
-            long now = clock.ElapsedMilliseconds;
+            long now = ElapsedMs;
             if (intent.Active && intent.Interrupt(now,bond.Generation,CanPlan,DateTime.Now.Hour) && !pressed)
             {
                 Play("idle");
@@ -835,6 +889,7 @@ namespace XiaobaDesktop
                 double t = elapsed / 1000.0;
                 if (t >= PetActivity.Duration(motion))
                 {
+                    bond.Mind.Finished(motion,DateTime.Now);
                     if (day.Playing)
                     {
                         day.Finish(now);
@@ -874,8 +929,6 @@ namespace XiaobaDesktop
                 }
                 int hour=local.Hour;
                 int period=hour<6 || hour>=19 ? 3 : hour<11 ? 0 : hour<17 ? 1 : 2;
-                string suggestion = mood.Suggest(now);
-                if (suggestion != null && (period!=3 || suggestion=="nap")) { Play(suggestion); return; }
                 // Visit the whole repertoire in a shuffled order, avoiding back-to-back repeats.
                 if (gesture < 0 || gesture == idleGestures.Length)
                 {
@@ -888,13 +941,13 @@ namespace XiaobaDesktop
                     if (last == idleGestures[0]) { idleGestures[0] = idleGestures[1]; idleGestures[1] = last; }
                     gesture = 0;
                 }
-                var choice = bond.DesktopChoice(idleGestures[gesture++],hour);
-                if (period==3 && (choice=="waving" || choice=="fishing")) choice="nap";
-                var nextAction=desktopLife.Choose(period,false,false,false,choice);
+                var choice=bond.Mind.DesktopAction(local,idleGestures[gesture++],mood.Suggest(now));
+                // The sequence must begin with the gesture chosen by the shared mind.
+                var nextAction=desktopLife.FollowChoice(period,choice,random);
                 if (nextAction=="fishing" && !desktopLife.Pending && CanPlan && !reading && !dirty)
                 {
                     intent.Interrupt(now,bond.Generation,true,hour);
-                    intent.Fishing(now,bond.Nature.Strongest,hour);
+                    intent.Fishing(now,bond.Mind.Preference(DateTime.Now),hour);
                     if (intent.Take(now)!=null) { Play(nextAction,keepIntent:true); return; }
                 }
                 Play(nextAction,true);
@@ -904,6 +957,10 @@ namespace XiaobaDesktop
             if (waveEntry != null && index >= waveEntry.Length) waveEntry = null;
             var next = waveEntry == null ? animation.Frames[index] : waveEntry[index];
             if (motion == "jumping") placement.Matrix = animation.Placement(index);
+            if (motion=="idle" && !pressed && options.Aware && !options.Reduced && !SilentDesktop && IsVisible && !folded) {
+                next=gaze.Follow(motions,next,Mouse.GetPosition(stage),now);
+            } else gaze.Reset();
+            if (options.Reduced && motion=="idle") next=motions["idle"].Frames[0];
             next=Dress(next);
             if (character.Source != next) character.Source = next;
             if (motion == "idle") ScheduleIdleFrame(elapsed);
@@ -914,7 +971,7 @@ namespace XiaobaDesktop
             if (closed) return;
             reading = true;
             dirty = false;
-            nextPoll = clock.ElapsedMilliseconds + 5000;
+            nextPoll = ElapsedMs + 5000;
             bool ready = bubble == null && recent == null && quick == null;
             bool silent = Quiet || Focusing || context.Suppress;
             bool archive = Quiet;
@@ -1022,6 +1079,12 @@ namespace XiaobaDesktop
                 SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
                 AllowsTransparency = true, Background = Brushes.Transparent, ShowActivated = false, ShowInTaskbar = false,
                 Topmost = true, Content = card, Left = Left, Top = Top };
+            var cardWindow=bubble;
+            cardWindow.SourceInitialized+=delegate {
+                var source=PresentationSource.FromVisual(cardWindow) as HwndSource;
+                if (source!=null) source.AddHook(DesktopAside.KeepFocus);
+            };
+            if (options.Chime && !SilentDesktop) audio.Chime();
             bubble.MouseRightButtonUp += delegate { Dismiss(); };
             bubble.PreviewKeyDown += delegate(object sender,KeyEventArgs e) { if(e.Key==Key.Escape) { e.Handled=true; Dismiss(); } };
             bubble.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) {
@@ -1029,7 +1092,7 @@ namespace XiaobaDesktop
                     OpenCenter(Path.GetFileNameWithoutExtension(shownFile));
             };
             bubble.SizeChanged += delegate { PlaceBubble(); };
-            dismissAt = clock.ElapsedMilliseconds + duration;
+            dismissAt = ElapsedMs + duration;
             bubble.Show();
             PlaceBubble();
         }

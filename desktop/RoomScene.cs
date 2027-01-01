@@ -77,6 +77,7 @@ namespace XiaobaDesktop
             transform.Children.Add(movement);
             pet.RenderTransform = transform;
             Children.Add(pet);
+            InitForeground();
             Children.Add(bed);
             InitStar();
             Children.Add(delight);
@@ -116,6 +117,8 @@ namespace XiaobaDesktop
         {
             if ((p-shelf).LengthSquared<=26*26) return "play";
             if (bed.Visibility==Visibility.Visible && bed.TouchArea.Contains(p-Shift(Furnishing.Bed))) return "pat";
+            var front=FrontAt(p);
+            if (front.HasValue) return front.Value==Furnishing.Plant ? "water" : RoomBounds.Actions[(int)front.Value];
             if (HitTank(p)) return "garden";
             if (bed.Visibility!=Visibility.Visible && new Rect(Position-45,FootY-146,90,150).Contains(p)) return "pat";
             if (new Rect(197,120,48,53).Contains(p-Shift(Furnishing.Tea))) return "tea";
@@ -241,6 +244,7 @@ namespace XiaobaDesktop
                 elapsed=walk=0;
                 volleyFromY=FootY;
                 Game=new RoomVolley(Position,random);
+                SortLayers();
                 DrawKeepsakes();
                 effects.Visibility=Visibility.Hidden;
                 DrawGame(0);
@@ -280,7 +284,11 @@ namespace XiaobaDesktop
             AdvanceEffects(wallSeconds ?? seconds);
             elapsed+=seconds;
             fishTime+=seconds;
-            if (fishTime>=.05) { weather.Advance(fishTime); tank.Advance(fishTime); fishTime=0; }
+            if (fishTime>=.05)
+            {
+                if (!DesktopPreferences.ReduceMotion) { weather.Advance(fishTime); tank.Advance(fishTime); }
+                fishTime=0;
+            }
             if (Game!=null) { DrawGame(seconds); return; }
             if (queued!=null)
             {
@@ -331,6 +339,7 @@ namespace XiaobaDesktop
             bed.Visibility=asleep ? Visibility.Visible : Visibility.Collapsed;
             double fraction=Walking ? elapsed/walk : 1;
             double progress=UpdateFeet(fraction);
+            SortLayers();
             if (Walking) DrawWalk(progress);
             else if (stride.Visibility==Visibility.Visible)
             {
@@ -348,6 +357,13 @@ namespace XiaobaDesktop
             }
             if (!animate)
             {
+                if (activity=="watchfish")
+                {
+                    var glass=RoomFurniture.Aquarium(aquariumSlot);
+                    Point fish=tank.WatchTarget;
+                    var at=glass.TopLeft+Shift(Furnishing.Tank)+new Vector(fish.X*glass.Width,fish.Y*glass.Height);
+                    pose.WatchDirection=PetGaze.Direction(at-new Point(Position,FootY-100));
+                }
                 bool mirror=activity=="tend" && MirrorTending;
                 if (mirror!=(pose.RenderTransform is ScaleTransform))
                     pose.RenderTransform=mirror ? (Transform)new ScaleTransform(-1,1,50,54) : Transform.Identity;
@@ -356,7 +372,7 @@ namespace XiaobaDesktop
             }
             string key=Waving ? "waving" : activity;
             var animation=motions[key];
-            long frame=animation.FrameAt(key,(long)((elapsed-walk)*1000));
+            long frame=DesktopPreferences.ReduceMotion && Resting ? 0 : animation.FrameAt(key,(long)((elapsed-walk)*1000));
             if (waveEntry!=null && frame>=waveEntry.Length) waveEntry=null;
             sprite.Source=Dressed(waveEntry!=null ? waveEntry[frame] : animation.Frames[frame%animation.Frames.Length]);
         }
@@ -366,6 +382,11 @@ namespace XiaobaDesktop
             stride.Visibility=Visibility.Visible;
             stride.Opacity=1;
             double dx=target-origin;
+            if (DesktopPreferences.ReduceMotion)
+            {
+                stride.Shuffle(Dressed(motions["idle"].Frames[0]),0,0,0);
+                return;
+            }
             if (walkDistance<42 || Math.Abs(dx)<walkDistance*.38)
             {
                 // Tiny adjustments and approaches straight into the room use
@@ -381,8 +402,14 @@ namespace XiaobaDesktop
             int steps=Math.Max(1,(int)Math.Round(walkDistance/69));
             double phase=.25+.5*steps*progress;
             int index=(int)Math.Round(phase*gait.LoopLength)%gait.LoopLength;
-            double turn=Math.Min(1,Math.Min(elapsed,walk-elapsed)/.205);
+            double turn=Math.Min(1,Math.Min(elapsed,walk-elapsed)/.24);
             var front=elapsed<walk*.5 ? departure : motions["idle"].Frames[0];
+            // Lead the pivot with the eyes and reverse the same poses on
+            // arrival. The shoulders and planted feet finish the turn later.
+            var views=motions["idle"].Directions;
+            int depth=Math.Min(4,(int)(turn*8));
+            if (views!=null && depth>0 && turn<.65)
+                front=views.Look(dx>0 ? 4 : 12,depth);
             stride.Step(turn<1 ? Dressed(front) : null,Dressed(gait.Frames[index]),
                 dx>0 ? 1 : -1,turn*turn*(3-2*turn),phase);
         }
@@ -535,7 +562,8 @@ namespace XiaobaDesktop
 
         internal void Earn(int count,string reward)
         {
-            Say("★  +"+count+(reward==null ? "  星光" : "    点亮了"+reward));
+            Say("★  +"+count+PanelTheme.Text(reward==null ? "  星光" : "    点亮了"+reward,
+                (count==1 ? " star" : " stars")+(reward==null ? "" : " · Decor unlocked")));
         }
 
         internal void Say(string text)

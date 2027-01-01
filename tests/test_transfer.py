@@ -66,13 +66,44 @@ class TransferTests(unittest.TestCase):
         self.src = src.replace(channel, f"'{self.channel}'")
         self.script.write_text(self.src, encoding="utf-8-sig")
 
-    def transfer(self, action, ok=True, shell="powershell.exe", path=None):
+    def transfer(self, action, ok=True, shell="powershell.exe", path=None, memories=False):
         # Match test_runtime.py. The policy flag is scoped to this disposable test process.
         proc = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                "-File", self.script,
-                               "-Action", action, "-Path", path or self.pack],
+                               "-Action", action, "-Path", path or self.pack] + (["-IncludeMemories"] if memories else []),
                               capture_output=True, timeout=30, cwd=self.base)
         self.assertEqual(proc.returncode, 0 if ok else 1, (proc.stdout, proc.stderr.decode(errors="replace")))
+
+    def test_private_progress_requires_consent_both_directions(self):
+        files = {"room-habits.txt": b"2|1|||20261228,12,9,1||20261229,11100001110000",
+                 "room-sketches.txt": b"1|2026122901|2026122860",
+                 "room-nature.json": encode(dict(Version=1, ActiveDays=1, Totals=[1, 1, 0], Recent=[[700003, 3]]))}
+        (self.home / "room.json").write_bytes(encode(ROOM))
+        for name, content in files.items():
+            (self.home / name).write_bytes(content)
+        ordinary = self.base / "ordinary.xiaoba"
+        self.transfer("Export", path=ordinary)
+        self.assertTrue(ordinary.read_bytes().startswith(b"XIAOBA01"))
+        self.transfer("Export", memories=True)
+        self.assertTrue(self.pack.read_bytes().startswith(b"XIAOBA03"))
+        for name in files:
+            (self.home / name).unlink()
+        self.transfer("Import")
+        self.assertFalse(any((self.home / name).exists() for name in files))
+        (self.home / "room-habits.txt").write_bytes(b"2|0||||")
+        self.transfer("Import", memories=True)
+        files["room-habits.txt"] = files["room-habits.txt"].replace(b"2|1|", b"2|0|")
+        self.transfer("Import", path=ordinary)
+        for name, content in files.items():
+            self.assertEqual((self.home / name).read_bytes(), content)
+
+    def test_invalid_memories_cannot_replace_data(self):
+        for name, value in [("room-sketches.txt", b"1|2026023000"), ("room-habits.txt", b"2|1|||20261228,0,2,1|"),
+                            ("room-nature.json", encode(dict(Version=1, ActiveDays=1, Totals=[0,0,0], Recent=[[700001,7]])))]:
+            (self.home / name).write_bytes(value)
+            self.transfer("Export", ok=False, memories=True)
+            self.assertFalse(self.pack.exists())
+            (self.home / name).unlink()
 
     def test_busy_and_fresh_profile(self):
         self.home.rmdir()

@@ -1,3 +1,18 @@
+## v2.0.0-preview.12
+
+### 小巴桌宠 · 更自然的桌面陪伴
+
+- Windows 桌面和小屋共用本地性格、心情与近期互动。摸头、收竿、传星和完成专注现在有不同后续，第二句气泡会留足阅读时间。重启后仍能避开说过的故事，无需语言模型。
+- 三个主页面整合专注、今日简报、消息和小屋。设置支持中英文和深浅色，小游戏从小屋进入。移除单独助手、临时生成日记和模型问答，保留成长日记与已有个人笔记。
+- 192×208 资源与 16 向注视，改善换装、拿书、走路与家具遮挡。零未读收起信封，悬浮小屋可以收起桌宠。新增可选的雨声、轻提示音、减少动画、置顶和登录启动设置。
+- 设置中可先预览 Codex、Claude Code 的配置变更，确认后再写入。Codex 命令仍需在 `/hooks` 中手动审核。Windows 系统静默和空闲感知可分别调整。
+- 两端均使用本版迁移工具时，可选择带走性格、互动习惯和画夹。旧包仍可导入。请妥善保管未加密的迁移文件。
+- 单文件 WPF 构建加入 PerMonitorV2 清单、按屏幕恢复位置、损坏计时存档备份和真实窗口回归测试。
+
+### Windows preview
+
+This build brings shared local behavior, native-resolution movement, quieter notifications, bilingual core controls, a dark theme and optional progress transfer. The pet still speaks Chinese. Open Settings to preview integrations before applying them. Extract the Windows folder, exit any previous instance from the tray, then start `XiaobaDesktop.exe`. Stable downloads and the in-app updater stay on the stable channel.
+
 ## v2.0.0-preview.11
 
 - Windows 桌面上的小巴会自己找点事做。21 段小故事里，有时她翻书、动笔，再举起画好的书签，有时给小花浇完水，自己也去喝口茶。新认识的小巴也能主动玩。桌面版有自己的迷你花盆、小鱼和地毯，浇水后能看见花苞慢慢打开。

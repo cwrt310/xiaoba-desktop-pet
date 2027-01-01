@@ -49,7 +49,7 @@ namespace XiaobaDesktop
         {
             if (!day.Active) return;
             bool owned=day.Playing;
-            day.Cancel(clock.ElapsedMilliseconds);
+            day.Cancel(ElapsedMs);
             CloseAside();
             activity.Keepsake=null;
             if (owned && rest) Play("idle");
@@ -78,8 +78,9 @@ namespace XiaobaDesktop
                 if (owned && !pressed && !waitingForUnlock) Play("idle");
                 return;
             }
-            if (start && ready && !dirty) day.Begin(now,local,options);
-            if (!day.Active) return;
+            if (start && ready && !dirty) day.Begin(now,local,options,context.RecentInput);
+            // Check() can retire the final bubble without playing a new pose.
+            if (!day.Active) { CloseAside(); return; }
             if (FreeForGesture && ready && !dirty)
             {
                 string action=day.Take(now);

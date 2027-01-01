@@ -32,6 +32,21 @@ namespace XiaobaDesktop
             return recent=Scenes[index][0];
         }
 
+        internal string FollowChoice(int period,string selected,Random source)
+        {
+            Cancel();
+            if (source.Next(3)==0)
+            {
+                for (int i=0;i<Scenes.Length;i++)
+                {
+                    if (i==last || Scenes[i][0]!=selected) continue;
+                    if ((i==0 && period!=0) || (i==4 && period!=3) || (i==3 && period==3)) continue;
+                    return Start(i,false);
+                }
+            }
+            return recent=selected;
+        }
+
         internal string Continue()
         {
             return Pending ? recent=Scenes[scene][++step] : null;

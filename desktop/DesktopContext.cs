@@ -29,10 +29,12 @@ namespace XiaobaDesktop
             Reset();
         }
 
-        private void Reset()
+        internal bool RecentInput { get; private set; }
+
+        internal void Reset()
         {
             generation++;
-            Suppress = Away = Locked = false;
+            Suppress = Away = Locked = RecentInput = false;
             skipReport = false;
             clearSince = -1;
             reportStart = null;
@@ -44,9 +46,8 @@ namespace XiaobaDesktop
         internal void Configure(bool enabled, int minutes, bool report)
         {
             if (Array.IndexOf(PetOptions.Thresholds, minutes) < 0) throw new ArgumentOutOfRangeException("minutes");
-            var next = new PetOptions { Percent = Options.Percent, Automatic = Options.Automatic, AutoUpdate = Options.AutoUpdate,
-                Speech = Options.Speech, SpeechMutedOn = Options.SpeechMutedOn,
-                Prioritize = Options.Prioritize, Aware = enabled, AwayMinutes = minutes, ReturnBrief = report };
+            var next = Options.Copy();
+            next.Aware=enabled; next.AwayMinutes=minutes; next.ReturnBrief=report;
             next.Save();
             bool toggle = Options.Aware != enabled;
             Options.Aware = enabled;
@@ -88,11 +89,12 @@ namespace XiaobaDesktop
                 return;
             }
             var signal = sample();
-            Locked=signal.Locked;
+            RecentInput=Options.WatchIdle && signal.IdleKnown && signal.IdleSeconds<2;
+            Locked=Options.WatchSystem && signal.Locked;
             Description = signal.Description;
-            bool busy = signal.NotificationKnown && !signal.CanNotify;
-            bool idle = signal.IdleKnown && signal.IdleSeconds >= 60 * Options.AwayMinutes;
-            bool uncertain = !signal.NotificationKnown || (Away && !signal.IdleKnown);
+            bool busy = Options.WatchSystem && signal.NotificationKnown && !signal.CanNotify;
+            bool idle = Options.WatchIdle && signal.IdleKnown && signal.IdleSeconds >= 60 * Options.AwayMinutes;
+            bool uncertain = (Options.WatchSystem && !signal.NotificationKnown) || (Options.WatchIdle && Away && !signal.IdleKnown);
             bool blocked = meeting || busy || idle || uncertain;
             if (blocked)
             {

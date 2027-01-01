@@ -32,7 +32,6 @@ namespace XiaobaDesktop
             var pose=PlaySprites["idle"].Frames[0];
             var portrait=SavedOutfit==0 ? pose : new PetWardrobe(SavedOutfit,PlaySprites).Dressed(pose);
             Part<Image>("Pet").Source=portrait;
-            Part<Image>("AssistantPet").Source=portrait;
             changed("wardrobe");
         }
         private RoomDesign previewDesign;
@@ -49,6 +48,16 @@ namespace XiaobaDesktop
             new[]{"星夜","薄荷叶","桃花"},
             new[]{"晴空","细雨"}
         };
+
+        private static readonly string[][] EnglishDesignChoices={
+            new[]{"Original","Cherry dress","Mint sailor","Starry gown"},
+            new[]{"Long oak","Compact","Window desk"},
+            new[]{"Wide","Tall stand","Small"},
+            new[]{"Warm","Reading","Twin stars"},
+            new[]{"Starry night","Mint leaves","Blossoms"},
+            new[]{"Clear","Drizzle"}
+        };
+        private static readonly string[] EnglishRoutines={"Wake up","Read","Rain","Fish","Bedtime"};
 
         private RoomDesign OriginalDesign()
         {
@@ -71,7 +80,7 @@ namespace XiaobaDesktop
             {
                 int scene=i;
                 var body=new StackPanel();
-                var icon=QuickPanel.Icon(icons[i],PanelTheme.Paint("#674DA4"),20);
+                var icon=QuickPanel.Icon(icons[i],null,20,"Violet");
                 icon.HorizontalAlignment=HorizontalAlignment.Center;
                 body.Children.Add(icon);
                 body.Children.Add(new TextBlock {Text=DayRoutine.Names[i],Margin=new Thickness(0,3,0,0)});
@@ -110,7 +119,7 @@ namespace XiaobaDesktop
             dailyOpen=open;
             ShowPart("DailyList",open);
             ShowPart("RoomProgress",!open);
-            Part<Button>("DailyMenu").Content=open ? "收起" : "日常";
+            Part<Button>("DailyMenu").Content=open ? L("收起","Close") : L("日常","Daily");
             if (open) { lastChapter=null; RefreshChapter(); }
         }
 
@@ -120,12 +129,28 @@ namespace XiaobaDesktop
             string chapter=interior.Chapter ?? "";
             if (chapter==lastChapter) return;
             lastChapter=chapter;
-            Label("DailyTitle",chapter.Length==0 ? "挑一段日常，陪小巴慢慢看" :
-                (interior.Touring ? "正在上演   " : "小巴在忙   ")+chapter);
             ShowPart("EndRoutine",interior.Touring);
-            Part<Button>("EndRoutine").Content="结束这段";
+            Part<Button>("EndRoutine").Content=L("结束这段","Stop");
+            string caption=chapter;
             for (int i=0;i<DayRoutine.Names.Length;i++)
-                MarkChoice((Button)Part<Panel>("DailyScenes").Children[i],chapter.StartsWith(DayRoutine.Names[i],StringComparison.Ordinal));
+            {
+                var button=(Button)Part<Panel>("DailyScenes").Children[i];
+                bool active=chapter.StartsWith(DayRoutine.Names[i],StringComparison.Ordinal);
+                string title=L(DayRoutine.Names[i],EnglishRoutines[i]);
+                if (active) caption=title+chapter.Substring(DayRoutine.Names[i].Length);
+                SetChoiceTitle(button,title);
+                MarkChoice(button,active);
+            }
+            Label("DailyTitle",chapter.Length==0 ? L("挑一段日常，陪小巴慢慢看","Choose an activity to watch") :
+                (interior.Touring ? L("正在上演   ","Now playing   ") : L("小巴在忙   ","In progress   "))+caption);
+        }
+
+        private static void SetChoiceTitle(Button button,string title)
+        {
+            var stack=button.Content as StackPanel;
+            if (stack==null) button.Content=title;
+            else ((TextBlock)stack.Children[1]).Text=title;
+            AutomationProperties.SetName(button,title);
         }
 
         private static Button ChoiceButton(object content,string label)
@@ -137,11 +162,11 @@ namespace XiaobaDesktop
 
         private static void MarkChoice(Button button,bool selected)
         {
-            button.Foreground=PanelTheme.Paint(selected ? "#53349B" : "#405783");
-            button.Background=PanelTheme.Paint(selected ? "#E8E2FF" : "#F2F5FC");
-            button.BorderBrush=PanelTheme.Paint(selected ? "#927ADE" : "#F2F5FC");
+            button.Foreground=Tone(selected ? "Violet" : "Muted");
+            button.Background=Tone(selected ? "VioletFill" : "FieldFill");
+            button.BorderBrush=Tone(selected ? "Violet" : "Line");
             button.FontWeight=selected ? FontWeights.SemiBold : FontWeights.Normal;
-            AutomationProperties.SetItemStatus(button,selected ? "已选" : "");
+            AutomationProperties.SetItemStatus(button,selected ? L("已选","Selected") : "");
         }
 
         private void StartDesign()
@@ -200,18 +225,19 @@ namespace XiaobaDesktop
             {
                 var collection=Part<Panel>("RoomCollection").Children;
                 collection.Clear();
-                string[] items={"窗边灯串","星星灯","纸鹤","桃花结","窗边花","星湖鱼缸"};
+                string[] items=PanelTheme.English ? new[]{"Fairy lights","Star lamp","Paper crane","Peach knot","Flowers","Lake tank"} :
+                    new[]{"窗边灯串","星星灯","纸鹤","桃花结","窗边花","星湖鱼缸"};
                 for (int i=0;i<6;i++)
                 {
                     bool earned=i<3 ? room.Level>i : i==3 ? room.TotalDays>=7 : i==4 ? room.Growth>=3 : Collection.Discovered==LakeBook.Species;
-                    string need=i<3 ? new[]{3,8,18}[i]+" 星光" : i==3 ? "相伴 7 天" :
-                        i==4 ? room.Growth+"/3 天" : Collection.Discovered+"/"+LakeBook.Species+" 种";
+                    string need=i<3 ? new[]{3,8,18}[i]+L(" 星光"," stars") : i==3 ? L("相伴 7 天","7 days") :
+                        i==4 ? room.Growth+L("/3 天","/3 days") : Collection.Discovered+"/"+LakeBook.Species+L(" 种"," species");
                     collection.Add(new Border {
                         Margin=new Thickness(3),CornerRadius=new CornerRadius(8),
-                        Background=PanelTheme.Paint(earned ? "#E1F6F0" : "#F2F5FC"),
-                        Child=new TextBlock {Text=items[i]+"   "+(earned ? "✓ 已收集" : need),FontSize=13,
+                        Background=Tone(earned ? "Soft" : "FieldFill"),
+                        Child=new TextBlock {Text=items[i]+"   "+(earned ? L("✓ 已收集","✓ Collected") : need),FontSize=13,
                             VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,
-                            Foreground=PanelTheme.Paint(earned ? "#126B66" : "#435582")}
+                            Foreground=Tone(earned ? "Link" : "Muted")}
                     });
                 }
             }
@@ -244,8 +270,8 @@ namespace XiaobaDesktop
 
         private void DesignNote()
         {
-            Label("RoomEditNote",designTab==2 ? "到访和互动会点亮收藏，离开几天也没关系。" :
-                designTab==1 ? LayoutNote() : "试穿后点保存，桌面小巴也会换上新衣。");
+            Label("RoomEditNote",designTab==2 ? L("到访和互动会点亮收藏，离开几天也没关系。","Visit and play to unlock items at your own pace.") :
+                designTab==1 ? LayoutNote() : L("试穿后点保存，桌面小巴也会换上新衣。","Save to wear this outfit on the desktop too."));
         }
 
         private void RefreshDesign()
@@ -256,6 +282,7 @@ namespace XiaobaDesktop
                 for (int i=0;i<DesignChoices[g].Length;i++)
                 {
                     var b=g==4 ? Part<Button>("Rug"+i) : (Button)Part<Panel>(DesignGroups[g]).Children[i];
+                    SetChoiceTitle(b,L(DesignChoices[g][i],EnglishDesignChoices[g][i]));
                     MarkChoice(b,ids[g]==i);
                 }
             Part<Button>("RoomUndo").IsEnabled=undoDesign.Count>0;

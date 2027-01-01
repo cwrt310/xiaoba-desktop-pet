@@ -12,8 +12,6 @@ namespace XiaobaDesktop
             "M32.7,53 Q34,48 40,49 L50,53 60,49 Q66,48 67.3,53 L65,63 Q60,67 55,65 L45,65 Q40,67 35,63 Z");
         private static readonly Geometry Bodice = Geometry.Parse(
             "M40,49 Q50,54 60,49 L57,59 59,66 Q50,64 41,66 L43,59 Z");
-        private static readonly Brush Velvet = new LinearGradientBrush(
-            Color.FromRgb(27, 39, 89), Color.FromRgb(26, 20, 47), 90);
         private static readonly Brush Frost = new LinearGradientBrush(
             Color.FromRgb(249, 252, 255), Color.FromRgb(176, 190, 243), 90);
         private static readonly Brush Skin = new LinearGradientBrush(
@@ -35,17 +33,42 @@ namespace XiaobaDesktop
         private static readonly Pen PleatInk = new Pen(Brushes.LightSteelBlue, .6);
         private static readonly Geometry SideLock = Geometry.Parse(
             "M0,0 C-2,6 4,12 0,17 Q3,16 3,12 Q3.8,17 1,20 C8,15 3,6 0,0 Z");
-        private static readonly Pen UpperEdge = new Pen(Brushes.MidnightBlue, 8.9)
-            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        private static readonly Pen Upper = new Pen(Frost, 7.6)
-            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-
-        private static void Dress(DrawingContext dc)
+        // Replacement sleeves and chest cover the original clasped hands.
+        // Reuse the selected skirt's dyes on every articulated piece.
+        private sealed class Tailoring
         {
-            dc.DrawGeometry(Frost, Seam, Cape);
-            dc.DrawGeometry(Velvet, null, Bodice);
-            dc.DrawGeometry(null, Piping, Collar);
-            dc.DrawEllipse(Porcelain, Gold, new Point(50, 54), 3.65, 3.45);
+            internal readonly Brush Bodice, Sleeve, Cuff, Trim;
+            internal readonly Pen Seam, UpperEdge, Upper, Piping;
+            private static Color Tone(string hex) { return (Color)ColorConverter.ConvertFromString(hex); }
+
+            internal Tailoring(string ink,string top,string waist,string cloth,string shade,string band,string trim)
+            {
+                var outline=PanelTheme.Paint(ink);
+                Bodice=new LinearGradientBrush(Tone(top),Tone(waist),90);
+                Sleeve=new LinearGradientBrush(Tone(cloth),Tone(shade),75);
+                Cuff=new LinearGradientBrush(Tone(band),Tone(waist),55);
+                Trim=PanelTheme.Paint(trim);
+                Seam=new Pen(outline,.65) { LineJoin=PenLineJoin.Round };
+                Piping=new Pen(Trim,.72);
+                UpperEdge=new Pen(outline,8.8) { StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round };
+                Upper=new Pen(Sleeve,7.5) { StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round };
+            }
+        }
+
+        private static readonly Tailoring[] Clothes = {
+            new Tailoring("#192451","#243B76","#151632","#FAFCFF","#A2BAF3","#7CCBFF","#FAFFFF"),
+            new Tailoring("#813459","#F4879F","#A33361","#FFF8EC","#F9A1B7","#F87394","#FFE6A7"),
+            new Tailoring("#153658","#42CDB4","#126579","#F9FFFD","#8CE6DE","#63E8C3","#FFFFE9"),
+            new Tailoring("#36225C","#925CBF","#291E47","#EDE6FF","#9574D3","#A579E6","#FFE18A")
+        };
+        private Tailoring cloth=Clothes[0];
+
+        private void Dress(DrawingContext dc)
+        {
+            dc.DrawGeometry(cloth.Sleeve, cloth.Seam, Cape);
+            dc.DrawGeometry(cloth.Bodice, null, Bodice);
+            dc.DrawGeometry(null, cloth.Piping, Collar);
+            dc.DrawEllipse(Porcelain, cloth.Piping, new Point(50, 54), 3.65, 3.45);
             dc.DrawEllipse(Brushes.White, null, new Point(49, 53), .95, .95);
             dc.DrawLine(Gold, new Point(50, 57.4), new Point(50, 59));
             dc.DrawEllipse(Brushes.LightCyan, RainEdge, new Point(50, 59.6), .85, 1.2);
@@ -53,7 +76,7 @@ namespace XiaobaDesktop
 
         // Mirror a two-link arm about the centre. The elbow bends down and
         // out, then straightens as the wrist reaches its arc's highest point.
-        private static void Arm(DrawingContext dc, int side, Point wrist, double handAngle, bool open, bool covered = false)
+        private void Arm(DrawingContext dc, int side, Point wrist, double handAngle, bool open, bool covered = false)
         {
             dc.PushTransform(new ScaleTransform(side, 1, 50, 0));
             wrist.X = 50 + side * (wrist.X - 50);
@@ -65,20 +88,20 @@ namespace XiaobaDesktop
                 - lower * reach.X / Math.Max(1, reach.Y));
             outward.Normalize();
             Point elbow = shoulder + .5 * reach + bend * outward;
-            dc.DrawLine(UpperEdge, shoulder, elbow);
-            dc.DrawLine(Upper, shoulder, elbow);
+            dc.DrawLine(cloth.UpperEdge, shoulder, elbow);
+            dc.DrawLine(cloth.Upper, shoulder, elbow);
             Vector forearm = wrist - elbow;
             double tilt = Math.Atan2(forearm.Y, forearm.X) * 180 / Math.PI;
             dc.PushTransform(new TranslateTransform(wrist.X, wrist.Y));
             dc.PushTransform(new RotateTransform(tilt));
             dc.PushTransform(new ScaleTransform(Math.Max(.6, forearm.Length / 11), 1));
-            dc.DrawGeometry(Frost, Seam, Bell);
+            dc.DrawGeometry(cloth.Sleeve, cloth.Seam, Bell);
             dc.DrawGeometry(null, PleatInk, Pleats);
-            dc.DrawGeometry(Brushes.CornflowerBlue, Piping, Trim);
-            dc.DrawGeometry(Porcelain, null, Band);
-            dc.DrawLine(Piping, new Point(-10, -2), new Point(-6.5, -2.5));
+            dc.DrawGeometry(cloth.Cuff, cloth.Piping, Trim);
+            dc.DrawGeometry(cloth.Cuff, null, Band);
+            dc.DrawLine(cloth.Piping, new Point(-10, -2), new Point(-6.5, -2.5));
             dc.Pop();
-            dc.DrawEllipse(Velvet, Seam, new Point(-1.4, 0), 2.2, 5.6);
+            dc.DrawEllipse(cloth.Bodice, cloth.Seam, new Point(-1.4, 0), 2.2, 5.6);
             dc.DrawEllipse(Brushes.LightCyan, Gold, new Point(-3.4, 3.4), 1.15, 1.15);
             dc.Pop();
             if (!covered)

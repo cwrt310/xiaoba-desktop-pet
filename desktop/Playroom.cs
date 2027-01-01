@@ -23,6 +23,7 @@ namespace XiaobaDesktop
         private string gesture = "idle";
         private string gardenError;
         private int rewardMask = -1;
+        private PetWardrobe playClothes;
         private LakeBook Collection { get { return collection ?? (collection = new LakeBook()); } }
         private Dictionary<string, Animation> PlaySprites { get { return sprites ?? (sprites = Animation.Load()); } }
         private string PlayTitle { get { return "小巴 · " + Modes[(int)activity]; } }
@@ -115,6 +116,10 @@ namespace XiaobaDesktop
         {
             StopLake();
             activity=page;
+            if ((playClothes==null ? 0 : playClothes.Id)!=SavedOutfit)
+                playClothes=SavedOutfit==0 ? null : new PetWardrobe(SavedOutfit,PlaySprites);
+            if (page==Activity.Fishing) scene.Wardrobe=playClothes;
+            if (page==Activity.Party) ShowPartyPose();
             ShowPart("PartyPage",page==Activity.Party);
             ShowPart("FishingPage",page==Activity.Fishing);
             ShowPart("GardenPage",page==Activity.Garden);
@@ -186,7 +191,17 @@ namespace XiaobaDesktop
         {
             gesture=name;
             petSeconds=0;
-            playPet.Source=PlaySprites[name].Frames[0];
+            ShowPartyPose();
+        }
+
+        private void ShowPartyPose()
+        {
+            var motion=PlaySprites[gesture];
+            long frame=motion.FrameAt(gesture,(long)(petSeconds*1000));
+            if (gesture!="idle" && frame>=motion.Frames.Length) { React("idle"); return; }
+            var source=DesktopPreferences.ReduceMotion ? PlaySprites["idle"].Frames[0] :
+                motion.Frames[frame%motion.Frames.Length];
+            playPet.Source=playClothes==null ? source : playClothes.Dressed(source);
         }
 
         internal void TickParty(double seconds)
@@ -200,10 +215,7 @@ namespace XiaobaDesktop
                 if (journal.Game.Finished) Part<Button>("PlayAgain").Focus();
             }
             petSeconds+=seconds;
-            var motion=PlaySprites[gesture];
-            long frame=motion.FrameAt(gesture,(long)(petSeconds*1000));
-            if (gesture!="idle" && frame>=motion.Frames.Length) { React("idle"); return; }
-            playPet.Source=motion.Frames[frame%motion.Frames.Length];
+            ShowPartyPose();
         }
 
         internal void PlayFish(int index)

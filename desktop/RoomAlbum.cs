@@ -14,6 +14,8 @@ namespace XiaobaDesktop
     {
         private static readonly int[] Dates={1,3,7,14,30,100,365};
         private static readonly string[] Chapters={"初次见面","送你一颗心","桃花结","书架下的小鲸","湖畔留影","百日来信","相伴回忆录"};
+        private static readonly string[] EnglishChapters={"First meeting","A heart for you","Peach ribbon","A little whale","By the lake","A hundred days","Our year"};
+        private static string ChapterName(int i) { return L(Chapters[i],EnglishChapters[i]); }
         private static string RibbonFile { get { return Path.Combine(Profile.Home,"room-ribbon.txt"); } }
         private bool albumOpen,ribbonOn;
         private int selectedDay;
@@ -28,7 +30,7 @@ namespace XiaobaDesktop
             {
                 int day=d;
                 var tab=new Button { Content=day.ToString(),Margin=new Thickness(2,0,2,0),Padding=new Thickness(0),
-                    ToolTip="相伴 "+day+" 天 · "+Chapters[Array.IndexOf(Dates,day)] };
+                    ToolTip=L("相伴 "+day+" 天","Day "+day)+" · "+ChapterName(Array.IndexOf(Dates,day)) };
                 AutomationProperties.SetName(tab,tab.ToolTip.ToString());
                 tab.Click+=delegate { SelectPhoto(day); };
                 row.Children.Add(tab);
@@ -41,9 +43,12 @@ namespace XiaobaDesktop
                 if (!show) return;
                 bool installed=File.Exists(TransferTool);
                 ShowPart("TransferLocate",installed);
-                Label("TransferGuide",(installed ? "先定位迁移工具。" : "先在预览版 ZIP 的 Windows 目录找到 Transfer-Xiaoba.ps1。")+
+                Label("TransferGuide",L((installed ? "先定位迁移工具。" : "先在预览版 ZIP 的 Windows 目录找到 Transfer-Xiaoba.ps1。")+
                     "从托盘退出小巴后，右键脚本选「使用 PowerShell 运行」。在原电脑选「是」导出，再在新电脑选「否」恢复。\n"+
-                    "只导入自己的 .xiaoba 文件。包含昵称和小屋记录，不含消息、待办、长期记忆和密钥。请妥善保管。");
+                    "只导入自己的 .xiaoba 文件。含昵称和小屋记录。性格、互动习惯和画夹需在两端另选，不含消息、待办、长期记忆和密钥。文件未加密。",
+                    (installed ? "Locate the transfer tool. " : "Find Transfer-Xiaoba.ps1 in the Windows folder of the preview ZIP. ")+
+                    "Quit Xiaoba from the system tray. Right-click the script and choose Run with PowerShell. Choose Yes to export on the old PC and No to restore on the new PC.\n"+
+                    "Only import your own .xiaoba files. They include your nickname and room records. Opt in on both PCs for traits, habits and sketches. Messages, tasks, long-term memory and keys are excluded. Files are unencrypted."));
             });
             ClickOn("TransferLocate",delegate {
                 try
@@ -56,7 +61,7 @@ namespace XiaobaDesktop
                     }
                 }
                 catch (System.ComponentModel.Win32Exception) { }
-                Label("TransferGuide","请到预览版 ZIP 的 Windows 目录查找 Transfer-Xiaoba.ps1。");
+                Label("TransferGuide",L("请到预览版 ZIP 的 Windows 目录查找 Transfer-Xiaoba.ps1。","Find Transfer-Xiaoba.ps1 in the Windows folder of the preview ZIP."));
             });
             ClickOn("AlbumBack",HideAlbum);
             ClickOn("AlbumSave",ExportCard);
@@ -68,7 +73,7 @@ namespace XiaobaDesktop
             });
             ClickOn("AlbumRibbon",delegate {
                 if (!albumOpen || room.TotalDays<7) return;
-                if (!SaveRibbon(!ribbonOn)) { Label("AlbumHint","发带偏好没有保存，请稍后再试。"); return; }
+                if (!SaveRibbon(!ribbonOn)) { Label("AlbumHint",L("发带偏好没有保存，请稍后再试。","Could not save your ribbon choice. Try again.")); return; }
                 ShowDiary();
             });
         }
@@ -114,14 +119,15 @@ namespace XiaobaDesktop
 
         private void RefreshAlbum()
         {
-            Label("RoomDays","相伴 "+room.TotalDays+" 天"+(albumOpen ? "  ‹" : "  ›"));
-            Label("RoomTitle",albumOpen ? "成长相册" : readingDiary ? "相伴日记" : PetName+"的小屋");
+            Label("RoomDays",L("相伴 "+room.TotalDays+" 天",room.TotalDays+(room.TotalDays==1 ? " day" : " days"))+(albumOpen ? "  ‹" : "  ›"));
+            Label("RoomTitle",albumOpen ? L("成长相册","Album") : readingDiary ? L("相伴日记","Journal") : L(PetName+"的小屋",PetName+" · Room"));
             var toggle=Part<Button>("AlbumToggle");
             int n=Dates.Count(d=>d<=room.TotalDays);
             toggle.IsEnabled=n>0 && !room.Unavailable;
-            toggle.Content=albumOpen ? "收起相册" : "成长相册  "+n+" / "+Dates.Length;
-            Label("NextVisit",n==Dates.Length ? "七张来信都收好啦。想念哪一天，就回来翻翻。" :
-                "再来 "+(Dates[n]-room.TotalDays)+" 天解锁「"+Chapters[n]+"」。不用连续到访。");
+            toggle.Content=albumOpen ? L("收起相册","Close album") : L("成长相册  ","Album  ")+n+" / "+Dates.Length;
+            Label("NextVisit",n==Dates.Length ? L("七张来信都收好啦。想念哪一天，就回来翻翻。","All seven milestones are in your album.") :
+                L("再来 "+(Dates[n]-room.TotalDays)+" 天解锁「"+Chapters[n]+"」。不用连续到访。",
+                    (Dates[n]-room.TotalDays)+" more visit days to unlock “"+EnglishChapters[n]+"”. Visits can be on any days."));
             ShowPart("Album",albumOpen);
             ShowPart("DiaryIntro",!albumOpen);
             ShowPart("BondPage",!albumOpen);
@@ -137,15 +143,17 @@ namespace XiaobaDesktop
             var summary=room.Through(day);
             if (summary==null) return;
             selectedDay=day;
-            Label("AlbumTitle","第 "+day+" 天  ·  "+Chapters[index]);
+            Label("AlbumTitle",L("第 "+day+" 天","Day "+day)+"  ·  "+ChapterName(index));
             var buttons=Part<System.Windows.Controls.Primitives.UniformGrid>("AlbumDates").Children;
             for(int i=0;i<Dates.Length;i++)
             {
                 var b=(Button)buttons[i];
                 b.IsEnabled=Dates[i]<=room.TotalDays;
-                b.Background=i==index ? PanelTheme.Paint("#3F56C8") : PanelTheme.Paint("#ECEFFD");
-                b.Foreground=i==index ? Brushes.White : PanelTheme.Paint("#425BA4");
-                AutomationProperties.SetItemStatus(b,!b.IsEnabled ? "未解锁" : i==index ? "当前照片" : "已解锁");
+                b.ToolTip=L("相伴 "+Dates[i]+" 天","Day "+Dates[i])+" · "+ChapterName(i);
+                AutomationProperties.SetName(b,b.ToolTip.ToString());
+                b.Background=Tone(i==index ? "Accent" : "Soft");
+                b.Foreground=i==index ? Brushes.White : Tone("Link");
+                AutomationProperties.SetItemStatus(b,!b.IsEnabled ? L("未解锁","Locked") : i==index ? L("当前照片","Selected") : L("已解锁","Unlocked"));
             }
             var photo=Part<Image>("AlbumPhoto");
             photo.Source=RoomPostcard.Draw(PetName,day,room.StartDate.Value,summary.Date,summary.Stars,
@@ -155,8 +163,8 @@ namespace XiaobaDesktop
             Label("AlbumStory",AlbumLetter(summary));
             ShowPart("AlbumGreet",room.TotalDays>=3);
             ShowPart("AlbumRibbon",room.TotalDays>=7);
-            Part<Button>("AlbumRibbon").Content=ribbonOn ? "摘下发带" : "戴上发带";
-            Label("AlbumHint","图片含昵称、日期和累计数字。只在你点保存时导出到所选位置。");
+            Part<Button>("AlbumRibbon").Content=ribbonOn ? L("摘下发带","Remove ribbon") : L("戴上发带","Wear ribbon");
+            Label("AlbumHint",L("图片含昵称、日期和累计数字。只在你点保存时导出到所选位置。","This picture contains the nickname, dates and totals. Save exports it to a folder you choose."));
         }
 
         internal static string AlbumLetter(RoomJournal.VisitSummary visit)
@@ -187,17 +195,17 @@ namespace XiaobaDesktop
             var photo=Part<Image>("AlbumPhoto").Source as BitmapSource;
             if (!albumOpen || photo==null) return;
             var save=new SaveFileDialog { FileName="Xiaoba-Day-"+selectedDay+".png",AddExtension=true,
-                DefaultExt=".png",Filter="PNG 图片 (*.png)|*.png",Title="另存纪念照",OverwritePrompt=false };
+                DefaultExt=".png",Filter=L("PNG 图片 (*.png)|*.png","PNG image (*.png)|*.png"),Title=L("另存纪念照","Save a keepsake"),OverwritePrompt=false };
             try
             {
                 if (save.ShowDialog(this)!=true) return;
                 if (!String.Equals(Path.GetExtension(save.FileName),".png",StringComparison.OrdinalIgnoreCase))
-                { Label("AlbumHint","请选择 .png 文件名。"); return; }
+                { Label("AlbumHint",L("请选择 .png 文件名。","Choose a .png filename.")); return; }
                 SavePostcard(photo,save.FileName);
-                Label("AlbumHint","已保存到 "+save.FileName);
+                Label("AlbumHint",L("已保存到 ","Saved to ")+save.FileName);
             }
-            catch (IOException) { Label("AlbumHint","无法保存。请换一个新文件名，已有文件不会被覆盖。"); }
-            catch (UnauthorizedAccessException) { Label("AlbumHint","这个位置不能写入，请换个文件夹。"); }
+            catch (IOException) { Label("AlbumHint",L("无法保存。请换一个新文件名，已有文件不会被覆盖。","Could not save. Choose a new filename. Existing files are never overwritten.")); }
+            catch (UnauthorizedAccessException) { Label("AlbumHint",L("这个位置不能写入，请换个文件夹。","Cannot write here. Choose another folder.")); }
         }
 
         internal static void SavePostcard(BitmapSource photo,string file)

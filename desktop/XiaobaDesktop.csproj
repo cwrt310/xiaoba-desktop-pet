@@ -1,0 +1,35 @@
+<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Use the in-box Windows compiler, including on computers without the SDK.
+       All XAML and artwork are manifest resources so an update is still one EXE. -->
+  <PropertyGroup>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <AssemblyName>XiaobaDesktop</AssemblyName>
+    <RootNamespace>XiaobaDesktop</RootNamespace>
+    <OutputType>WinExe</OutputType>
+    <OutputPath>..\outputs\xiaoba\desktop\</OutputPath>
+    <Fx>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</Fx>
+    <Metadata>$(WINDIR)\System32\WinMetadata</Metadata>
+    <StartupObject>XiaobaDesktop.Program</StartupObject>
+    <StartupObject Condition="'$(TestHarness)'=='true'">RuntimeChecks</StartupObject>
+    <DefineConstants Condition="'$(TestHarness)'=='true'">TEST_HARNESS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" Exclude="*Checks.cs" />
+    <Compile Include="*Checks.cs" Condition="'$(TestHarness)'=='true'" />
+    <Compile Include="..\tests\*Checks.cs" Condition="'$(TestHarness)'=='true' And !Exists('RuntimeChecks.cs')" />
+    <Reference Include="$(Fx)\System.Runtime.dll;$(Fx)\System.Net.Http.dll;$(Fx)\System.Xaml.dll;$(Fx)\System.Windows.Forms.dll;$(Fx)\System.Drawing.dll;$(Fx)\System.Web.Extensions.dll;$(Fx)\System.IO.Compression.dll;$(Fx)\System.IO.Compression.FileSystem.dll" />
+    <Reference Include="$(Fx)\WPF\WindowsBase.dll;$(Fx)\WPF\PresentationCore.dll;$(Fx)\WPF\PresentationFramework.dll" />
+    <Reference Include="$(Metadata)\Windows.Foundation.winmd;$(Metadata)\Windows.ApplicationModel.winmd;$(Metadata)\Windows.UI.winmd" />
+    <EmbeddedResource Include="*.xaml;art\*.png;art\animations.txt">
+      <LogicalName>%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="Build">
+    <MakeDir Directories="$(OutputPath)" />
+    <Csc Sources="@(Compile)" References="@(Reference)" Resources="@(EmbeddedResource)"
+      MainEntryPoint="$(StartupObject)" TargetType="$(OutputType)" CodePage="65001"
+      Win32Icon="art\xiaoba.ico" Win32Manifest="app.manifest" Optimize="true"
+      DefineConstants="$(DefineConstants)" Platform="anycpu" OutputAssembly="$(OutputPath)$(AssemblyName).exe" />
+  </Target>
+  <Target Name="Rebuild" DependsOnTargets="Build" />
+</Project>

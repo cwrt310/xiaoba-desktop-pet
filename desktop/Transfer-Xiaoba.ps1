@@ -1,7 +1,7 @@
 ﻿# 右键选择“使用 PowerShell 运行”。命令行示例（Import 表示确认恢复）
 # .\Transfer-Xiaoba.ps1 -Action Export -Path 'D:\小巴.xiaoba'
 # .\Transfer-Xiaoba.ps1 -Action Import -Path 'D:\小巴.xiaoba'
-param([ValidateSet('Export','Import')][string]$Action, [string]$Path)
+param([ValidateSet('Export','Import')][string]$Action, [string]$Path, [switch]$IncludeMemories)
 $ErrorActionPreference = 'Stop'
 $interactive = $PSBoundParameters.Count -eq 0
 $profileDir = [IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'XiaobaDesktop')
@@ -21,6 +21,11 @@ $v1Keys = @($limits.Keys)
 # 外观 v1 为七字节，v2 追加七组 |dx,dy，每组最多十字节。
 $limits['room-style.txt'] = 77
 $v2Keys = @($limits.Keys)
+$limits['room-nature.json'] = 1024
+$limits['room-habits.txt'] = 256
+$limits['room-sketches.txt'] = 128
+$v3Keys = @($limits.Keys)
+$memoryKeys = @('room-nature.json','room-habits.txt','room-sketches.txt')
 
 function Assert-LocalPath([string]$file) {
     if ($file -notmatch '^[a-z]:\\' -or $file.Substring(2) -match '[:/*?"<>|\x00-\x1f]' -or
@@ -220,9 +225,83 @@ function Assert-RoomStyle([string]$text) {
     }
 }
 
+function Read-MemoryDate([string]$stamp) {
+    if ($stamp -cnotmatch '\A[0-9]{8}\z') { throw '日期格式无效' }
+    return [DateTime]::ParseExact($stamp,'yyyyMMdd',[Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Assert-Habits([string]$text) {
+    $f = $text.Split('|')
+    if ($f.Count -lt 6 -or $f.Count -gt 13 -or $f[0] -cnotin '1','2' -or $f[1] -cnotin '0','1') { throw '习惯数据版本无效' }
+    foreach ($i in 2,3) { if ($f[$i]) { $null = Read-MemoryDate $f[$i] } }
+    $latest = $null
+    foreach ($i in 4,5) {
+        if (!$f[$i]) { continue }
+        if ($f[$i] -cnotmatch '\A([0-9]{8}),(0|[1-9][0-9]{0,2}),(0|[1-9][0-9]?),([012])\z') { throw '布局数据无效' }
+        $stamp = $Matches[1]
+        $moves = [int]$Matches[2]
+        $style = [int]$Matches[3]
+        $rain = [int]$Matches[4]
+        $day = Read-MemoryDate $stamp
+        if ($moves -gt 127 -or ($style -band 57) -ne $style -or $moves+$style+$rain -eq 0) { throw '布局标记无效' }
+        if ($i -eq 4) { $latest = $day }
+        elseif (!$latest -or $latest -eq $day) { throw '布局日期无效' }
+    }
+    $digits = if ($f[0] -eq '1') { 7 } else { 14 }
+    $first = $prev = $null
+    for ($i=6; $i -lt $f.Count; $i++) {
+        $r = $f[$i].Split(',')
+        if ($r.Count -ne 2 -or $r[1].Length -ne $digits -or $r[1] -cnotmatch '\A[0-3]+\z' -or $r[1] -notmatch '[123]') { throw '互动统计无效' }
+        $day = Read-MemoryDate $r[0]
+        if (!$first) { $first = $day }
+        if (($prev -and $day -le $prev) -or ($day-$first).Days -ge 7) { throw '互动日期无效' }
+        $prev = $day
+    }
+}
+
+function Assert-Nature($data) {
+    Assert-Fields $data Version,ActiveDays,Totals,Recent
+    $days = Read-Number $data.ActiveDays 3652059
+    if ((Read-Number $data.Version) -ne 1 -or $days -eq 0) { throw '性格版本无效' }
+    Assert-Array $data.Totals 3
+    Assert-Array $data.Recent 14
+    $n = [Math]::Min(14,$days)
+    if ($data.Totals.ChildNodes.Count -ne 3 -or $data.Recent.ChildNodes.Count -ne $n) { throw '性格条目无效' }
+    $older = $days - $n
+    $prev = $older - 1
+    $seen = @(0,0,0)
+    foreach ($row in $data.Recent.ChildNodes) {
+        Assert-Array $row 2
+        if ($row.ChildNodes.Count -ne 2) { throw '性格行无效' }
+        $stamp = Read-Number $row.ChildNodes[0] 3652058
+        $bits = Read-Number $row.ChildNodes[1] 7
+        if ($stamp -le $prev -or !$bits) { throw '性格日期无效' }
+        $prev = $stamp
+        for ($i=0;$i -lt 3;$i++) { $seen[$i] += ($bits -shr $i) -band 1 }
+    }
+    $sum = 0
+    for ($i=0;$i -lt 3;$i++) {
+        $diff = (Read-Number $data.Totals.ChildNodes[$i] $days) - $seen[$i]
+        if ($diff -lt 0 -or $diff -gt $older) { throw '性格统计无效' }
+        $sum += $diff
+    }
+    if ($sum -lt $older) { throw '历史统计不完整' }
+}
+
 function Assert-Progress($key, [byte[]]$bytes) {
     try {
         $text = [Text.UTF8Encoding]::new($false,$true).GetString($bytes)
+        if ($key -eq 'room-habits.txt') { Assert-Habits $text; return }
+        if ($key -eq 'room-sketches.txt') {
+            if ($text -cnotmatch '\A1(\|[0-9]{8}[0-6][01]){1,7}\z') { throw '画夹格式无效' }
+            $prev = $null
+            foreach ($page in $text.Split('|') | Select-Object -Skip 1) {
+                $day = Read-MemoryDate $page.Substring(0,8)
+                if ($prev -and $day -ge $prev) { throw '画夹日期无效' }
+                $prev = $day
+            }
+            return
+        }
         if ($key -eq 'room-star-best.txt') {
             if ($text -cnotmatch '\A[1-9][0-9]{0,2}\z') { throw '星星纪录无效' }
             return
@@ -244,6 +323,7 @@ function Assert-Progress($key, [byte[]]$bytes) {
         $doc = [xml]::new()
         try { $doc.Load($reader) } finally { $reader.Dispose() }
         $data = $doc.DocumentElement
+        if ($key -eq 'room-nature.json') { Assert-Nature $data; return }
         if ($key -eq 'room.json') { Assert-Room $data; return }
         if ($key -eq 'fishing.json') { Assert-Fishing $data; return }
         Assert-Fields $data Version,Daily,DailyTaps,DailyUndo,Free,FreeTaps,FreeUndo,DayBest,FreeBest,Starfish
@@ -264,6 +344,7 @@ function Assert-Progress($key, [byte[]]$bytes) {
 function Read-Profile {
     $files = @{}
     foreach ($key in $limits.Keys) {
+        if ($key -in $memoryKeys -and !$IncludeMemories) { continue }
         $file = [IO.Path]::Combine($profileDir, $key)
         Assert-LocalPath $file
         try { $bytes = Read-Limited $file $limits[$key] }
@@ -281,7 +362,10 @@ function Save-Package($files, $file) {
     $writer = [IO.BinaryWriter]::new($buffer)
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        if ($files.ContainsKey('room-style.txt')) {
+        if (@($memoryKeys | Where-Object { $files.ContainsKey($_) }).Count) {
+            $version = 'XIAOBA03'
+            $keys = $v3Keys
+        } elseif ($files.ContainsKey('room-style.txt')) {
             $version = 'XIAOBA02'
             $keys = $v2Keys
         } else {
@@ -299,7 +383,7 @@ function Save-Package($files, $file) {
 }
 
 function Read-Package($file) {
-    $bytes = Read-Limited $file (2MB+9KB)
+    $bytes = Read-Limited $file (2MB+12KB)
     $size = $bytes.Length - 32
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
@@ -311,6 +395,7 @@ function Read-Package($file) {
         switch -CaseSensitive ([Text.Encoding]::ASCII.GetString($reader.ReadBytes(8))) {
             'XIAOBA01' { $keys = $v1Keys }
             'XIAOBA02' { $keys = $v2Keys }
+            'XIAOBA03' { $keys = $v3Keys }
             default { throw '不支持此迁移包版本。' }
         }
         $files = @{}
@@ -386,6 +471,9 @@ function Invoke-Transfer {
         if ($choice -eq 'Cancel') { return }
         if ($choice -eq 'Yes') {
             $Action = 'Export'
+            $IncludeMemories = [Windows.Forms.MessageBox]::Show(
+                "额外带上培养的性格、互动习惯和画夹吗？含互动日期，请仅在自己的设备之间传输。不会导出消息、授权或自定义笔记。",
+                '小巴 · 可选记忆','YesNo','Question','Button2') -eq 'Yes'
             $dialog = [Windows.Forms.SaveFileDialog]::new()
             $dialog.FileName = "小巴-$(Get-Date -Format yyyyMMdd-HHmmss).xiaoba"
             $dialog.OverwritePrompt = $false
@@ -406,8 +494,16 @@ function Invoke-Transfer {
     Assert-LocalPath $Path
     if ($Action -eq 'Import') {
         $incoming = Read-Package $Path
+        $hasMemory = @($memoryKeys | Where-Object { $incoming.ContainsKey($_) }).Count -gt 0
+        if ($hasMemory -and $interactive) {
+            $IncludeMemories = [Windows.Forms.MessageBox]::Show(
+                '包内有性格、互动习惯或画夹。要一起恢复吗？选择否只导入普通进度。','小巴 · 可选记忆','YesNo','Question','Button2') -eq 'Yes'
+        }
+        if (!$IncludeMemories) { foreach ($key in $memoryKeys) { $incoming.Remove($key) } }
+        if (!$incoming.Count) { throw '没有选中的项目。恢复记忆需明确勾选或指定 -IncludeMemories。' }
+        $items = ($incoming.Keys | Sort-Object) -join '、'
         if ($interactive -and [Windows.Forms.MessageBox]::Show(
-            "仅恢复自己导出的进度。确认用这个包覆盖本机对应项目吗？`n$Path`n`n先自动备份已有进度。包中缺少的项目保持不变。",
+            "仅恢复自己导出的进度。确认用这个包覆盖本机对应项目吗？`n$Path`n`n将恢复 $items 。先自动备份已有进度。包中缺少的项目保持不变。",
             '小巴 · 确认恢复','YesNo','Warning','Button2') -ne 'Yes') { return }
     }
     $mutex = [Threading.Mutex]::new($false,$channel)
@@ -421,6 +517,13 @@ function Invoke-Transfer {
             Save-Package $old $Path
             $tip = if ($old.ContainsKey('room-style.txt')) { '含小屋外观，请使用新版迁移工具恢复。' } else { '请将这个文件带到新电脑。' }
             return "已导出 $($old.Count) 项进度。$tip`n$Path"
+        }
+        # An import cannot override a local choice to pause learning.
+        if ($incoming.ContainsKey('room-habits.txt') -and $old.ContainsKey('room-habits.txt')) {
+            $raw = [Text.Encoding]::UTF8.GetString($incoming['room-habits.txt'])
+            if ([Text.Encoding]::UTF8.GetString($old['room-habits.txt'])[2] -eq '0') {
+                $incoming['room-habits.txt'] = [Text.Encoding]::UTF8.GetBytes($raw.Remove(2,1).Insert(2,'0'))
+            }
         }
         $note = Restore-Profile $old $incoming
         return "已恢复 $($incoming.Count) 项进度。可以重新启动小巴了。`n$note"

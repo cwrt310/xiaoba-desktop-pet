@@ -76,6 +76,9 @@ namespace XiaobaDesktop
         private int shownGrowth=-1, shownCountdown=-1;
         private bool flowerNotice, floatingNotice, canWater=true;
 
+        private static readonly string[] EnglishStages={"Leaves","Bud","Opening","Bloom"};
+        private static string FlowerStageName(int stage) { return L(FlowerNames[stage],EnglishStages[stage]); }
+
         private void RefreshFlowerPreview()
         {
             int stage=interior.ActualStage;
@@ -83,10 +86,11 @@ namespace XiaobaDesktop
             if (changed)
             {
                 shownGrowth=stage;
-                Label("RoomGrowth","窗边花 · "+FlowerNames[stage]+"   专注 "+stage+"/3 天");
+                Label("RoomGrowth",L("窗边花 · "+FlowerNames[stage]+"   专注 "+stage+"/3 天",EnglishStages[stage]+" · "+stage+"/3 focus days"));
                 Part<Button>("RoomWater").ToolTip=stage<3 ?
-                    "给窗边花浇水，预览「"+FlowerNames[stage+1]+"」15 秒。专注天数保持不变。" :
-                    "给盛开的窗边花浇水";
+                    L("给窗边花浇水，预览「"+FlowerNames[stage+1]+"」15 秒。专注天数保持不变。",
+                        "Water the plant to preview the next stage for 15 seconds. Your focus days stay the same.") :
+                    L("给盛开的窗边花浇水","Water the flowering plant");
                 Part<TextBlock>("RoomGrowth").ToolTip=FlowerGuide(stage);
             }
             int remaining=interior.PreviewSeconds;
@@ -101,7 +105,7 @@ namespace XiaobaDesktop
                     // Leave the shelf and its star reachable in the 288 DIP room.
                     var badge=Part<Border>("FlowerPreview");
                     badge.HorizontalAlignment=floating ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-                    Label("PreviewStages",(floating ? "" : FlowerNames[stage]+" → ")+FlowerNames[stage+1]);
+                    Label("PreviewStages",(floating ? "" : FlowerStageName(stage)+" → ")+FlowerStageName(stage+1));
                 }
             }
             bool available=!interior.WaterPending && remaining==0;
@@ -113,7 +117,7 @@ namespace XiaobaDesktop
             if (shownCountdown!=remaining)
             {
                 shownCountdown=remaining;
-                if (remaining>0) Label("FlowerCountdown",remaining+" 秒");
+                if (remaining>0) Label("FlowerCountdown",remaining+L(" 秒","s"));
             }
         }
 
@@ -122,7 +126,7 @@ namespace XiaobaDesktop
         private static ToolTip FlowerGuide(int current)
         {
             var panel=new StackPanel { Background=Brushes.White, Margin=new Thickness(5) };
-            panel.Children.Add(new TextBlock { Text="窗边花  ·  成长图鉴", FontSize=15,
+            panel.Children.Add(new TextBlock { Text=L("窗边花  ·  成长图鉴","Flower growth"), FontSize=15,
                 FontWeight=FontWeights.SemiBold, Foreground=PanelTheme.Paint("#1A4D49") });
             var row=new UniformGrid {Rows=1,Columns=4,Margin=new Thickness(0,8,0,8)};
             var leaves=RoomArt.Layer(Furnishing.Plant,1,0,0,0,0,0,false);
@@ -142,9 +146,9 @@ namespace XiaobaDesktop
                 Canvas.SetLeft(bloom,-349); Canvas.SetTop(bloom,-142);
                 art.Children.Add(bloom);
                 stack.Children.Add(new Viewbox { Width=62,Height=75,Child=art });
-                stack.Children.Add(new TextBlock { Text=FlowerNames[i],TextAlignment=TextAlignment.Center,
+                stack.Children.Add(new TextBlock { Text=FlowerStageName(i),TextAlignment=TextAlignment.Center,
                     FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=PanelTheme.Paint("#204956") });
-                stack.Children.Add(new TextBlock { Text=i==current ? "当前" : i==0 ? "初始" : "第 "+i+" 天",
+                stack.Children.Add(new TextBlock { Text=i==current ? L("当前","Now") : i==0 ? L("初始","Start") : L("第 "+i+" 天","Day "+i),
                     TextAlignment=TextAlignment.Center,FontSize=12,
                     Foreground=PanelTheme.Paint(i==current ? "#006A5D" : "#607389") });
                 row.Children.Add(new Border { Child=stack, CornerRadius=new CornerRadius(10),
@@ -152,7 +156,7 @@ namespace XiaobaDesktop
             }
             panel.Children.Add(row);
             panel.Children.Add(new TextBlock {
-                Text="完成专注后当天回小屋，每天算一次。\n浇花可以预览下一阶段，不增加专注天数。",
+                Text=L("完成专注后当天回小屋，每天算一次。\n浇花可以预览下一阶段，不增加专注天数。","Visit after a focus session, once per day.\nWatering previews the next stage."),
                 FontSize=13, Foreground=PanelTheme.Paint("#405779"), LineHeight=19 });
             return new ToolTip { Content=panel, Background=Brushes.White,
                 BorderBrush=PanelTheme.Paint("#B6DFD9"), Placement=PlacementMode.Top };

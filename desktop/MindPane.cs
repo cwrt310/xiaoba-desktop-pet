@@ -33,7 +33,7 @@ namespace XiaobaDesktop
             editor = Part<TextBox>("NewFact");
             finder = Part<TextBox>("FindFact");
             var threshold = Part<ComboBox>("IdleMinutes");
-            foreach (int minutes in PetOptions.Thresholds) threshold.Items.Add(minutes + " 分钟");
+            foreach (int minutes in PetOptions.Thresholds) threshold.Items.Add(minutes + L(" 分钟"," min"));
             LoadPreferences();
             ShowOptions();
             threshold.SelectionChanged += delegate { SaveOptions(); };
@@ -51,12 +51,12 @@ namespace XiaobaDesktop
                 editor.Focus();
             });
             ClickOn("ForgetAll", delegate {
-                if (MessageBox.Show(this, "清空全部长期记忆？自定义时长会复原，当前计时、待办和消息不受影响。",
-                    "清空长期记忆", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                if (MessageBox.Show(this, L("清空全部长期记忆？自定义时长会复原，当前计时、待办和消息不受影响。","Clear all memories and restore default durations? Active timers, tasks and messages will stay."),
+                    L("清空长期记忆","Clear memories"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
                     ChangeMemory(delegate {
                         book.Clear();
                         ResetEditor(HasMemoryDraft);
-                        AfterMemoryChange("长期记忆已清空。", true);
+                        AfterMemoryChange(L("长期记忆已清空。","Memories cleared. "), true);
                     });
             });
             editor.TextChanged += delegate { SyncEditor(); };
@@ -70,12 +70,18 @@ namespace XiaobaDesktop
         {
             if (!SelectTab(PanelPage.Home)) return;
             Refresh(DateTime.UtcNow);
-            input.Focus();
+            if (!String.IsNullOrEmpty(input.Text)) input.Focus();
+            else Part<Button>(model.Clock.Active ? "Pause" : "Standard").Focus();
         }
 
         internal void OpenMind(string query = null)
         {
-            if (!SelectTab(PanelPage.Mind)) return;
+            OpenSettings(query==null ? settingsSection : SettingsSection.Memory);
+            if (query!=null) RefreshMemories(query);
+        }
+
+        private void RefreshMemories(string query)
+        {
             if (book.Unavailable)
             {
                 book = new MemoryBook();
@@ -86,8 +92,8 @@ namespace XiaobaDesktop
             }
             ShowOptions();
             ShowFacts(query);
-            Explain(book.Unavailable ? "记忆文件暂时无法读取，已保留原文件。" :
-                editing != null ? "正在修改，点击「更新」替换原文。" : PreferenceHint(), book.Unavailable);
+            Explain(book.Unavailable ? L("记忆文件暂时无法读取，已保留原文件。","Memory file unavailable. The original file is intact.") :
+                editing != null ? L("正在修改，点击「更新」替换原文。","Select Update to replace this memory.") : PreferenceHint(), book.Unavailable);
             if (query == "") Part<ScrollViewer>("MindView").ScrollToTop();
             if (!String.IsNullOrEmpty(query))
             {
@@ -113,8 +119,8 @@ namespace XiaobaDesktop
             Part<CheckBox>("ReturnSummary").IsChecked = options.ReturnBrief;
             Part<CheckBox>("ReturnSummary").IsEnabled = options.Aware;
             Part<ComboBox>("IdleMinutes").SelectedIndex = Array.IndexOf(PetOptions.Thresholds, options.AwayMinutes);
-            Part<ComboBox>("IdleMinutes").IsEnabled = options.Aware;
-            Part<TextBlock>("IdleLabel").Opacity = options.Aware ? 1 : .55;
+            Part<ComboBox>("IdleMinutes").IsEnabled = options.Aware && options.WatchIdle;
+            Part<TextBlock>("IdleLabel").Opacity = options.Aware && options.WatchIdle ? 1 : .55;
             settingOptions = false;
             UpdateEnvironment();
         }
@@ -141,16 +147,22 @@ namespace XiaobaDesktop
         {
             if (lastTopic != model.Clock.Label) Related();
             if (Part<ScrollViewer>("MindView").Visibility != Visibility.Visible) return;
-            Label("EnvironmentState", context.Description);
+            Label("EnvironmentState",L(context.Description,!context.Options.Aware ? "Desktop sensing is off" :
+                context.Locked ? "Windows is locked" : context.Away ? "Away" : context.Suppress ? "Quiet mode" : "Desktop sensing is on"));
             Label("Decision", Decision());
             UpdateChatControls();
         }
 
         private string Decision()
         {
-            if (Messages.QuietUntil() > DateTime.UtcNow) return "手动免打扰中，静默收件";
-            if (model.Clock.Unavailable) return "计时文件被占用，暂时静默收件";
-            return model.SilentAt(DateTime.UtcNow) ? "专注中，静默收件并在结束时汇总" : context.Reason;
+            if (Messages.QuietUntil() > DateTime.UtcNow) return L("手动免打扰中，静默收件","Do Not Disturb is on");
+            if (model.Clock.Unavailable) return L("计时文件被占用，暂时静默收件","Timer unavailable. Alerts are quiet.");
+            if (model.SilentAt(DateTime.UtcNow)) return L("专注中，静默收件并在结束时汇总","Quiet inbox until the timer ends");
+            if (!PanelTheme.English) return context.Reason;
+            if (context.Reason.Contains("会议")) return "Quiet hours for weekday meetings";
+            if (context.Reason=="正在检查") return "Checking desktop status";
+            if (context.Suppress) return context.Away ? "Idle. Alerts are quiet." : "Quiet while Windows is busy";
+            return "Notifications follow your settings";
         }
 
         private void Offer(string text, string label, Action action)
@@ -166,64 +178,65 @@ namespace XiaobaDesktop
         {
             var clock = model.Clock;
             if (clock.Unavailable || clock.Active && !clock.Paused && clock.DueUtc <= now)
-            { Reply("这一轮的计时还在恢复或结算，稍后再看看。"); return; }
+            { Reply(L("这一轮的计时还在恢复或结算，稍后再看看。","The timer is restoring or finishing. Check again shortly.")); return; }
             if (clock.Active)
             {
                 string time = Time(clock.RemainingSeconds(now));
-                if (clock.Paused) Offer("本轮还剩 " + time + "，要接着计时吗？", "继续本轮",
+                if (clock.Paused) Offer(L("本轮还剩 " + time + "，要接着计时吗？",time+" left. Resume this session?"), L("继续本轮","Resume session"),
                     delegate { if (model.Clock.Paused) Submit("继续"); });
-                else Reply(clock.IsBreak ? "休息还剩 " + time + "，先让眼睛放松一下。" :
-                    "专注还剩 " + time + "，我会把消息留到这一轮结束。");
+                else Reply(clock.IsBreak ? L("休息还剩 " + time + "，先让眼睛放松一下。",time+" of break left. Rest your eyes.") :
+                    L("专注还剩 " + time + "，我会把消息留到这一轮结束。",time+" of focus left. Notifications will stay quiet."));
                 return;
             }
             if (context.Suppress || Messages.QuietUntil() > now)
-            { Reply(Decision() + "。需要时可以手动查看信封。"); return; }
+            { Reply(Decision() + L("。需要时可以手动查看信封。",". Open your inbox at any time.")); return; }
             var alarm = model.Items.FirstOrDefault(i => i.Timed);
             if (alarm != null && alarm.DueTicks <= now.Ticks + 10 * TimeSpan.TicksPerMinute)
             {
-                Offer("十分钟内有一条提醒，先留出时间再开始下一轮。", "查看清单",
+                Offer(L("十分钟内有一条提醒，先留出时间再开始下一轮。","A reminder is due within ten minutes. Leave time for it before starting another session."), L("查看清单","View tasks"),
                     delegate { Part<StackPanel>("Items").BringIntoView(); });
                 return;
             }
             if (brief.Attention > 0)
             {
-                Offer(brief.Summary() + "。建议先看需要处理的消息。", "查看需关注消息",
+                Offer(L(brief.Summary() + "。建议先看需要处理的消息。",brief.Attention+" messages need attention."), L("查看需关注消息","View priority messages"),
                     delegate { OpenMessages("", true, true); });
                 return;
             }
-            if (brief.Incomplete) { Reply("有消息还没读到，请稍后再核对。"); return; }
+            if (brief.Incomplete) { Reply(L("有消息还没读到，请稍后再核对。","Some messages are unavailable. Check again later.")); return; }
             var task = model.Items.FirstOrDefault(i => !i.Timed);
             if (task != null)
             {
                 int minutes = preferences.Focus;
                 if (alarm != null) minutes = Math.Min(minutes, (int)((alarm.DueTicks - now.Ticks) / TimeSpan.TicksPerMinute) - 1);
-                string reason = minutes < preferences.Focus ? "给下一条提醒预留一分钟。" :
-                    preferences.HasFocus ? "沿用你记下的专注时长。" : "从清单里最早的待办开始。";
-                Offer(reason + "建议先做「" + task.Text + "」。", "为这项待办专注 " + minutes + " 分钟", delegate {
+                string reason = minutes < preferences.Focus ? L("给下一条提醒预留一分钟。","Leave a minute before the next reminder. ") :
+                    preferences.HasFocus ? L("沿用你记下的专注时长。","Using your preferred duration. ") : L("从清单里最早的待办开始。","Start with the oldest task. ");
+                Offer(reason + L("建议先做「" + task.Text + "」。","Try “"+task.Text+"”."), L("为这项待办专注 " + minutes + " 分钟","Focus for "+minutes+" min"), delegate {
                     if (!model.Items.Any(i => i.Id == task.Id) || model.Items.Any(i => i.Timed &&
                         i.DueTicks <= DateTime.UtcNow.AddMinutes(minutes).Ticks)) { Submit("下一步"); return; }
                     Submit("专注" + minutes + "分钟 " + task.Text);
                 });
                 return;
             }
-            if (brief.Unread > 0) Offer(brief.Summary() + "。现在可以一起看完。", "查看未读", delegate { OpenMessages("", true); });
-            else Reply("目前没有需要处理的未读或待办。可以休息一下，或记下下一件事。");
+            if (brief.Unread > 0) Offer(L(brief.Summary() + "。现在可以一起看完。",brief.Unread+" unread messages. Catch up now?"), L("查看未读","View unread"), delegate { OpenMessages("", true); });
+            else Reply(L("目前没有需要处理的未读或待办。可以休息一下，或记下下一件事。","You are all caught up. Take a break or add a new task."));
         }
 
         private void LoadPreferences()
         {
             preferences = MemoryPreferences.From(book);
-            Part<Button>("Standard").Content = preferences.Focus + " 分钟";
-            Part<Button>("Break").Content = "休息 " + preferences.Break + " 分";
+            Part<Button>("Standard").Content = preferences.Focus + L(" 分钟"," min");
+            Part<Button>("Break").Content = L("休息 " + preferences.Break + " 分","Break " + preferences.Break + "m");
             Part<Button>("Break").FontSize = preferences.Break >= 100 ? 12 : 13;
-            Part<Button>("Short").Content = (preferences.Focus == 15 ? 25 : 15) + " 分钟";
-            Part<Button>("Long").Content = (preferences.Focus == 45 ? 25 : 45) + " 分钟";
+            Part<Button>("Short").Content = (preferences.Focus == 15 ? 25 : 15) + L(" 分钟"," min");
+            Part<Button>("Long").Content = (preferences.Focus == 45 ? 25 : 45) + L(" 分钟"," min");
             Part<Button>("Standard").ToolTip = preferences.HasFocus ? "来自长期记忆，修改或删除可调整时长" : "开始 25 分钟专注";
             Part<Button>("Break").ToolTip = preferences.HasBreak ? "来自长期记忆，修改或删除可调整时长" : "休息 5 分钟";
         }
 
         private string PreferenceHint()
         {
+            if (PanelTheme.English) return "Default focus " + preferences.Focus + " min and break " + preferences.Break + " min. The latest preference wins.";
             return "默认专注 " + preferences.Focus + " 分钟，休息 " + preferences.Break + " 分钟。同类取最新一条。";
         }
 
@@ -234,7 +247,7 @@ namespace XiaobaDesktop
             int matches = c.Active && !c.IsBreak && !String.IsNullOrWhiteSpace(c.Label)
                 ? book.Recall(c.Label, DateTime.UtcNow).Count : 0;
             ShowPart("Relevant", matches != 0);
-            if (matches != 0) Part<Button>("Relevant").Content = "查看与这轮专注相关的 " + matches + " 条记忆";
+            if (matches != 0) Part<Button>("Relevant").Content = L("查看与这轮专注相关的 " + matches + " 条记忆", "Related memories ("+matches+")");
         }
 
         private string StoreFact(string text, string id, bool fromEditor = false)
@@ -244,7 +257,7 @@ namespace XiaobaDesktop
             error = id == null ? book.Save(text, DateTime.UtcNow) : book.Update(id, text, DateTime.UtcNow);
             if (error != null) return error;
             if (fromEditor) ResetEditor();
-            AfterMemoryChange(id == null ? "已保存。" : "已更新。", fromEditor);
+            AfterMemoryChange(id == null ? L("已保存。","Saved. ") : L("已更新。","Updated. "), fromEditor);
             return null;
         }
 
@@ -272,7 +285,7 @@ namespace XiaobaDesktop
         {
             editing = null;
             if (!keepDraft) editor.Clear();
-            Part<Button>("Store").Content = "保存";
+            Part<Button>("Store").Content = L("保存","Save");
             ShowPart("UndoEdit", false);
         }
 
@@ -280,13 +293,13 @@ namespace XiaobaDesktop
         {
             if (editing == null || editing.Id != item.Id)
             {
-                if (HasMemoryDraft && MessageBox.Show(this, "放弃当前草稿，修改另一条记忆？", "修改记忆",
+                if (HasMemoryDraft && MessageBox.Show(this, L("放弃当前草稿，修改另一条记忆？","Discard the draft and edit another memory?"), L("修改记忆","Edit memory"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 editing = item;
                 editor.Text = item.Text;
-                Part<Button>("Store").Content = "更新";
+                Part<Button>("Store").Content = L("更新","Update");
                 ShowPart("UndoEdit", true);
-                Explain("正在修改，点击「更新」替换原文。");
+                Explain(L("正在修改，点击「更新」替换原文。","Select Update to replace this memory."));
                 RenderFacts();
                 editor.SelectAll();
             }
@@ -296,7 +309,6 @@ namespace XiaobaDesktop
 
         private void AfterMemoryChange(string feedback, bool showAll = false)
         {
-            ClearDiaryPage();
             LoadPreferences();
             Related();
             ShowFacts(showAll ? "" : null);
@@ -305,9 +317,9 @@ namespace XiaobaDesktop
             Explain(feedback + PreferenceHint());
         }
 
-        private static readonly Brush FactMuted = PanelTheme.Paint("#55698F");
-        private static readonly Brush FactAccent = PanelTheme.Paint("#3859D9");
-        private static readonly Brush FactWarning = PanelTheme.Paint("#A03049");
+        private static Brush FactMuted { get { return Tone("Muted"); } }
+        private static Brush FactAccent { get { return Tone("Link"); } }
+        private static Brush FactWarning { get { return Tone("Danger"); } }
 
         private void Explain(string text, bool error = false)
         {
@@ -323,9 +335,9 @@ namespace XiaobaDesktop
             catch (IOException)
             {
                 if (book.Unavailable) RenderFacts();
-                Explain(book.Unavailable ? "记忆文件已更改，请重新打开此页。" : "记忆文件被占用，操作未保存。", true);
+                Explain(book.Unavailable ? L("记忆文件已更改，请重新打开此页。","Memory file changed. Reopen this page.") : L("记忆文件被占用，操作未保存。","Memory file in use. Changes were not saved."), true);
             }
-            catch (UnauthorizedAccessException) { Explain("无法写入记忆文件，操作未保存。", true); }
+            catch (UnauthorizedAccessException) { Explain(L("无法写入记忆文件，操作未保存。","Cannot save the memory file."), true); }
         }
 
         private static readonly Geometry EditFactGlyph = Geometry.Parse(
@@ -355,14 +367,14 @@ namespace XiaobaDesktop
             string query = finder.Text.Trim();
             int count = book.Items.Count();
             var rows = query.Length == 0 && !book.Unavailable ? book.Items.ToList() : book.Recall(query, DateTime.UtcNow);
-            Label("MemoryCount", book.Unavailable ? "暂不可用" :
+            Label("MemoryCount", book.Unavailable ? L("暂不可用","Unavailable") :
                 query.Length == 0 ? count + " / 64" : "找到 " + rows.Count + " 条");
             Part<Button>("ForgetAll").IsEnabled = count > 0 && !book.Unavailable;
             SyncEditor();
             ShowPart("EmptyFacts", rows.Count == 0);
-            Label("MemoryEmpty", book.Unavailable ? "暂时读不到记忆" : count == 0 ? "还没有长期记忆" : "没有匹配的记忆");
-            Label("MemoryEmptyHint", book.Unavailable ? "请检查 memory.json 后重新打开此页。" :
-                count == 0 ? "试试在上方保存「项目名称是小巴」。" : "试试更短的关键词，或点击「全部」。");
+            Label("MemoryEmpty", book.Unavailable ? L("暂时读不到记忆","Memory unavailable") : count == 0 ? L("还没有长期记忆","No memories yet") : L("没有匹配的记忆","No matches"));
+            Label("MemoryEmptyHint", book.Unavailable ? L("请检查 memory.json 后重新打开此页。","Check memory.json and reopen this page.") :
+                count == 0 ? L("试试在上方保存「项目名称是小巴」。","Save a note above, such as a project name.") : L("试试更短的关键词，或点击「全部」。","Try a shorter keyword or select All."));
             int pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize);
             page = Math.Max(0, Math.Min(page, pages - 1));
             ShowPart("AllFacts", finder.Text.Length > 0 || page > 0);
@@ -380,12 +392,12 @@ namespace XiaobaDesktop
                 remove.Margin = new Thickness(3,0,0,0);
                 edit.Click += delegate { EditFact(item); };
                 remove.Click += delegate {
-                    if (MessageBox.Show(this, "确定删除这条长期记忆？\n" + item.Text, "删除记忆",
+                    if (MessageBox.Show(this, L("确定删除这条长期记忆？\n","Delete this memory?\n") + item.Text, L("删除记忆","Delete memory"),
                         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                     ChangeMemory(delegate {
                         book.Remove(item.Id);
                         if (editing != null && editing.Id == item.Id) ResetEditor(HasMemoryDraft);
-                        AfterMemoryChange("已删除。");
+                        AfterMemoryChange(L("已删除。","Deleted. "));
                     });
                 };
                 actions.Children.Add(edit); actions.Children.Add(remove);

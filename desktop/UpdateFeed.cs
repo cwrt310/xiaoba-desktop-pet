@@ -143,8 +143,7 @@ namespace XiaobaDesktop
 
         private static byte[] Fetch(string url, int expected, Action<int> progress)
         {
-            // The standalone Framework compiler can default to legacy TLS versions.
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            // Use the OS TLS defaults. Never change network policy for other components.
             var elapsed = Stopwatch.StartNew();
             var uri = new Uri(url);
             for (int redirects = 0; ; redirects++)

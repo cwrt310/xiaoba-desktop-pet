@@ -55,6 +55,7 @@ namespace XiaobaDesktop
             if (editing!=EditingLayout) CancelFurniture();
             EditingLayout=editing;
             selectedPiece=selected;
+            SortLayers();
             if (!editing) Cursor=Cursors.Arrow;
             DrawGuide();
         }
@@ -73,7 +74,9 @@ namespace XiaobaDesktop
             SetLeft(guide,bounds.Left); SetTop(guide,bounds.Top);
             bool overlap=RoomBounds.Crowded(arrangement,item);
             guide.BorderBrush=pieceLabel.Background=overlap ? crowded : placing;
-            pieceName.Text=RoomBounds.Names[(int)item]+(overlap ? " · 有重叠" : movingPiece ? " · 移动中" : " · 拖动");
+            pieceName.Text=PanelTheme.PlaceName((int)item)+PanelTheme.Text(
+                overlap ? " · 有重叠" : movingPiece ? " · 移动中" : " · 拖动",
+                overlap ? " · Overlap" : movingPiece ? " · Moving" : " · Drag");
             SetLeft(pieceLabel,Math.Max(4,Math.Min(488,bounds.Left+1)));
             SetTop(pieceLabel,bounds.Top>30 ? bounds.Top-28 : bounds.Bottom+3);
             string action=RoomBounds.Actions[(int)item];
@@ -84,6 +87,8 @@ namespace XiaobaDesktop
         internal Furnishing? PieceAt(Point p)
         {
             if (EditingLayout && RoomBounds.Contains(arrangement,selectedPiece,p)) return selectedPiece;
+            var front=FrontAt(p);
+            if (front.HasValue) return front;
             // The desk rectangle includes blank space above the screen. Pick the
             // visible reading lamp there, in the same order as a normal click.
             if (RoomBounds.Contains(arrangement,Furnishing.Lamp,p) && Hit(p)=="light") return Furnishing.Lamp;
@@ -192,6 +197,7 @@ namespace XiaobaDesktop
         {
             heldPiece=null;
             movingPiece=false;
+            SortLayers();
             if (IsMouseCaptured) ReleaseMouseCapture();
             pet.Opacity=shadow.Opacity=bed.Opacity=1;
             Cursor=Cursors.Arrow;

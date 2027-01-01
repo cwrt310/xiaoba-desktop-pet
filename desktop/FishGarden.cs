@@ -44,6 +44,16 @@ namespace XiaobaDesktop
         private Size layout;
         private double aspect = 1;
 
+        internal Point WatchTarget
+        {
+            get
+            {
+                if (count == 0) return new Point(.5, .5);
+                var subject = hungry ?? fish[0];
+                return new Point(subject.X / W, subject.Y / H);
+            }
+        }
+
         public FishGarden()
         {
             Cursor = Cursors.Hand;

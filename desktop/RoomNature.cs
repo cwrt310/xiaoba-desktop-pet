@@ -22,6 +22,7 @@ namespace XiaobaDesktop
 
         internal RoomNature() { Load(); }
         internal bool HasData { get { return active != 0; } }
+        internal int ActiveDays { get { return active; } }
         internal bool Unavailable { get { return !loaded || blocked; } }
         internal bool SaveFailed { get; private set; }
         internal int Days(Trait trait) { return totals[(int)trait]; }
@@ -45,6 +46,26 @@ namespace XiaobaDesktop
             double lead = rates[i] - .5 * (rates[(i+1)%3] + rates[(i+2)%3]);
             double strength = Math.Min(1, (active - 1) / 5.0);
             return Math.Max(.85, Math.Min(2.3, 1 + strength * lead * (lead > 0 ? 1.3 : .3)));
+        }
+
+        // The diary needs a clear lead to show a label. A single plan can
+        // still draw from multiple established interests on a mixed day.
+        internal Trait? Preference(Random random,Trait? current)
+        {
+            if (Unavailable || active<2) return null;
+            Trait? leader=Strongest;
+            if (leader.HasValue) return leader;
+            double sum=0;
+            Trait? pick=null;
+            for (int i=0;i<3;i++)
+            {
+                if (totals[i]==0) continue;
+                double weight=rates[i]*Bias((Trait)i);
+                if (current==(Trait)i) weight*=1.25;
+                sum+=weight;
+                if (random.NextDouble()*sum<weight) pick=(Trait)i;
+            }
+            return pick;
         }
 
         internal bool Observe(Trait trait, DateTime now)

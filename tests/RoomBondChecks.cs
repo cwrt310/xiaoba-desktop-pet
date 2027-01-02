@@ -139,6 +139,47 @@ internal static class RoomBondChecks
         Check(mind.Pending(now.AddMinutes(2))=="catch" && stories.MarkSpoken(next,now.AddMinutes(2)) &&
             !stories.MarkSpoken(next,now.AddMinutes(2)) && mind.Pending(now.AddMinutes(2))==null,
             "desktop consumes the same event only at delivery");
+        Check(bond.Clear(),"reset before workflow cues");
+        var utc=now.ToUniversalTime().AddMinutes(3);
+        var midnight=now.Date.ToUniversalTime();
+        mind.WorkNotice("日历","failed",utc,utc);
+        mind.WorkNotice("Build","waiting",utc,utc);
+        mind.WorkNotice("构建","failed",utc.AddMinutes(-10),utc);
+        mind.WorkNotice("Build","failed",utc.AddSeconds(1),utc);
+        mind.WorkNotice("Codex","review",midnight.AddSeconds(-1),midnight);
+        Check(mind.Pending(now.AddMinutes(3))==null && mind.Pending(now.AddMinutes(3).AddSeconds(1))==null &&
+            mind.Pending(midnight.ToLocalTime())==null && mind.At(now.AddMinutes(3)).Mood==Feeling.Calm,
+            "unrelated, old, next-day, future or pending notices do not create work reactions");
+        mind.WorkNotice("构建","failed",utc,utc);
+        mind.WorkNotice("Build","review",utc.AddSeconds(-2),utc.AddSeconds(2));
+        Check(!bond.Nature.HasData && bond.Feelings.At(now.AddMinutes(3))==Feeling.Calm &&
+            mind.Pending(now.AddMinutes(3))=="build_fail","build failure sets a supportive cue without polluting traits");
+        var failReply=Enumerable.Range(0,200).Select(i=>stories.Choose(now.AddMinutes(4),true)).First(s=>s.Cue=="build_fail");
+        Check(stories.MarkSpoken(failReply,now.AddMinutes(4)) && mind.Pending(now.AddMinutes(4))==null,
+            "desktop delivers supportive build_fail reply once");
+        Check(new SpeechRhythm().Heard(6) && !new SpeechRhythm().Heard(41),
+            "work result only leaves a generic tea break cooldown");
+        mind.WorkNotice("Claude Code","review",utc.AddMinutes(2),utc.AddMinutes(2));
+        Check(!bond.Nature.HasData && bond.Feelings.At(now.AddMinutes(5))==Feeling.Thrilled &&
+            mind.Pending(now.AddMinutes(5))=="work_done","work_done cue lifts mood without polluting traits");
+        var done=bond.Personality.Next(now.AddMinutes(5),"idle",false,1);
+        Check(done!=null && done.Action=="write" && !done.FreeChoice && mind.Pending(now.AddMinutes(5))==null &&
+            !bond.Nature.HasData,"room consumes a real completion once without training");
+        mind.Event("pat",now.AddMinutes(6));
+        mind.WorkNotice("Codex","review",utc.AddMinutes(2).AddSeconds(30),utc.AddMinutes(3));
+        Check(mind.Pending(now.AddMinutes(6))=="pat","late mail cannot erase a fresh pat");
+        Check(bond.Habits.SetEnabled(false),"pause work cues");
+        mind.WorkNotice("Build","failed",utc.AddMinutes(4),utc.AddMinutes(4));
+        Check(bond.Habits.SetEnabled(true) && mind.Pending(now.AddMinutes(7))!="build_fail" &&
+            bond.Clear(),"muted work events do not surface later");
+        int dayNaps=0, nightNaps=0;
+        var napBond=new RoomBond(new Random(919));
+        for (int i=0;i<600;i++)
+        {
+            if (napBond.Mind.DesktopAction(now,"study","nap")=="nap") dayNaps++;
+            if (napBond.Mind.DesktopAction(now.Date.AddHours(23),"study","nap")=="nap") nightNaps++;
+        }
+        Check(dayNaps<220 && nightNaps>dayNaps*2,"daytime nap suggestion stays gentle while night naps remain natural");
         Check(bond.Clear(),"reset before real catches");
 
         var scene=new RoomScene(Animation.Load(),a=>{});

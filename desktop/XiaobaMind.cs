@@ -42,6 +42,8 @@ namespace XiaobaDesktop
             if (action==favorite) weight*=1.8;
             if (action==previous) weight*=.22;
             if ((Event=="focus" && (action=="stretch" || action=="tea")) ||
+                (Event=="build_fail" && (action=="tea" || action=="stretch" || action=="rugrest")) ||
+                (Event=="work_done" && (action=="write" || action=="tea" || action=="stretch")) ||
                 (Event=="pat" && (action=="groom" || action=="tea")) ||
                 (Event=="star" && (action=="light" || action=="invite")) ||
                 (Event=="miss" && (action=="rugrest" || action=="stretch")) ||
@@ -75,8 +77,21 @@ namespace XiaobaDesktop
             answered=false;
         }
 
-        // Only the explicit interaction handlers call Event. A scripted catch,
-        // a preview or an automatic sketch must never train the player profile.
+        // Priority delivery can show a newer failure before an older success.
+        // Use the publication time. Neither the notice nor its ID enters the mind.
+        internal void WorkNotice(string source,string state,DateTime publishedUtc,DateTime nowUtc)
+        {
+            if (!bond.Habits.Enabled || (source!="构建" && source!="Build" &&
+                source!="Codex" && source!="Claude Code")) return;
+            if (state!="failed" && state!="review") return;
+            var local=publishedUtc.ToLocalTime();
+            if (publishedUtc>nowUtc || nowUtc-publishedUtc>=TimeSpan.FromMinutes(10) ||
+                local.Date!=nowUtc.ToLocalTime().Date || local<=eventAt) return;
+            Event(state=="failed" ? "build_fail" : "work_done",local);
+        }
+
+        // Only real interactions train traits. Work cues, scripted catches,
+        // previews and automatic sketches must never train the player profile.
         internal void Event(string action,DateTime when)
         {
             if (!bond.Habits.Enabled) return;
@@ -86,7 +101,7 @@ namespace XiaobaDesktop
                 case "focus": case "study": case "write": bond.Experience(Trait.Study,local); break;
                 case "tea": case "pat": case "waving": bond.Experience(Trait.Close,local); break;
                 case "catch": case "star": case "layout": case "sketch": bond.Experience(Trait.Explore,local); break;
-                case "miss": case "tend": case "light": case "watchfish": break;
+                case "miss": case "tend": case "light": case "watchfish": case "build_fail": case "work_done": break;
                 default: return;
             }
             // A delayed focus notification can arrive after a newer input.
@@ -161,7 +176,12 @@ namespace XiaobaDesktop
                 sum+=weight;
                 if (random.NextDouble()*sum<weight) pick=action;
             };
-            offer(suggestion,5);
+            if (suggestion!=null)
+            {
+                double bias=suggestion!="nap" ? 5 :
+                    !frame.Daylight || frame.Mood==Feeling.Drowsy ? 3.2 : 1.1;
+                offer(suggestion,bias);
+            }
             var trait=Preference(local);
             if (trait.HasValue)
             {

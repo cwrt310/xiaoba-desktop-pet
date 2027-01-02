@@ -2,11 +2,65 @@ using System;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Shapes;
 
 namespace XiaobaDesktop
 {
     internal sealed partial class CompanionWindow
     {
+        private static readonly Geometry PlayMark = Geometry.Parse("M1,0.8 L8.2,5 L1,9.2 Z");
+        private static readonly Geometry PauseMark = Geometry.Parse("M1.2,1 H3.6 V9 H1.2 Z M5.4,1 H7.8 V9 H5.4 Z");
+        private static readonly Brush FocusFill=PanelTheme.Paint("#75F2D5"), BreakFill=PanelTheme.Paint("#ACBDFF"),
+            PausedFill=PanelTheme.Paint("#FFCF7B");
+        private ClockDisplay roomClock, floatClock;
+
+        // Each button owns its visuals. A tick only changes the displayed time.
+        private sealed class ClockDisplay
+        {
+            private readonly Button timer;
+            private readonly Path glyph=new Path { Width=9, Height=10, Margin=new Thickness(0,0,5,0),
+                VerticalAlignment=VerticalAlignment.Center };
+            private readonly TextBlock label=new TextBlock { VerticalAlignment=VerticalAlignment.Center };
+            private string caption;
+            private int seconds;
+
+            internal ClockDisplay(Button button)
+            {
+                timer=button;
+                glyph.SetBinding(Shape.FillProperty,new Binding("Foreground") { Source=timer });
+                var row=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center };
+                row.Children.Add(glyph);
+                row.Children.Add(label);
+                timer.Content=row;
+            }
+
+            internal void Update(FocusClock clock,bool ready,int remaining)
+            {
+                timer.IsEnabled=ready;
+                var visibility=ready ? Visibility.Visible : Visibility.Collapsed;
+                var mark=clock.Active && !clock.Paused ? PauseMark : PlayMark;
+                if (glyph.Visibility!=visibility) glyph.Visibility=visibility;
+                if (glyph.Data!=mark) glyph.Data=mark;
+                string state=clock.Unavailable ? L("计时不可用","Unavailable") : !ready ? L("正在结算","Finishing") :
+                    clock.Paused ? L("继续","Go") : clock.IsBreak ? L("休息","Rest") : L("专注","Focus");
+                if (caption!=state || seconds!=remaining)
+                {
+                    caption=state;
+                    seconds=remaining;
+                    label.Text=ready ? state+"  "+Time(remaining) : state;
+                }
+                string tip=!ready ? state : !clock.Active ? L("开始一轮专注","Start focus") :
+                    clock.Paused ? L("继续计时","Resume timer") : L("暂停计时","Pause timer");
+                if (!Object.Equals(timer.ToolTip,tip))
+                {
+                    timer.ToolTip=tip;
+                    AutomationProperties.SetName(timer,tip);
+                }
+            }
+        }
+
         private enum TimerMenu { None, Lengths, Running, ConfirmEnd, Result }
         private TimerMenu timerMenu;
         private TimerResult offered;
@@ -15,6 +69,8 @@ namespace XiaobaDesktop
 
         private void InitRoomTimers()
         {
+            roomClock=new ClockDisplay(Part<Button>("RoomClock"));
+            floatClock=new ClockDisplay(Part<Button>("FloatClock"));
             // A double click must not turn "request" into "confirm" on the same button.
             foreach (var name in new[]{"RoomClock","FloatClock","RoomTimes","FloatTimes",
                 "RoomChoice1","RoomChoice2","RoomChoice3","RoomChoiceClose"})
@@ -175,27 +231,17 @@ namespace XiaobaDesktop
         private void RefreshRoomTimer(DateTime utc)
         {
             var c=model.Clock;
-            bool ready=!model.Finishing && !c.Unavailable && (!c.Active || c.RemainingSeconds(utc)>0);
-            var timer=Part<Button>(floating ? "FloatClock" : "RoomClock");
-            timer.IsEnabled=Part<Button>(floating ? "FloatTimes" : "RoomTimes").IsEnabled=ready;
-            string state=!c.Active ? L("▶ 专注","▶ Focus") : c.Paused ? L("▶ 继续","▶ Go") : c.IsBreak ? L("Ⅱ 休息","Ⅱ Rest") : L("Ⅱ 专注","Ⅱ Focus");
-            string text=c.Unavailable ? L("计时不可用","Unavailable") : !ready ? L("正在结算","Finishing") :
-                state+"  "+Time(c.Active ? c.RemainingSeconds(utc) : preferences.Focus*60);
-            if (!Object.Equals(timer.Content,text))
-            {
-                timer.Content=text;
-                timer.ToolTip=!ready ? text : !c.Active ? L("开始一轮专注","Start focus") : c.Paused ? L("继续计时","Resume timer") : L("暂停计时","Pause timer");
-                AutomationProperties.SetName(timer,(string)timer.ToolTip);
-            }
+            int remaining=c.Active ? c.RemainingSeconds(utc) : preferences.Focus*60;
+            bool ready=!model.Finishing && !c.Unavailable && (!c.Active || remaining>0);
+            Part<Button>(floating ? "FloatTimes" : "RoomTimes").IsEnabled=ready;
+            (floating ? floatClock : roomClock).Update(c,ready,remaining);
             ShowPart("RoomTimerTrack",c.Active);
             if (c.Active)
             {
-                double remaining=c.RemainingSeconds(utc);
                 var cols=Part<Grid>("RoomTimerMeter").ColumnDefinitions;
                 cols[0].Width=new GridLength(Math.Max(0,c.Minutes*60-remaining),GridUnitType.Star);
                 cols[1].Width=new GridLength(remaining,GridUnitType.Star);
-                Part<Border>("RoomTimerFill").Background=PanelTheme.Paint(c.Paused ? "#FFCF7B" :
-                    c.IsBreak ? "#ACBDFF" : "#75F2D5");
+                Part<Border>("RoomTimerFill").Background=c.Paused ? PausedFill : c.IsBreak ? BreakFill : FocusFill;
             }
             if (editingRoom || readingDiary) { HideTimerMenu(); return; }
             var result=model.RoomResult;

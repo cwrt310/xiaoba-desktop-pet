@@ -77,7 +77,7 @@ namespace XiaobaDesktop
         internal static readonly string Home = Profile.Home;
         internal static readonly string Inbox = Path.Combine(Home, "inbox");
         internal static readonly string History = Path.Combine(Home, "history");
-        private static readonly string ReadHistory = Path.Combine(Home, "read");
+        internal static readonly string ReadHistory = Path.Combine(Home, "read");
         private static readonly string QuietFile = Path.Combine(Home, "quiet-until.txt");
         internal static DateTime QuietUntil()
         {

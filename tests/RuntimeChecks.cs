@@ -154,6 +154,21 @@ internal static class RuntimeChecks
 
     private static void CheckInbox()
     {
+        foreach (var folder in new[] { Messages.Inbox, Messages.History, Messages.ReadHistory })
+        {
+            Require(MessageCenter.IsMessageChange(new FileSystemEventArgs(WatcherChangeTypes.Created,folder,"item.JSON")) &&
+                MessageCenter.IsMessageChange(new FileSystemEventArgs(WatcherChangeTypes.Deleted,folder,"item.json")) &&
+                !MessageCenter.IsMessageChange(new FileSystemEventArgs(WatcherChangeTypes.Created,folder,"item.tmp")),
+                "watch only published messages in " + Path.GetFileName(folder));
+        }
+        Func<string,string,bool> rename=(from,to)=>MessageCenter.IsMessageChange(
+            new RenamedEventArgs(WatcherChangeTypes.Renamed,Messages.Home,to,from));
+        Require(rename(@"inbox\n.tmp",@"inbox\n.json") && rename(@"history\n.json",@"read\n.json") &&
+            rename(@"READ\n.json",@"superseded\n.bak") && rename(@"superseded\n.bak",@"history\n.json"),
+            "watch publication, read and moves in both directions");
+        Require(!rename("focus.tmp","focus.json") && !rename(@"inbox\n.tmp","companion.json") &&
+            !rename(@"history-old\n.json",@"history\subfolder\n.json") && !rename("room.json","memory.json"),
+            "ignore unrelated JSON, sibling folders and nested copies");
         Directory.CreateDirectory(Messages.Inbox);
         Directory.CreateDirectory(Messages.History);
         string old = Path.Combine(Messages.History, "001.json");
@@ -978,7 +993,10 @@ internal static class RuntimeChecks
             !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated focus room");
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-        var state=new Companion();
+        new FocusClock().ClearStats();
+        Companion state;
+        using (File.Open(Path.Combine(Profile.Home,"focus.json"),FileMode.Open,FileAccess.Read,FileShare.None))
+            state=new Companion();
         var sprites=Animation.Load();
         var panel=new CompanionWindow(state,sprites["idle"].Frames[0],a=>{},id=>{},ids=>{},lakeMotions:sprites);
         var root=(Grid)panel.Content;
@@ -990,7 +1008,23 @@ internal static class RuntimeChecks
         Require(journal.Visit(today.AddDays(-4),15,0,false) && journal.Visit(today.AddDays(-1),25,0,false) &&
             journal.Growth==2 && journal.FocusDays==2,"earlier focus days grow flowers");
         click("RoomTab");
+        var clock=(Button)root.FindName("RoomClock");
+        var row=(StackPanel)clock.Content;
+        var glyph=(System.Windows.Shapes.Path)row.Children[0];
+        var label=(TextBlock)row.Children[1];
+        var binding=glyph.GetBindingExpression(System.Windows.Shapes.Shape.FillProperty);
+        Require(!clock.IsEnabled && glyph.Visibility==Visibility.Collapsed && label.Text=="计时不可用" &&
+            state.Clock.TryRestore(),"unavailable clock hides the control glyph until the file can be read");
         panel.Refresh(now);
+        var play=glyph.Data;
+        var dayColor=clock.Foreground;
+        Require(clock.IsEnabled && glyph.Visibility==Visibility.Visible && play!=null && binding!=null &&
+            label.Text=="专注  25:00" && clock.Content==row,"room clock recovers in place");
+        click("Mind"); click("Theme"); click("Language"); click("SettingsBack");
+        WaitForView(()=>clock.Foreground!=dayColor && glyph.Fill==clock.Foreground && label.Foreground==clock.Foreground &&
+            label.Text=="Focus  25:00" && System.Windows.Automation.AutomationProperties.GetName(clock)=="Start focus",
+            "clock icon and caption follow theme and language changes");
+        click("Mind"); click("Theme"); click("Language"); click("SettingsBack");
         var scene=(RoomScene)((Viewbox)root.FindName("RoomFrame")).Child;
         Require(scene.FlowerStage==2 && scene.Hit(new Point(391,186))=="water","plant hit area and past growth");
         int before=new RoomJournal().Stars;
@@ -1043,8 +1077,10 @@ internal static class RuntimeChecks
         Render(root,620,670,output,"room-options");
         click("RoomChoice1");
         Require(state.Clock.Active && state.Clock.Minutes==15 && !state.Clock.IsBreak,"start short focus");
+        var pause=glyph.Data;
+        Require(pause!=null && pause!=play && clock.ToolTip.ToString().Contains("暂停"),"running clock shows pause");
         click("RoomClock");
-        Require(state.Clock.Paused,"full room pauses");
+        Require(state.Clock.Paused && glyph.Data==play && label.Text.StartsWith("继续"),"full room pauses");
         click("RoomTimes"); click("RoomChoice2");
         Require(state.Clock.Active && prompt.Visibility==Visibility.Visible,"early end requires confirmation");
         click("RoomChoice1");
@@ -1055,16 +1091,32 @@ internal static class RuntimeChecks
         // A simulated deadline is deterministic even when the wall clock is near midnight.
         state.Clock.Start(25,"",false,now.AddMinutes(-25));
         panel.Refresh(now.AddMinutes(-9));
+        Require(label.Text=="专注  09:00" && glyph.Data==pause,"room timer resumes its countdown");
+        panel.Refresh(now.AddMinutes(-9).AddSeconds(1));
+        Require(clock.Content==row && row.Children[0]==glyph && row.Children[1]==label && label.Text=="专注  08:59" &&
+            glyph.GetBindingExpression(System.Windows.Shapes.Shape.FillProperty)==binding,
+            "countdown reuses its visual tree and binding");
         scene.Advance(6.2);
         Render(root,620,670,output,"room-study");
         click("RoomFloat"); click("FloatSize"); click("FloatSize");
         panel.Refresh(now.AddMinutes(-9));
+        var compact=(Button)root.FindName("FloatClock");
+        var miniRow=(StackPanel)compact.Content;
+        var miniGlyph=(System.Windows.Shapes.Path)miniRow.Children[0];
+        var miniLabel=(TextBlock)miniRow.Children[1];
+        Require(miniRow!=row && miniGlyph.Data==pause && miniGlyph.Fill==compact.Foreground &&
+            miniLabel.Text=="专注  09:00","floating clock owns its visuals and foreground");
         Render(root,(int)panel.Width,(int)panel.Height,output,"room-clock-small");
+        panel.Refresh(now);
+        Require(!compact.IsEnabled && miniGlyph.Visibility==Visibility.Collapsed && miniLabel.Text=="正在结算",
+            "expired clock hides actions while awaiting settlement");
         var pending=state.FinishAsync(now,r=>r.Fresh(now));
         WaitForView(()=>pending.IsCompleted,"report saved");
         Require(pending.GetAwaiter().GetResult() && state.RoomResult!=null && !state.RoomResult.WasBreak &&
             state.RoomResult.Minutes==25 && !state.RoomResult.Fresh(now.AddMinutes(2)),"short-lived completion");
         panel.Refresh(now);
+        Require(compact.IsEnabled && compact.Content==miniRow && miniGlyph.Visibility==Visibility.Visible &&
+            miniGlyph.Data==play && miniLabel.Text=="专注  25:00","floating clock restores play after settlement");
         Require(prompt.Visibility==Visibility.Visible && new RoomJournal().Growth==3 &&
             new RoomJournal().Stars==before+1,"finish grows a permanent flower");
         Render(root,(int)panel.Width,(int)panel.Height,output,"room-done-small");
@@ -1424,6 +1476,19 @@ internal static class RuntimeChecks
 
     private static void CheckMotion(string output)
     {
+        // Shared artwork should be immutable. Leave per-instance animation
+        // transforms alone, as the renderer updates those on every frame.
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Static |
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.DeclaredOnly;
+        foreach (var type in new[]{typeof(PetActivity),typeof(FishGarden),typeof(LakeScene),typeof(RoomBed),
+            typeof(RoomDelight),typeof(PetWindow),typeof(DesktopAside),typeof(CompanionWindow)})
+        foreach (var field in type.GetFields(flags))
+        {
+            if (!field.IsInitOnly || !typeof(Freezable).IsAssignableFrom(field.FieldType)) continue;
+            var art=(Freezable)field.GetValue(null);
+            if (art!=null && !art.IsFrozen) throw new InvalidOperationException(type.Name+"."+field.Name+" is mutable");
+        }
         var mood=new PetMood();
         Require(mood.Suggest(75000)=="invite" && mood.Suggest(76000)==null,"invitation cooldown");
         Require(mood.Describe(250000)=="困了" && mood.Suggest(250000)=="nap","sleep after inactivity");

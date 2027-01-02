@@ -18,9 +18,9 @@ namespace XiaobaDesktop
             new Point(109, 77), new Point(356, 145), new Point(443, 68),
             new Point(244, 166), new Point(130, 152), new Point(270, 58) };
         private static readonly Brush Air = Ink("24CEFFFF"), Glint = Ink("D8F6FFFF");
-        private static readonly Pen Rim = new Pen(Ink("8AB1F7FF"), .85);
+        private static readonly Pen Rim = Stroke("8AB1F7FF", .85);
         private static readonly Brush Light = Ink("FFEE91"), Crumb = Ink("FFA63B");
-        private static readonly Pen Crust = new Pen(Ink("CEBB6523"), .95);
+        private static readonly Pen Crust = Stroke("CEBB6523", .95);
         private static readonly Brush Shine = Glow("B6FFF9B8");
         private static readonly Brush Shadow = Glow("4F102A67");
         private static readonly Brush Glitter = Glow("7DD9FFF9");
@@ -328,11 +328,14 @@ namespace XiaobaDesktop
         }
 
         private static Color Tint(string color) { return (Color)ColorConverter.ConvertFromString("#" + color); }
-        private static Brush Ink(string color) { return new SolidColorBrush(Tint(color)); }
+        private static Brush Ink(string color) { var b = new SolidColorBrush(Tint(color)); b.Freeze(); return b; }
+        private static Pen Stroke(string color, double width) { var p = new Pen(Ink(color), width); p.Freeze(); return p; }
         private static Brush Glow(string color)
         {
             var tint = Tint(color);
-            return new RadialGradientBrush(tint, Color.FromArgb(0, tint.R, tint.G, tint.B));
+            var b = new RadialGradientBrush(tint, Color.FromArgb(0, tint.R, tint.G, tint.B));
+            b.Freeze();
+            return b;
         }
 
         // The reef is painted at 2x once. The two unlockable ornaments remain separate.

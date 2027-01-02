@@ -25,9 +25,10 @@ namespace XiaobaDesktop
             Foreground = PanelTheme.Paint("#302943"), Margin = new Thickness(5,0,5,3)
         };
         private readonly Viewbox moon;
+        private readonly Button pat;
         private Rect anchor, bounds = Rect.Empty;
 
-        internal DesktopAside(Action dismiss, Action mute)
+        internal DesktopAside(Action dismiss, Action mute, Action react = null)
         {
             Title = "小巴 · 闲聊";
             WindowStyle = WindowStyle.None;
@@ -55,6 +56,15 @@ namespace XiaobaDesktop
             close.Width = 24;
             DockPanel.SetDock(close, Dock.Right);
             actions.Children.Add(close);
+            if (react != null)
+            {
+                pat = ControlButton("摸摸小巴，回应这句话", react);
+                pat.Content = QuickPanel.Icon("pat", pat.Foreground, 15);
+                pat.Width = 24;
+                pat.Margin = new Thickness(0,0,2,0);
+                DockPanel.SetDock(pat, Dock.Right);
+                actions.Children.Add(pat);
+            }
 
             var quiet = ControlButton("今天暂停小巴的主动闲聊，消息提醒照常送达", mute);
             quiet.Padding = new Thickness(4,0,2,0);
@@ -110,6 +120,7 @@ namespace XiaobaDesktop
             // Reserve the shadow and tail before showing, including on the first frame.
             double max = Math.Min(244,area.Width);
             moon.Visibility = max < 150 ? Visibility.Collapsed : Visibility.Visible;
+            if (pat != null) pat.Visibility = max < 175 ? Visibility.Collapsed : Visibility.Visible;
             line.MaxWidth = double.PositiveInfinity;
             line.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
             // Balance the two lines without shrinking the row of actions.

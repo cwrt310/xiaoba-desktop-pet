@@ -23,8 +23,8 @@ namespace XiaobaDesktop
         private static readonly Geometry Sleep = Path("M-4,-4 L3,-4 -4,4 4,4");
         private static readonly Pen SleepLine = Stroke(Brushes.Ivory,2.1);
         private static readonly Pen SleepEdge = Stroke(Brushes.DarkSlateBlue,4);
-        private static readonly Brush Shadow = new SolidColorBrush(Color.FromArgb(72,52,34,87));
-        private static readonly Brush Contact = new RadialGradientBrush(Color.FromArgb(175,60,34,74),Colors.Transparent);
+        private static readonly Brush Shadow = Freeze(new SolidColorBrush(Color.FromArgb(72,52,34,87)));
+        private static readonly Brush Contact = Freeze(new RadialGradientBrush(Color.FromArgb(175,60,34,74),Colors.Transparent));
         private DrawingImage quilt;
         private int lighting = -1;
         private ImageSource frame;
@@ -40,6 +40,7 @@ namespace XiaobaDesktop
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
         }
 
+        private static T Freeze<T>(T value) where T : Freezable { value.Freeze(); return value; }
         private static Geometry Path(string path)
         {
             var geometry=Geometry.Parse(path);

@@ -14,10 +14,10 @@ namespace XiaobaDesktop
 
     internal sealed partial class PetActivity
     {
-        private static readonly Brush LampGlow = new RadialGradientBrush(
-            Color.FromArgb(205,255,240,156), Color.FromArgb(0,255,182,68));
-        private static readonly Brush Enamel = new LinearGradientBrush(
-            Color.FromRgb(88,241,214), Color.FromRgb(0,136,144), 76);
+        private static readonly Brush LampGlow = Freeze(new RadialGradientBrush(
+            Color.FromArgb(205,255,240,156), Color.FromArgb(0,255,182,68)));
+        private static readonly Brush Enamel = Freeze(new LinearGradientBrush(
+            Color.FromRgb(88,241,214), Color.FromRgb(0,136,144), 76));
         private static readonly Geometry Spout = Geometry.Parse(
             "M8,0 Q14,-.5 27,-12 L29,-9 Q19,3 10,7 Z");
         private static readonly Geometry ShowerHead = Geometry.Parse("M25,-11 L28,-16 Q33,-14 33,-9 L28,-8 Z");
@@ -25,13 +25,13 @@ namespace XiaobaDesktop
             "M-9,-6 C-23,-12 -23,10 -9,6 M-8,-7 C-9,-18 7,-18 7,-7");
         private static readonly Geometry DaisyLeaves = Geometry.Parse(
             "M-4,3 Q-6,-1 -9,1 Q-9,5 -4,3 M4,3 Q6,-1 9,1 Q9,5 4,3");
-        private static readonly Pen CanTrim = new Pen(Brushes.Aquamarine, 1.8);
-        private static readonly Pen StreamEdge = new Pen(Brushes.SteelBlue, 3.2);
-        private static readonly Pen StreamLight = new Pen(Brushes.PaleTurquoise, 2.1);
+        private static readonly Pen CanTrim = Freeze(new Pen(Brushes.Aquamarine, 1.8));
+        private static readonly Pen StreamEdge = Freeze(new Pen(Brushes.SteelBlue, 3.2));
+        private static readonly Pen StreamLight = Freeze(new Pen(Brushes.PaleTurquoise, 2.1));
 
         // Hold the boots in place while the upper body bends. Leave room at
         // the right edge of the clip for the ends of the hair to swing down.
-        private static readonly Geometry Boots = new RectangleGeometry(new Rect(0, 88.8, 100, 20));
+        private static readonly Geometry Boots = Freeze(new RectangleGeometry(new Rect(0, 88.8, 100, 20)));
         private static readonly Geometry BendingBody = Geometry.Parse("M-10,-10 H120 V99 H62 V89 H-10 Z");
 
         internal static Matrix TendingPose(double seconds)
@@ -230,10 +230,10 @@ namespace XiaobaDesktop
             }
         }
 
-        private static readonly Geometry SkirtClip = new RectangleGeometry(new Rect(0, 0, 100, 75.5));
-        private static readonly Geometry HemClip = new RectangleGeometry(new Rect(0, 75, 100, 14.5));
-        private static readonly Geometry LeftShoe = new RectangleGeometry(new Rect(0,89,49.5,19));
-        private static readonly Geometry RightShoe = new RectangleGeometry(new Rect(49.5,89,50.5,19));
+        private static readonly Geometry SkirtClip = Freeze(new RectangleGeometry(new Rect(0, 0, 100, 75.5)));
+        private static readonly Geometry HemClip = Freeze(new RectangleGeometry(new Rect(0, 75, 100, 14.5)));
+        private static readonly Geometry LeftShoe = Freeze(new RectangleGeometry(new Rect(0,89,49.5,19)));
+        private static readonly Geometry RightShoe = Freeze(new RectangleGeometry(new Rect(49.5,89,50.5,19)));
 
         private void SitOnRug(DrawingContext dc, double show, double reach)
         {

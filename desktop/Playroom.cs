@@ -31,7 +31,7 @@ namespace XiaobaDesktop
 
         private void InitPlayroom()
         {
-            string[] icons = { "lake","nap","tank" };
+            string[] icons = { "lake","starlake","tank" };
             for (int i=0;i<Modes.Length;i++)
             {
                 var b = Part<Button>(Switches[i]);

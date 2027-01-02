@@ -16,7 +16,7 @@ namespace XiaobaDesktop
         internal bool Prioritize = true;
         internal bool Aware = true;
         internal bool WatchIdle = true, WatchSystem = true;
-        internal bool Pin = true, HideWhenFloating = true, RainAudio, Chime, Reduced;
+        internal bool Pin = true, HideWhenFloating = true, RainAudio, FocusRain, Chime, Reduced;
         internal PetOptions Copy() { return (PetOptions)MemberwiseClone(); }
         internal bool ReturnBrief = true;
         internal int AwayMinutes = 5;
@@ -60,6 +60,7 @@ namespace XiaobaDesktop
                     if (line == "pinned=off") options.Pin=false;
                     if (line == "singlePet=off") options.HideWhenFloating=false;
                     if (line == "rain=on") options.RainAudio=true;
+                    if (line == "focusRain=on") options.FocusRain=true;
                     if (line == "chime=on") options.Chime=true;
                     if (line == "reduced=on") options.Reduced=true;
                     if (line == "aware=off") options.Aware = false;
@@ -87,7 +88,8 @@ namespace XiaobaDesktop
                 "\naware=" + (Aware ? "on" : "off") + "\nreturnBrief=" + (ReturnBrief ? "on" : "off") +
                 "\nsystem=" + (WatchSystem ? "on" : "off") + "\nidle=" + (WatchIdle ? "on" : "off") +
                 "\npinned=" + (Pin ? "on" : "off") + "\nsinglePet=" + (HideWhenFloating ? "on" : "off") +
-                "\nrain=" + (RainAudio ? "on" : "off") + "\nchime=" + (Chime ? "on" : "off") +
+                "\nrain=" + (RainAudio ? "on" : "off") + "\nfocusRain=" + (FocusRain ? "on" : "off") +
+                "\nchime=" + (Chime ? "on" : "off") +
                 "\nreduced=" + (Reduced ? "on" : "off") +
                 "\nawayMinutes=" + AwayMinutes.ToString(CultureInfo.InvariantCulture);
             Messages.WriteSetting(SettingsFile, text);

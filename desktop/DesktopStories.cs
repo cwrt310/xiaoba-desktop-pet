@@ -45,13 +45,16 @@ namespace XiaobaDesktop
             bond=owner; random=source;
         }
 
+        // Store only a generic tea-break cooldown for work reactions. A saved
+        // story ID should not reveal whether a developer's task failed.
+        private const int TeaBreak=6;
         private static readonly DesktopMoment[] everyday={
             new DesktopMoment(1,Trait.Study,"折一枚书签","刚刚那一页，我有点舍不得翻过去。","给它夹颗星，下次就从这里读。","study write postcard",Motif.Book),
             new DesktopMoment(2,Trait.Study,"猜故事结尾","你猜，故事里的小船会开去哪儿？","我偷偷改了结尾。它开到月亮上啦。","study write light"),
             new DesktopMoment(3,Trait.Study,"听雨写诗","我想给雨点写首小诗。","写完了。头两行都是滴答滴答。","rain write"),
             new DesktopMoment(4,Trait.Study,"伸个长长的懒腰","我打算再看两页。就两页。","唔，先把自己从书里拔出来。","study stretch"),
             new DesktopMoment(5,Trait.Study,"给云取名字","我给杯子上那朵云起了个名字。","叫慢慢。可它一眨眼就跑掉了。","tea write postcard",Motif.Tea),
-            new DesktopMoment(6,Trait.Close,"给你留杯茶","我去泡点茶。你忙你的呀。","这杯给你放在手边。小心烫。","stretch tea"),
+            new DesktopMoment(TeaBreak,Trait.Close,"给你留杯茶","我去泡点茶。你忙你的呀。","这杯给你放在手边。小心烫。","stretch tea"),
             new DesktopMoment(7,Trait.Close,"挨近一点","我能在你旁边坐一会儿吗？","嗯，这个角落刚好能装下我。","groom invite rugrest"),
             new DesktopMoment(8,Trait.Close,"借一会儿肩膀","我想靠近一点点。","那我在这儿眯一会儿，醒了再陪你。","invite nap"),
             new DesktopMoment(9,Trait.Close,"一起听雨","我在想，下雨天适合做点什么。","有了。捧着热茶，陪你听一小会儿。","rain tea"),
@@ -91,7 +94,9 @@ namespace XiaobaDesktop
             new DesktopMoment(37,Trait.Explore,"给小鱼画像","还记得刚才你钓到的鱼吗？","尾巴摆得那么快，我差点画不及。","write postcard",Motif.Fish,cue:"catch"),
             new DesktopMoment(38,Trait.Close,"茶歇","刚才一起喝的那杯茶，香味还在。","在这里多坐一会儿吧。","groom rugrest",cue:"tea"),
             new DesktopMoment(39,Trait.Study,"把书接着读","你刚才叫我读书，我还想再看一页。","这页读完啦，书签也夹好了。","study postcard",Motif.Book,cue:"study"),
-            new DesktopMoment(40,Trait.Explore,"小屋新模样","刚才你把小屋布置了一番。","我找到了一个看书的好角落。","stretch study",cue:"layout")
+            new DesktopMoment(40,Trait.Explore,"小屋新模样","刚才你把小屋布置了一番。","我找到了一个看书的好角落。","stretch study",cue:"layout"),
+            new DesktopMoment(TeaBreak,Trait.Close,"先喘口气","刚刚那次好像卡住了，没关系呀。","喝口热茶缓一缓，再来一次。","stretch tea",cue:"build_fail"),
+            new DesktopMoment(TeaBreak,Trait.Study,"收工小记","刚刚那一阵忙完啦，辛苦咯。","记在小本子上，先歇一会儿吧。","write tea",cue:"work_done")
         };
 
         private static void Remember(Queue<string> queue,string name,int size)

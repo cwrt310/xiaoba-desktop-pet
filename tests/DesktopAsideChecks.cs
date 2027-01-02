@@ -97,9 +97,44 @@ internal static class DesktopAsideChecks
                 "Reusing a hidden remark stays inactive");
             quiet.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(dismissed == 1 && muted == 1, "Quiet today only calls its own action");
-            if (output != null) Preview(aside,surface,output);
         }
         finally { aside.Close(); }
+        int reacted = 0;
+        var interactive = new DesktopAside(delegate { dismissed++; }, delegate { muted++; }, delegate { reacted++; }) {
+            Topmost = false, Opacity = 0
+        };
+        try
+        {
+            var area = new Rect(0,0,960,740);
+            var pet = new Rect(860,632,100,108);
+            interactive.Place(pet,area);
+            interactive.Say("给你留了一杯。");
+            interactive.UpdateLayout();
+            var surface = (Grid)interactive.Content;
+            var buttons = surface.Children.OfType<StackPanel>().Single()
+                .Children.OfType<DockPanel>().Single().Children.OfType<Button>().ToList();
+            var pat = buttons.Single(b => AutomationProperties.GetName(b).Contains("摸摸"));
+            Check(pat.Visibility == Visibility.Visible && !pat.Focusable && !pat.IsTabStop,
+                "Positive reply button visible and non-focusable on normal screens");
+            var liveHandle=new WindowInteropHelper(interactive).Handle;
+            Check(SendMessage(liveHandle,0x21,liveHandle,new IntPtr((0x201<<16) | 1))==new IntPtr(3),
+                "The three-button remark also accepts mouse input without activation");
+            pat.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(reacted == 1 && dismissed == 1 && muted == 1, "Positive reply invokes only its own callback");
+            if (output != null) Preview(interactive,surface,output);
+            interactive.Place(new Rect(0,352,100,108),new Rect(0,0,128,460));
+            interactive.UpdateLayout();
+            Check(pat.Visibility == Visibility.Collapsed, "Positive reply collapses on ultra-narrow viewports");
+            foreach (int width in new[]{174,175,244}) {
+                interactive.Place(new Rect(0,352,100,108),new Rect(0,0,width,460));
+                interactive.UpdateLayout();
+                Check((pat.Visibility==Visibility.Visible)==(width>=175) &&
+                    buttons.Where(b=>b.IsVisible).All(b=>b.ActualWidth>=23 &&
+                        new Rect(surface.RenderSize).Contains(new Rect(b.TranslatePoint(new Point(),surface),b.RenderSize))),
+                    "All visible controls stay reachable at width "+width);
+            }
+        }
+        finally { interactive.Close(); }
         Console.WriteLine("PASS unobtrusive remarks, narrow screens, replacement and separate controls");
     }
 

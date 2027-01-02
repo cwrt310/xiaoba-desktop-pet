@@ -55,10 +55,18 @@ namespace XiaobaDesktop
             if (owned && rest) Play("idle");
         }
 
+        private void RespondAside()
+        {
+            // A deferred click must not replace a newer mail alert or drag.
+            if (!day.Active || !day.Showing || aside==null || !aside.IsVisible ||
+                !FreeForStory || motion=="settle") return;
+            PatPet();
+        }
+
         private void ShowAside(string text)
         {
             if (aside==null)
-                aside=new DesktopAside(delegate { day.Hush(); CloseAside(); },HushToday) { Owner=this };
+                aside=new DesktopAside(delegate { day.Hush(); CloseAside(); },HushToday,RespondAside) { Owner=this };
             aside.Place(new Rect(Left,Top,Width,Height),WorkArea());
             aside.Say(text);
         }

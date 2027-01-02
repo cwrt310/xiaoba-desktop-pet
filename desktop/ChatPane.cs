@@ -43,12 +43,18 @@ namespace XiaobaDesktop
         {
             if (choosingChats || chat.Configuring) return;
             choosingChats = true;
-            var pending = chat.ConfigureAsync(Part<CheckBox>("ChatQQ").IsChecked == true,
-                Part<CheckBox>("ChatWeChat").IsChecked == true, Part<CheckBox>("ChatPhone").IsChecked == true);
-            UpdateChatControls();
-            await pending;
-            choosingChats = false;
-            if (!closed) UpdateChatControls();
+            try
+            {
+                var pending = chat.ConfigureAsync(Part<CheckBox>("ChatQQ").IsChecked == true,
+                    Part<CheckBox>("ChatWeChat").IsChecked == true, Part<CheckBox>("ChatPhone").IsChecked == true);
+                UpdateChatControls();
+                await pending;
+            }
+            finally
+            {
+                choosingChats = false;
+                if (!closed) UpdateChatControls();
+            }
         }
 
         private void UpdateChatControls()

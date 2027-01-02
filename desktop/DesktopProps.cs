@@ -14,8 +14,8 @@ namespace XiaobaDesktop
         private static readonly Geometry Stem=Geometry.Parse("M90,96 Q90,89 85,83");
         private static readonly Geometry Leaves=Geometry.Parse(
             "M89,93 Q80,94 79,87 Q86,86 89,93 M89,93 Q88,86 95,85 Q96,91 89,93");
-        private static readonly Pen Vine=new Pen(Brushes.SeaGreen,1.55);
-        private static readonly Pen LeafEdge=new Pen(Brushes.Teal,.8);
+        private static readonly Pen Vine=Freeze(new Pen(Brushes.SeaGreen,1.55));
+        private static readonly Pen LeafEdge=Freeze(new Pen(Brushes.Teal,.8));
 
         private void DeskFlower(DrawingContext dc,double show)
         {

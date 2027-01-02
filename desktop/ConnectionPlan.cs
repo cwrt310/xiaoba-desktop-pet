@@ -41,8 +41,10 @@ namespace XiaobaDesktop
             PathName=Path.GetFullPath(path);
             original=Read(PathName);
             string raw=original==null ? "{}" : Strict.GetString(original).TrimStart('\uFEFF');
+            // Only the shell form can treat ! in an otherwise valid path as expansion.
             if (!raw.TrimStart().StartsWith("{",StringComparison.Ordinal) || !Path.IsPathRooted(exe) ||
-                exe.IndexOfAny(new[]{ '"','\r','\n','%','$','\x60','!' })>=0) throw new IOException();
+                exe.IndexOfAny(new[]{ '"','\r','\n','%','$','\x60' })>=0 ||
+                (!claude && exe.IndexOf('!')>=0)) throw new IOException();
             var json=Json();
             var root=json.DeserializeObject(raw) as Dictionary<string,object>;
             if (root==null) throw new FormatException();
@@ -58,24 +60,33 @@ namespace XiaobaDesktop
                 string flag=claude ? "--claude-stop" : name=="Stop" ? "--codex-stop" : "--codex-continue";
                 string program=exe.Replace('\\','/');
                 string command="\""+program+"\" "+flag;
-                var hook=new Dictionary<string,object>{{"type","command"},{"command",claude ? program : command},{"timeout",10}};
-                if (claude) hook["args"]=new[]{flag};
+                // Claude can run this .exe directly. A quoted shell command that
+                // works under Git Bash is not necessarily valid in PowerShell.
+                var shell=new Dictionary<string,object>{{"type","command"},{"command",command},{"timeout",10}};
+                var hook=claude ? new Dictionary<string,object>{{"type","command"},{"command",program},{"args",new[]{flag}},{"timeout",10}} : shell;
                 var group=new Dictionary<string,object>{{"hooks",new[]{hook}}};
                 if (!all.TryGetValue(name,out entry)) entry=new object[0];
                 var previous=entry as object[];
                 if (previous==null) throw new FormatException();
-                var items=previous.ToList();
-                int matches=items.RemoveAll(item=>SameGroup(item,hook,json));
-                if (items.Any(item=>json.Serialize(item).IndexOf(flag,StringComparison.OrdinalIgnoreCase)>=0))
-                    throw new IOException("Existing customized command.");
-                if (remove) {
-                    if (matches==0) continue;
-                } else {
-                    if (matches>0) continue;
-                    items.Add(group);
+                var items=new List<object>();
+                int matches=0;
+                bool converted=false;
+                foreach (object item in previous) {
+                    bool exact=SameGroup(item,hook,json);
+                    if (exact || (claude && SameGroup(item,shell,json))) {
+                        if (!remove && matches==0) items.Add(group);
+                        matches++;
+                        converted|=!exact;
+                        continue;
+                    }
+                    if (json.Serialize(item).IndexOf(flag,StringComparison.OrdinalIgnoreCase)>=0)
+                        throw new IOException("Existing customized command.");
+                    items.Add(item);
                 }
+                if (remove ? matches==0 : matches==1 && !converted) continue;
+                if (!remove && matches==0) items.Add(group);
                 if (items.Count==0) all.Remove(name); else all[name]=items.ToArray();
-                summary.AppendLine((remove ? "− " : "+ ")+name+"   "+command);
+                summary.AppendLine((remove ? "− " : matches==0 ? "+ " : "↻ ")+name+"   "+command);
             }
             Changes=summary.ToString();
             if (all.Count==0) root.Remove("hooks");

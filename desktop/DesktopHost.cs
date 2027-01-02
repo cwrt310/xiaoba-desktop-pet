@@ -72,6 +72,29 @@ namespace XiaobaDesktop
     internal sealed partial class PetWindow
     {
         private readonly DesktopAudio audio=new DesktopAudio();
+        private bool watchingAudio, audioLocked;
+        // Windows pushes lock/unlock events. Stop sound even when desktop
+        // polling is off. Do not query the session, record it or train habits.
+        private void WatchAudioSession()
+        {
+            bool enabled=options.FocusRain || options.RainAudio || options.Chime;
+            if (watchingAudio==enabled) return;
+            if (enabled) SystemEvents.SessionSwitch+=AudioSessionChanged;
+            else { SystemEvents.SessionSwitch-=AudioSessionChanged; audioLocked=false; }
+            watchingAudio=enabled;
+        }
+        private void AudioSessionChanged(object sender,SessionSwitchEventArgs e)
+        {
+            if (e.Reason!=SessionSwitchReason.SessionLock && e.Reason!=SessionSwitchReason.SessionUnlock) return;
+            if (Dispatcher.HasShutdownStarted) return;
+            bool locked=e.Reason==SessionSwitchReason.SessionLock;
+            Dispatcher.BeginInvoke(new Action(delegate {
+                if (closed || !watchingAudio) return;
+                audioLocked=locked;
+                if (locked) audio.Silence();
+                nextSample=0;
+            }));
+        }
         private bool folded;
         private DateTime creditedDate, lastUtc;
         private long lastBeat, nextDesktopDay=90000;
@@ -136,8 +159,9 @@ namespace XiaobaDesktop
             new DesktopPreferences(options,delegate {
                 SaveOptions();
                 Topmost=options.Pin;
+                WatchAudioSession();
                 ObserveContext(); SyncRoom(); if (desk!=null) desk.ShowOptions();
-                if (SilentDesktop || !options.RainAudio) audio.SetRain(false);
+                audio.SetRain(ShouldPlayRain);
                 if (motion=="idle") Play("idle");
             }) { Owner=desk }.ShowDialog();
         }
@@ -149,26 +173,56 @@ namespace XiaobaDesktop
         private SoundPlayer player;
         private bool raining, unavailable;
         private DateTime last;
-        private static MemoryStream Sound(bool rain)
+        internal static bool ShouldRain(PetOptions options,FocusClock clock,DesktopContext context,
+            bool quiet,bool rainScene,DateTime utc)
+        {
+            if (quiet || context.Suppress || context.Locked || clock.Unavailable) return false;
+            // An active timer takes precedence over rain in the room, even while paused.
+            if (clock.Active)
+                return options.FocusRain && Companion.Focusing(clock) && utc>=clock.StartedUtc && utc<clock.DueUtc;
+            return options.RainAudio && rainScene;
+        }
+        internal static MemoryStream Sound(bool rain)
         {
             const int rate=22050;
             int count=rain ? rate*8 : rate/3;
-            var stream=new MemoryStream();
+            var stream=new MemoryStream(44+count*2);
             var w=new BinaryWriter(stream);
             w.Write(0x46464952); w.Write(36+count*2); w.Write(0x45564157);
             w.Write(0x20746D66); w.Write(16); w.Write((short)1); w.Write((short)1);
             w.Write(rate); w.Write(rate*2); w.Write((short)2); w.Write((short)16);
             w.Write(0x61746164); w.Write(count*2);
-            var r=new Random(264);
-            double drop=0,low=0,mid=0;
-            for (int i=0;i<count;i++) {
-                double t=i/(double)rate;
-                double noise=r.NextDouble()*2-1;
-                low+=.028*(noise-low); mid+=.38*(noise-mid);
-                drop=r.Next(750)==0 ? r.NextDouble() : drop*.995;
-                double v=rain ? (1050*mid+3000*low+2000*drop*noise) :
-                    3500*Math.Sin(2*Math.PI*920*t)*Math.Exp(-14*t)*Math.Min(1,t*180);
-                w.Write((short)(v*Math.Min(1,Math.Min(i,count-i)/85.0)));
+            if (rain) {
+                // Write the middle straight into the WAV. Only keep the first
+                // half-second to blend with the samples immediately after the loop.
+                var r=new Random(264);
+                double drop=0,low=0,mid=0;
+                int fade=rate/2;
+                var head=new float[fade];
+                long start=stream.Position;
+                stream.Position+=fade*2;
+                for (int i=-2000;i<count+fade;i++) {
+                    double noise=r.NextDouble()*2-1;
+                    low+=.028*(noise-low); mid+=.38*(noise-mid);
+                    drop=r.Next(750)==0 ? r.NextDouble() : drop*.995;
+                    if (i<0) continue; // Filter warm-up.
+                    double v=1050*mid+3000*low+2000*drop*noise;
+                    if (i<fade) { head[i]=(float)v; continue; }
+                    if (i>=count) {
+                        int j=i-count;
+                        if (j==0) stream.Position=start;
+                        double a=j*(Math.PI*.5/fade);
+                        v=head[j]*Math.Sin(a)+v*Math.Cos(a);
+                    }
+                    // Max. 6050 per source, even a full overlap fits in Int16.
+                    w.Write((short)Math.Round(v));
+                }
+            } else {
+                for (int i=0;i<count;i++) {
+                    double t=i/(double)rate;
+                    double v=3500*Math.Sin(2*Math.PI*920*t)*Math.Exp(-14*t)*Math.Min(1,t*180);
+                    w.Write((short)(v*Math.Min(1,Math.Min(i,count-i)/85.0)));
+                }
             }
             w.Flush(); stream.Position=0; return stream;
         }
@@ -190,6 +244,11 @@ namespace XiaobaDesktop
             if (raining==play) return;
             raining=play;
             if (play) Start(true); else Dispose();
+        }
+        internal void Silence()
+        {
+            raining=false;
+            Dispose();
         }
         internal void Chime()
         {

@@ -174,6 +174,7 @@ namespace XiaobaDesktop
                 RestorePosition();
                 Play("waving");
                 inbox.EnableRaisingEvents = true;
+                WatchAudioSession();
                 Poll();
                 timer.Start();
                 SystemEvents.DisplaySettingsChanged += DisplayChanged;
@@ -196,6 +197,7 @@ namespace XiaobaDesktop
                 closed = true;
                 SystemEvents.DisplaySettingsChanged -= DisplayChanged;
                 SystemEvents.PowerModeChanged -= PowerChanged;
+                if (watchingAudio) SystemEvents.SessionSwitch -= AudioSessionChanged;
                 DpiChanged -= DisplayChanged;
                 audio.Dispose();
                 desktopDelight.Stop();
@@ -289,6 +291,7 @@ namespace XiaobaDesktop
             }
             if (Focusing) desktopLife.Cancel();
             ObserveContext();
+            if (!ShouldPlayRain) audio.SetRain(false);
             dirty = true;
             nextTick = 0;
             if (Focusing) Dismiss();
@@ -297,6 +300,14 @@ namespace XiaobaDesktop
         }
 
         private bool SilentDesktop { get { return Quiet || Focusing || context.Suppress || context.Locked; } }
+        private bool ShouldPlayRain
+        {
+            get
+            {
+                return !audioLocked && DesktopAudio.ShouldRain(options,companion.Clock,context,Quiet,
+                    (!folded && motion=="rain") || (desk!=null && desk.AudibleRain),DateTime.UtcNow);
+            }
+        }
 
         private bool FreeForGesture
         {
@@ -458,12 +469,14 @@ namespace XiaobaDesktop
             if (desk != null) desk.ShowFailure();
         }
 
+        private static readonly Brush UnreadBadge = PanelTheme.Paint("#3859D9");
+
         private void RenderEnvelope(bool unread)
         {
             if (hasUnread==unread && envelope.Content is Viewbox) return;
             hasUnread=unread;
             envelope.Visibility=unread ? Visibility.Visible : Visibility.Collapsed;
-            envelope.Background = unread ? new SolidColorBrush(Color.FromRgb(56,89,217)) : Brushes.White;
+            envelope.Background = unread ? UnreadBadge : Brushes.White;
             envelope.BorderBrush = unread ? Brushes.Lavender : Brushes.LightSteelBlue;
             envelope.Content = QuickPanel.Icon("mail",unread?Brushes.White:Brushes.SlateBlue,16);
             AutomationProperties.SetName(envelope,unread?"打开未读消息":"暂无未读消息，打开消息列表");
@@ -593,9 +606,7 @@ namespace XiaobaDesktop
                     {
                         RestoreActor();
                         desktopDelight.Stop();
-                        if (key=="pat") bond.Mind.Event("pat",DateTime.Now);
-                        Play(key);
-                        if (key=="pat") ConsiderResponse(false);
+                        if (key=="pat") PatPet(); else Play(key);
                     }
                     return;
             }
@@ -815,22 +826,28 @@ namespace XiaobaDesktop
             FinishDrag(false);
         }
 
+        private void PatPet()
+        {
+            bond.Mind.Event("pat",DateTime.Now);
+            Play("pat");
+            ConsiderResponse(false);
+        }
+
         private void FinishDrag(bool cancelled)
         {
             pressed = false;
             if (IsMouseCaptured) ReleaseMouseCapture();
             if (drag.Moving) FitToScreen();
             if (cancelled && !drag.Moving) return;
-            mood.Touch(ElapsedMs);
             double elapsed = (ElapsedMs - started) / 1000.0;
             if (!drag.Moving && motion == "fishing" && PetActivity.CanCatch(elapsed))
             {
                 CompleteCatch(elapsed);
                 return;
             }
-            if (!drag.Moving && clicks==1 && touchedHead) bond.Mind.Event("pat",DateTime.Now);
-            Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : touchedHead ? "pat" : "waving");
-            if (motion=="pat") ConsiderResponse(false);
+            if (!drag.Moving && clicks==1 && touchedHead) { PatPet(); return; }
+            mood.Touch(ElapsedMs);
+            Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : "waving");
         }
 
         private void Poll()
@@ -843,8 +860,7 @@ namespace XiaobaDesktop
             var delay=waitingForUnlock ? 1200 : day.Active || pressed || intent.Active || dirty ? 100 : 320;
             if (timer.Interval.TotalMilliseconds!=delay) timer.Interval=TimeSpan.FromMilliseconds(delay);
             if (now>=nextDesktopDay) CreditDesktop(now);
-            audio.SetRain(options.RainAudio && !SilentDesktop && !companion.Clock.Active &&
-                ((!folded && motion=="rain") || (desk!=null && desk.AudibleRain)));
+            audio.SetRain(ShouldPlayRain);
             if (chats.Enabled) chats.Poll(now, () => Quiet || Focusing, delegate {
                 dirty = true;
                 if (!closed && desk != null) desk.MessagesChanged();
@@ -1064,6 +1080,9 @@ namespace XiaobaDesktop
                 panel.Present();
             }, delegate { if (n.OpenSource()) MarkShownRead(); }, attention);
             ShowCard(card, "小巴消息 · " + n.source, Math.Max(7000, Math.Min(25000, n.text.Length * 130)));
+            long ticks;
+            if (!summary && shownFile!=null && Messages.TryNoticeTicks(Path.GetFileNameWithoutExtension(shownFile),out ticks))
+                bond.Mind.WorkNotice(n.source,n.state,new DateTime(ticks,DateTimeKind.Utc),DateTime.UtcNow);
             if (!pressed && motion != "settle")
             {
                 bool review=n.source=="小巴" && n.state=="review";
@@ -1084,7 +1103,7 @@ namespace XiaobaDesktop
                 var source=PresentationSource.FromVisual(cardWindow) as HwndSource;
                 if (source!=null) source.AddHook(DesktopAside.KeepFocus);
             };
-            if (options.Chime && !SilentDesktop) audio.Chime();
+            if (options.Chime && !audioLocked && !SilentDesktop) audio.Chime();
             bubble.MouseRightButtonUp += delegate { Dismiss(); };
             bubble.PreviewKeyDown += delegate(object sender,KeyEventArgs e) { if(e.Key==Key.Escape) { e.Handled=true; Dismiss(); } };
             bubble.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) {

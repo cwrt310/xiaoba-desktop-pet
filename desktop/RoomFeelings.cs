@@ -53,12 +53,12 @@ namespace XiaobaDesktop
             else if (action=="study" || action=="write" || action=="tend" || action=="watchfish" || action=="light")
                 quietTurns=Math.Min(5,quietTurns+1);
             if (action=="pat") recent=Feeling.Bashful;
-            else if (action=="star" || action=="award" || action=="catch" || action=="sketch" || action=="focus")
+            else if (action=="star" || action=="award" || action=="catch" || action=="sketch" || action=="focus" || action=="work_done")
                 recent=Feeling.Thrilled;
             else if (action=="watchfish" || action=="tend" || action=="light" || action=="layout")
                 recent=Feeling.Curious;
             else if (action=="study" || action=="write") recent=quietTurns>=4 ? Feeling.Drowsy : Feeling.Absorbed;
-            else if (action=="nap" || action=="tea" || action=="rugrest" || action=="miss") recent=Feeling.Calm;
+            else if (action=="nap" || action=="tea" || action=="rugrest" || action=="miss" || action=="build_fail") recent=Feeling.Calm;
             else return;
             changed=now;
         }

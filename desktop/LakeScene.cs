@@ -13,8 +13,9 @@ namespace XiaobaDesktop
         private readonly Animation idle, jump;
         private readonly PetActivity angler = new PetActivity();
         internal PetWardrobe Wardrobe { get; set; }
+        private static T Freeze<T>(T value) where T : Freezable { value.Freeze(); return value; }
         private static readonly Lazy<ImageSource> Landscape = new Lazy<ImageSource>(Bake);
-        private static readonly Geometry Bounds = new RectangleGeometry(new Rect(0, 0, 600, 280), 14, 14);
+        private static readonly Geometry Bounds = Freeze(new RectangleGeometry(new Rect(0, 0, 600, 280), 14, 14));
         private static readonly Geometry Star = Geometry.Parse("M0,-1 Q.13,-.12 .86,0 Q.13,.12 0,1 Q-.13,.12 -.86,0 Q-.13,-.12 0,-1Z");
         private static readonly Geometry Alert = Geometry.Parse("M-3,-10 Q0,-12 3,-10 L2,2 Q0,4 -2,2 Z M0,5 A2.5,2.5 0 1 1 -.1,5Z");
         private static readonly Brush Light = PanelTheme.Paint("#FFF4BF"), Gold = PanelTheme.Paint("#FFD567");
@@ -24,8 +25,8 @@ namespace XiaobaDesktop
         private static readonly Pen RodEdge = Line(Deep, 4), RodShine = Line(Gold, 1.9);
         private static readonly Pen StringPen = Line(PanelTheme.Paint("#F0FAFF"), 1.35);
         private static readonly Pen Rim = Line(Deep, 1.5), Water = Line(PanelTheme.Paint("#AFF3FF"), 1.3);
-        private static readonly Brush Halo = new RadialGradientBrush(
-            Color.FromArgb(210, 255, 222, 124), Color.FromArgb(0, 255, 218, 135));
+        private static readonly Brush Halo = Freeze(new RadialGradientBrush(
+            Color.FromArgb(210, 255, 222, 124), Color.FromArgb(0, 255, 218, 135)));
 
         private static ImageSource Bake()
         {

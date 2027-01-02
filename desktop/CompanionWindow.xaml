@@ -720,20 +720,20 @@
       </Border>
     </StackPanel>
   </ScrollViewer>
-  <Grid Grid.Row="1" x:Name="SettingsDrawer" Visibility="Collapsed" Background="#241B314A">
-    <Button x:Name="DrawerShade" Focusable="False" Background="Transparent" AutomationProperties.Name="{DynamicResource LabelBackTip}">
+  <Grid Grid.Row="1" x:Name="SettingsDrawer" Visibility="Collapsed" Background="#2E141E30">
+    <Button x:Name="DrawerShade" Focusable="False" Cursor="Hand" Background="Transparent" AutomationProperties.Name="{DynamicResource LabelBackTip}">
       <Button.Template>
         <ControlTemplate TargetType="Button">
-          <Border Background="Transparent">
-            <Path HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" Stroke="{DynamicResource Muted}"
-                  Data="M6,0 L0,6 6,12" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          </Border>
+          <Border Background="Transparent"/>
         </ControlTemplate>
       </Button.Template>
     </Button>
-    <Grid Margin="26,0,0,0">
-      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="20*" MaxWidth="548"/></Grid.ColumnDefinitions>
-      <Border Grid.Column="1" Background="{DynamicResource CanvasBrush}" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Line}">
+    <Grid Margin="18,0,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24*" MaxWidth="576"/></Grid.ColumnDefinitions>
+      <Border Grid.Column="1" Background="{DynamicResource CanvasBrush}" CornerRadius="14,0,0,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Line}">
+        <Border.Effect>
+          <DropShadowEffect Direction="180" ShadowDepth="4" BlurRadius="16" Opacity="0.18" Color="#101828"/>
+        </Border.Effect>
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Top" Margin="14,10,14,0">
           <DockPanel>

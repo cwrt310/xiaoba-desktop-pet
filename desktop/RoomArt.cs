@@ -13,23 +13,6 @@ namespace XiaobaDesktop
             Furnishing.Plant, Furnishing.Tea, Furnishing.Tank
         };
 
-        internal static DrawingImage Image(int period, int rug, int extra, int desk = 0,
-                                           int aquarium = 0, int light = 0, bool rain = false)
-        {
-            var group = new DrawingGroup();
-            using (var d = group.Open())
-            {
-                d.PushClip(new RectangleGeometry(new Rect(0, 0, 600, 300)));
-                var art = new Illustrator(d, period, desk, aquarium, light, rain);
-                art.Draw(null, rug, extra);
-                foreach (var item in Order) art.Draw(item, rug, extra);
-                d.Pop();
-            }
-            var image = new DrawingImage(group);
-            image.Freeze();
-            return image;
-        }
-
         internal static Drawing Layer(Furnishing? item, int period, int rug, int extra,
                                       int desk, int aquarium, int light, bool rain)
         {

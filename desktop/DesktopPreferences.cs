@@ -39,6 +39,7 @@ namespace XiaobaDesktop
             Toggle(L("悬浮小屋打开时，收起桌面小巴","Hide the desktop pet while the room floats"),value.HideWhenFloating,b=>value.HideWhenFloating=b);
             Toggle(L("减少动态效果和视线跟随","Reduce motion and gaze tracking"),value.Reduced,b=>ReduceMotion=value.Reduced=b);
             Toggle(L("听雨时播放轻柔雨声","Play soft rain while listening to rain"),value.RainAudio,b=>value.RainAudio=b);
+            Toggle(L("专注计时期间播放轻柔雨声","Play soft rain during focus sessions"),value.FocusRain,b=>value.FocusRain=b);
             Toggle(L("新消息轻提示音","Play a subtle message sound"),value.Chime,b=>value.Chime=b);
             AddStartup();
             Group(L("静默规则","Quiet rules"));

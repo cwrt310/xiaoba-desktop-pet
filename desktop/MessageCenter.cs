@@ -83,12 +83,34 @@ namespace XiaobaDesktop
                 if (entry != null && entry.Unread) markRead(entry.Id);
             };
             watcher = new FileSystemWatcher(Messages.Home, "*.json") { IncludeSubdirectories = true };
-            watcher.Created += delegate { RequestRefresh(); };
-            watcher.Renamed += delegate { RequestRefresh(); };
-            watcher.Deleted += delegate { RequestRefresh(); };
+            watcher.Created += OnFileChange;
+            watcher.Renamed += OnFileChange;
+            watcher.Deleted += OnFileChange;
             watcher.Error += delegate { RequestRefresh(); };
             debounce.Tick += delegate { debounce.Stop(); LoadEntries(); };
             retry.Tick += delegate { retry.Stop(); LoadEntries(); };
+        }
+
+        private void OnFileChange(object sender, FileSystemEventArgs e)
+        {
+            if (IsMessageChange(e)) RequestRefresh();
+        }
+
+        internal static bool IsMessageChange(FileSystemEventArgs e)
+        {
+            // The watcher's *.json filter can match either side of a rename.
+            var rename = e as RenamedEventArgs;
+            return IsMessageFile(e.FullPath) || (rename != null && IsMessageFile(rename.OldFullPath));
+        }
+
+        private static bool IsMessageFile(string path)
+        {
+            if (String.IsNullOrEmpty(path) || !path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return false;
+            string dir = Path.GetDirectoryName(path);
+            if (String.IsNullOrEmpty(dir)) return false;
+            return String.Equals(dir, Messages.Inbox, StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(dir, Messages.History, StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(dir, Messages.ReadHistory, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string L(string zh, string en) { return PanelTheme.Text(zh,en); }

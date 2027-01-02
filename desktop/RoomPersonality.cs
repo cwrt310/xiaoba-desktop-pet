@@ -258,6 +258,8 @@ namespace XiaobaDesktop
                 case "catch": moment=new RoomMoment("write","你钓到的那条鱼，尾巴一晃一晃的。","我用笔尖也试了试。",freeChoice:false); break;
                 case "focus": moment=new RoomMoment("stretch","专注完这一轮，手臂有点酸。","伸个懒腰，好多啦。",freeChoice:false); break;
                 case "sketch": moment=new RoomMoment("study","刚收好的那一页，我又翻开了。","你添的那颗星，亮得很。",freeChoice:false); break;
+                case "build_fail": moment=new RoomMoment("tea","刚刚那次卡住了，先别着急。","我泡了杯热茶，歇一口气再来。",freeChoice:false); break;
+                case "work_done": moment=new RoomMoment("write","刚才那一阵总算收尾啦。","我记在小本子上，给你留颗星。",freeChoice:false); break;
                 default: return null;
             }
             if (moment.Action==previous || moment.Action==lastChoice || recentLines.Contains(moment.Line)) return null;

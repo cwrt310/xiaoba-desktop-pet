@@ -12,12 +12,12 @@ namespace XiaobaDesktop
             "M32.7,53 Q34,48 40,49 L50,53 60,49 Q66,48 67.3,53 L65,63 Q60,67 55,65 L45,65 Q40,67 35,63 Z");
         private static readonly Geometry Bodice = Geometry.Parse(
             "M40,49 Q50,54 60,49 L57,59 59,66 Q50,64 41,66 L43,59 Z");
-        private static readonly Brush Frost = new LinearGradientBrush(
-            Color.FromRgb(249, 252, 255), Color.FromRgb(176, 190, 243), 90);
-        private static readonly Brush Skin = new LinearGradientBrush(
-            Color.FromRgb(255, 247, 236), Color.FromRgb(255, 211, 199), 90);
-        private static readonly Pen Seam = new Pen(Brushes.MidnightBlue, .65) { LineJoin = PenLineJoin.Round };
-        private static readonly Pen Piping = new Pen(Brushes.White, .75);
+        private static readonly Brush Frost = Freeze(new LinearGradientBrush(
+            Color.FromRgb(249, 252, 255), Color.FromRgb(176, 190, 243), 90));
+        private static readonly Brush Skin = Freeze(new LinearGradientBrush(
+            Color.FromRgb(255, 247, 236), Color.FromRgb(255, 211, 199), 90));
+        private static readonly Pen Seam = Freeze(new Pen(Brushes.MidnightBlue, .65) { LineJoin = PenLineJoin.Round });
+        private static readonly Pen Piping = Freeze(new Pen(Brushes.White, .75));
         private static readonly Geometry Collar = Geometry.Parse("M40,50 L50,55 60,50 M43,60 Q50,63 57,60");
         private static readonly Geometry Smile = Geometry.Parse("M-1.8,0 Q0,2 1.8,0");
         private static readonly Geometry Fingers = Geometry.Parse(
@@ -30,7 +30,7 @@ namespace XiaobaDesktop
         private static readonly Geometry Band = Geometry.Parse("M-6,-5 Q-3,0 -5,5 L-3,5.8 Q-.8,0 -3.9,-5.8 Z");
         private static readonly Geometry Trim = Geometry.Parse("M-8.9,2.5 L-7,.8 -5.8,2.7 -7.6,3.6 Z");
         private static readonly Geometry Pleats = Geometry.Parse("M-11,2 Q-8,.5 -5,1 M-11,-1 L-8,-2");
-        private static readonly Pen PleatInk = new Pen(Brushes.LightSteelBlue, .6);
+        private static readonly Pen PleatInk = Freeze(new Pen(Brushes.LightSteelBlue, .6));
         private static readonly Geometry SideLock = Geometry.Parse(
             "M0,0 C-2,6 4,12 0,17 Q3,16 3,12 Q3.8,17 1,20 C8,15 3,6 0,0 Z");
         // Replacement sleeves and chest cover the original clasped hands.
@@ -44,14 +44,14 @@ namespace XiaobaDesktop
             internal Tailoring(string ink,string top,string waist,string cloth,string shade,string band,string trim)
             {
                 var outline=PanelTheme.Paint(ink);
-                Bodice=new LinearGradientBrush(Tone(top),Tone(waist),90);
-                Sleeve=new LinearGradientBrush(Tone(cloth),Tone(shade),75);
-                Cuff=new LinearGradientBrush(Tone(band),Tone(waist),55);
+                Bodice=Freeze(new LinearGradientBrush(Tone(top),Tone(waist),90));
+                Sleeve=Freeze(new LinearGradientBrush(Tone(cloth),Tone(shade),75));
+                Cuff=Freeze(new LinearGradientBrush(Tone(band),Tone(waist),55));
                 Trim=PanelTheme.Paint(trim);
-                Seam=new Pen(outline,.65) { LineJoin=PenLineJoin.Round };
-                Piping=new Pen(Trim,.72);
-                UpperEdge=new Pen(outline,8.8) { StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round };
-                Upper=new Pen(Sleeve,7.5) { StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round };
+                Seam=Freeze(new Pen(outline,.65) { LineJoin=PenLineJoin.Round });
+                Piping=Freeze(new Pen(Trim,.72));
+                UpperEdge=Freeze(new Pen(outline,8.8) { StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round });
+                Upper=Freeze(new Pen(Sleeve,7.5) { StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round });
             }
         }
 
@@ -268,9 +268,9 @@ namespace XiaobaDesktop
         }
 
         private static readonly Geometry Raindrop = Geometry.Parse("M0,-4 C.5,-2 2,-1 2,.3 A2,2 0 1 1 -2,.3 Q-2,-1 0,-4 Z");
-        private static readonly Pen RainEdge = new Pen(Brushes.SteelBlue, .6);
-        private static readonly Pen RainLine = new Pen(Brushes.SkyBlue, 1.2)
-            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        private static readonly Pen RainEdge = Freeze(new Pen(Brushes.SteelBlue, .6));
+        private static readonly Pen RainLine = Freeze(new Pen(Brushes.SkyBlue, 1.2)
+            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
 
         private void DrawRain(DrawingContext dc, double reach, double breath)
         {
@@ -317,9 +317,9 @@ namespace XiaobaDesktop
             "M-12,-10 Q-22,3 -10,12 Q0,14 10,12 Q22,3 12,-10 Z");
         private static readonly Geometry Fin = Geometry.Parse(
             "M5,0 Q10,-5 12,-4 Q10,0 12,4 Q9,5 5,0 M-2,-2 Q2,-7 5,-2");
-        private static readonly Brush Water = new LinearGradientBrush(
-            Color.FromArgb(177, 199, 252, 255), Color.FromRgb(55, 149, 225), 90);
-        private static readonly Pen GlassEdge = new Pen(Brushes.White, 1.25);
+        private static readonly Brush Water = Freeze(new LinearGradientBrush(
+            Color.FromArgb(177, 199, 252, 255), Color.FromRgb(55, 149, 225), 90));
+        private static readonly Pen GlassEdge = Freeze(new Pen(Brushes.White, 1.25));
         private static readonly Geometry Shine = Geometry.Parse("M-12,-6 Q-15,-1 -13,3 M12,4 L11,6");
 
         // A visual follow-up to fishing, with no catch event of its own.
@@ -358,8 +358,8 @@ namespace XiaobaDesktop
             DrawStars(dc, new Point(73, 60), (time - 1.04) / 1.75);
         }
 
-        private static readonly Pen Binding = new Pen(Brushes.SlateGray, 1.35)
-            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        private static readonly Pen Binding = Freeze(new Pen(Brushes.SlateGray, 1.35)
+            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
 
         private void DrawNote(DrawingContext dc, double show)
         {

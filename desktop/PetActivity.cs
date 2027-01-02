@@ -49,50 +49,51 @@ namespace XiaobaDesktop
         private ImageSource pose;
         private Animation costume;
         internal int WatchDirection { get; set; }
+        private static T Freeze<T>(T value) where T : Freezable { value.Freeze(); return value; }
         private static readonly Brush Ink = Brushes.MidnightBlue;
-        private static readonly Pen Ripple = new Pen(Brushes.LightSkyBlue, 1);
-        private static readonly Pen Pole = new Pen(Brushes.SaddleBrown, 2.2);
-        private static readonly Pen Cane = new Pen(Brushes.BurlyWood, .9);
-        private static readonly Pen Line = new Pen(Brushes.SlateGray, .85);
-        private static readonly Pen SleepInk = new Pen(Brushes.CornflowerBlue, 1.8);
+        private static readonly Pen Ripple = Freeze(new Pen(Brushes.LightSkyBlue, 1));
+        private static readonly Pen Pole = Freeze(new Pen(Brushes.SaddleBrown, 2.2));
+        private static readonly Pen Cane = Freeze(new Pen(Brushes.BurlyWood, .9));
+        private static readonly Pen Line = Freeze(new Pen(Brushes.SlateGray, .85));
+        private static readonly Pen SleepInk = Freeze(new Pen(Brushes.CornflowerBlue, 1.8));
         private static readonly Geometry SleepMark = Geometry.Parse("M 0,0 H 6 L 0,6 H 6");
-        private static readonly Pen Edge = new Pen(Brushes.SteelBlue, 1.05);
+        private static readonly Pen Edge = Freeze(new Pen(Brushes.SteelBlue, 1.05));
         private static readonly Geometry FishTail = Geometry.Parse("M 4,0 L 9,-3.5 Q 8,0 9,3.5 Z");
         private static readonly Geometry Rod = Geometry.Parse("M 44,59 Q 28,43 9,39");
         private static readonly Geometry BiteMark = Geometry.Parse("M-2,-6 Q0,-7 2,-6 L1.25,1 H-1.25 Z");
-        private static readonly Brush Scales = new LinearGradientBrush(Colors.LemonChiffon, Colors.Orange, 85);
-        private static readonly Pen Amber = new Pen(Brushes.Chocolate, 1);
+        private static readonly Brush Scales = Freeze(new LinearGradientBrush(Colors.LemonChiffon, Colors.Orange, 85));
+        private static readonly Pen Amber = Freeze(new Pen(Brushes.Chocolate, 1));
         private static readonly Geometry Star = Geometry.Parse(
             "M0,-1 Q.15,-.2 .85,0 Q.15,.2 0,1 Q-.15,.2 -.85,0 Q-.15,-.2 0,-1 Z");
-        private static readonly Pen StarEdge = new Pen(Brushes.DarkOrange, .25) { LineJoin = PenLineJoin.Round };
+        private static readonly Pen StarEdge = Freeze(new Pen(Brushes.DarkOrange, .25) { LineJoin = PenLineJoin.Round });
 
         private static readonly Geometry Heart = Geometry.Parse("M 0,4 C -11,-2 -4,-9 0,-5 C 4,-9 11,-2 0,4 Z");
 
-        private static readonly Pen Outline = new Pen(Brushes.MidnightBlue, .95);
-        private static readonly Pen Fold = new Pen(Brushes.SlateBlue, .85);
-        private static readonly Pen Gold = new Pen(Brushes.Goldenrod, .85);
-        private static readonly Pen HandEdge = new Pen(Brushes.RosyBrown, .8);
-        private static readonly Brush Porcelain = new LinearGradientBrush(Colors.LightSkyBlue, Colors.RoyalBlue, 55);
-        private static readonly Geometry BodyClip = new RectangleGeometry(new Rect(0, 43, 100, 65));
-        private static readonly Brush ShoulderFade = new LinearGradientBrush(Colors.Black, Colors.Transparent,
-            new Point(0, 43), new Point(0, 51)) { MappingMode = BrushMappingMode.Absolute };
+        private static readonly Pen Outline = Freeze(new Pen(Brushes.MidnightBlue, .95));
+        private static readonly Pen Fold = Freeze(new Pen(Brushes.SlateBlue, .85));
+        private static readonly Pen Gold = Freeze(new Pen(Brushes.Goldenrod, .85));
+        private static readonly Pen HandEdge = Freeze(new Pen(Brushes.RosyBrown, .8));
+        private static readonly Brush Porcelain = Freeze(new LinearGradientBrush(Colors.LightSkyBlue, Colors.RoyalBlue, 55));
+        private static readonly Geometry BodyClip = Freeze(new RectangleGeometry(new Rect(0, 43, 100, 65)));
+        private static readonly Brush ShoulderFade = Freeze(new LinearGradientBrush(Colors.Black, Colors.Transparent,
+            new Point(0, 43), new Point(0, 51)) { MappingMode = BrushMappingMode.Absolute });
         private static readonly Geometry Cover = Geometry.Parse(
             "M29,55 Q40,52 50,56 Q60,52 71,55 L74,71 Q62,69 50,73 Q38,69 26,71 Z");
         private static readonly Geometry Paper = Geometry.Parse(
             "M30,54 Q40,52 50,56 Q60,52 70,54 L72,69 Q61,67 50,71 Q39,67 28,69 Z");
         private static readonly Geometry Bookmark = Geometry.Parse("M61,67 L65,67 66,75 63.5,73 62,75 Z");
-        private static readonly Geometry BookLeft = new RectangleGeometry(new Rect(24, 51, 26, 25));
-        private static readonly Geometry BookRight = new RectangleGeometry(new Rect(50, 51, 26, 25));
+        private static readonly Geometry BookLeft = Freeze(new RectangleGeometry(new Rect(24, 51, 26, 25)));
+        private static readonly Geometry BookRight = Freeze(new RectangleGeometry(new Rect(50, 51, 26, 25)));
         private static readonly Geometry BookBack = Geometry.Parse("M50,56 Q60,52 71,55 L74,71 Q62,69 50,73 Z");
         private static readonly Geometry Pencil = Geometry.Parse("M0,0 L-1.65,-4 V-19 H1.65 V-4 Z");
         private static readonly Geometry Cup = Geometry.Parse("M-8,0 Q-8,14 -4,14 H4 Q8,14 8,0 Z");
         private static readonly Geometry Handle = Geometry.Parse("M7,3 C16,-1 14,10 6,10");
-        private static readonly Pen HandleEdge = new Pen(Brushes.MidnightBlue, 3.7);
-        private static readonly Pen HandleLight = new Pen(Brushes.LightBlue, 1.8);
+        private static readonly Pen HandleEdge = Freeze(new Pen(Brushes.MidnightBlue, 3.7));
+        private static readonly Pen HandleLight = Freeze(new Pen(Brushes.LightBlue, 1.8));
         private static readonly Geometry Moon = Geometry.Parse("M-1,4 A3.6,3.6 0 1 0 3.5,8 Q-1,9 -1,4 Z");
         private static readonly Geometry Curl = Geometry.Parse("M0,0 C3,-4 -5,-5 -1,-10");
-        private static readonly Pen VapourEdge = new Pen(Brushes.SlateBlue, 2.1);
-        private static readonly Pen Vapour = new Pen(Brushes.AliceBlue, 1.35);
+        private static readonly Pen VapourEdge = Freeze(new Pen(Brushes.SlateBlue, 2.1));
+        private static readonly Pen Vapour = Freeze(new Pen(Brushes.AliceBlue, 1.35));
 
         internal static double Duration(string name)
         {

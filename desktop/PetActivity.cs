@@ -144,7 +144,8 @@ namespace XiaobaDesktop
             time = seconds;
             double ms = seconds * 1000;
             double end = idle.Interval * (idle.Frames.Length - 1);
-            if (name == "write") ms = Blink(2.62, 2.67, end);
+            if (name == "settle") ms = 0;
+            else if (name == "write") ms = Blink(2.62, 2.67, end);
             else if (name == "study") ms = Blink(3.43, 3.5, end);
             else if (name == "postcard") ms = Blink(1.19, 1.29, end);
             else if (name == "invite") ms = Blink(.69, .75, end);
@@ -193,11 +194,8 @@ namespace XiaobaDesktop
             if (scene == "pat" || scene == "invite") { DrawGreeting(dc); return; }
             if (scene == "settle")
             {
-                double left = Duration(scene) - time;
-                double impulse = Math.Sin(14 * time) * Math.Exp(-5 * time) * Ease(left / .22);
-                double angle = 7 * releaseDirection * impulse, dip = 6 * impulse;
-                dc.PushTransform(new RotateTransform(angle, 50, 103));
-                dc.DrawImage(pose, new Rect(0, dip, 100, 108 - dip));
+                dc.PushTransform(new MatrixTransform(StridePose.Cushion(time, releaseDirection, 0)));
+                dc.DrawImage(pose, new Rect(0, 0, 100, 108));
                 dc.Pop();
                 return;
             }
@@ -322,12 +320,21 @@ namespace XiaobaDesktop
             }
         }
 
+        private void FollowPen(DrawingContext dc, Matrix head, PenMotion line)
+        {
+            // Glance towards the start of each line. The raised nib marks
+            // both the return stroke and the blink between lines.
+            double ink = line.First - line.Change + line.Second;
+            double glance = (.75 - .25 * ink) * Ease((.78 - line.Raise) / .78);
+            TurnHead(dc, head, scene == "study" ? 9 : 8, DesktopView ? glance : 0);
+        }
+
         private void DrawStudy(DrawingContext dc)
         {
             double show = Ease(time / .65) * Ease((StudySeconds - time) / .46);
             double close = Ease((time - 5.86) / .56);
             var line = new PenMotion(time, true);
-            LookDown(dc, GestureHead(scene, time));
+            FollowPen(dc, GestureHead(scene, time), line);
             if (show == 0) return;
 
             dc.PushOpacity(show);
@@ -428,7 +435,10 @@ namespace XiaobaDesktop
             var motion = new TeaMotion(time);
             double lift = motion.Lift, sip = motion.Sip;
             double breathe = Math.Sin((time - 2) * 2.8) * (1 - lift);
-            LookDown(dc, GestureHead(scene, time));
+            // Keep the closed-eye sip intact. Only glance down while the
+            // cup is below the chin, on its way up and on the way back.
+            double glance = .5 * show * Ease((.76 - lift) / .66);
+            TurnHead(dc, GestureHead(scene, time), 8, DesktopView ? glance : 0);
             if (show == 0) return;
 
             dc.PushOpacity(show);

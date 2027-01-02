@@ -121,6 +121,33 @@ namespace XiaobaDesktop
         }
         private void CheckScene(string key)
         {
+            if (key=="clicks") {
+                options.Reduced=true;
+                foreach (var head in new[]{false,true}) {
+                    Play("idle");
+                    StartPress(1); touchedHead=head; FinishDrag(false);
+                    Test(motion=="idle" && pendingTap.IsEnabled,"first release waits without playing an animation");
+                    StartPress(2); FinishDrag(false);
+                    Test(!pendingTap.IsEnabled && motion=="jumping" && !bond.Nature.HasData,
+                        "second press cancels the wave or pat and does not add memory");
+                    testTime=started+200;
+                    RenderMotion(this,EventArgs.Empty);
+                    Test(placement.Matrix.M22<Animation.Rest.M22 && stride.Visibility==Visibility.Collapsed,
+                        "reduced double click stays grounded");
+                    testTime=started+440;
+                    RenderMotion(this,EventArgs.Empty);
+                    Test(motion=="idle","reduced double click settles");
+                }
+                StartPress(1); touchedHead=false; FinishDrag(false);
+                Play("idle");
+                Test(pendingTap.IsEnabled,"returning to idle preserves a pending single tap");
+                DispatchUntil(()=>!pendingTap.IsEnabled);
+                Test(motion=="waving","an isolated single click still waves");
+                options.Reduced=false;
+                StartPress(1); touchedHead=true; FinishDrag(false);
+                Test(motion=="pat" && !pendingTap.IsEnabled,"ordinary head pat stays immediate");
+                return;
+            }
             if (key=="display") {
                 Test(envelope.Visibility==Visibility.Collapsed,"hide empty mail indicator");
                 RenderEnvelope(true); Test(envelope.IsVisible,"show unread mail indicator");

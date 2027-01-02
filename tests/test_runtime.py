@@ -80,6 +80,9 @@ class RuntimeTests(unittest.TestCase):
     def test_desktop_preferences_and_monitors(self):
         self.check_runtime("pet-window-display")
 
+    def test_reduced_motion_click_sequence(self):
+        self.check_runtime("pet-window-clicks")
+
     def test_developer_connections(self):
         self.check_runtime("connections")
 
@@ -193,6 +196,12 @@ class RuntimeTests(unittest.TestCase):
 
     def test_message_center_history_batch_and_undo(self):
         self.check_runtime("triage")
+
+    def test_inbox_revisit_and_widen_search(self):
+        self.check_runtime("revisit")
+
+    def test_inbox_revisit_compact_english(self):
+        self.check_runtime("revisit-en")
 
     def test_codex_reply_compaction(self):
         self.check_runtime("replies")

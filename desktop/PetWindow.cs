@@ -58,7 +58,8 @@ namespace XiaobaDesktop
         private DateTime? releaseAt;
         private int attentionStreak;
         private string currentMood;
-        private double dragDirection;
+        private StridePose release;
+        private readonly RoomStride stride = new RoomStride { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private bool touchedHead;
         private readonly PetActivity activity = new PetActivity { DesktopView=true, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly Companion companion = new Companion();
@@ -80,6 +81,8 @@ namespace XiaobaDesktop
         private readonly Dictionary<string, EventWaitHandle> signals;
         private readonly DispatcherTimer timer = new DispatcherTimer();
         private readonly DispatcherTimer idleWake = new DispatcherTimer(DispatcherPriority.Render);
+        private readonly DispatcherTimer pendingTap = new DispatcherTimer();
+        private long pressTime;
         private bool rendering;
         private readonly FileSystemWatcher inbox = new FileSystemWatcher(Messages.Inbox, "*.json");
         private readonly Button envelope;
@@ -136,8 +139,10 @@ namespace XiaobaDesktop
             stage.Children.Add(actor);
             RenderOptions.SetBitmapScalingMode(character, BitmapScalingMode.HighQuality);
             RenderOptions.SetBitmapScalingMode(activity, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(stride, BitmapScalingMode.HighQuality);
             actor.Children.Add(character);
             actor.Children.Add(activity);
+            actor.Children.Add(stride);
             delightLayer.Child=desktopDelight;
             stage.Children.Add(delightLayer);
             envelope = RecentBubble.ActionButton("", ToggleRecent);
@@ -161,6 +166,11 @@ namespace XiaobaDesktop
             Content = surface;
             AutomationProperties.SetName(character, "小巴");
             MouseLeftButtonDown += BeginDrag;
+            pendingTap.Tick += delegate {
+                pendingTap.Stop();
+                if (!closed && !folded && !pressed && !context.Locked && quick==null && bubble==null)
+                    SingleTap();
+            };
             MouseMove += MovePet;
             MouseLeftButtonUp += EndDrag;
             LostMouseCapture += delegate { if (pressed && !IsMouseCaptured) FinishDrag(true); };
@@ -203,6 +213,7 @@ namespace XiaobaDesktop
                 desktopDelight.Stop();
                 SetRendering(false);
                 idleWake.Stop();
+                pendingTap.Stop();
                 timer.Stop();
                 inbox.Dispose();
                 tray.Visible = false;
@@ -420,9 +431,8 @@ namespace XiaobaDesktop
                 if (closed) return;
                 if (finished) utc=DateTime.UtcNow;
                 bool longFocus = finished && companion.TakeLongFocus(utc);
-                if (finished && !wasBreak)
+                if (finished && !wasBreak && bond.FocusDelivered(due))
                 {
-                    bond.Mind.Event("focus",due);
                     if (utc>=due && utc-due<TimeSpan.FromMinutes(2)) ConsiderResponse(true);
                 }
                 if (finished || delivered)
@@ -752,6 +762,9 @@ namespace XiaobaDesktop
         private void Play(string name,bool scheduled=false,bool keepIntent=false,bool story=false)
         {
             if (closed) return;
+            // Finishing the previous gesture must not swallow a pending single tap.
+            if (name != "idle") pendingTap.Stop();
+            if (name == "settle" && options.Reduced) name = "idle";
             if (!story) EndStory(false);
             if (name!="postcard") activity.Keepsake=null;
             if (!keepIntent) intent.Cancel();
@@ -772,14 +785,45 @@ namespace XiaobaDesktop
                 mood.Touch(started);
                 bond.Feelings.Notice("pat",DateTime.Now);
             }
-            activity.Visibility = scene ? Visibility.Visible : Visibility.Collapsed;
-            character.Visibility = scene ? Visibility.Hidden : Visibility.Visible;
+            bool stepping = !options.Reduced && (Running || name == "settle");
+            stride.Visibility = stepping ? Visibility.Visible : Visibility.Collapsed;
+            activity.Visibility = scene && !stepping ? Visibility.Visible : Visibility.Collapsed;
+            character.Visibility = scene || stepping ? Visibility.Hidden : Visibility.Visible;
             AutomationProperties.SetItemStatus(character, story && day.Playing ? day.Scene.Name :
                 name == "settle" ? "站稳" : Program.Actions[name]);
-            if (scene) activity.SetFrame(name, 0, IdleLook, dragDirection);
+            if (stepping) DrawStride(started, 0);
+            else if (scene) activity.SetFrame(name, 0, IdleLook);
+            else if (options.Reduced && (Running || name == "jumping")) character.Source = Dress(motions["idle"].Frames[0]);
             else character.Source = Dress(waveEntry == null ? motions[name].Frames[0] : waveEntry[0]);
             if (name == "idle") ScheduleIdleFrame(0);
             else SetRendering(!waitingForUnlock);
+        }
+
+        private bool Running { get { return motion == "running-left" || motion == "running-right"; } }
+
+        private void DrawStride(long now, long elapsed)
+        {
+            StridePose pose;
+            if (motion == "settle")
+            {
+                double seconds = elapsed / 1000.0;
+                pose = release.Released(seconds);
+                var matrix = StridePose.Cushion(seconds, release.Side, release.Down);
+                matrix.Append(Animation.Rest);
+                placement.Matrix = matrix;
+            }
+            else if (pressed && drag.Moving) pose = drag.Sample(now);
+            else
+            {
+                // The menu demo also pivots into and out of the profile.
+                var gait = motions[motion];
+                double remaining = gait.DurationMs(motion) - elapsed;
+                pose = new StridePose {
+                    Turn = (motion == "running-left" ? -1 : 1) * StridePose.Ease(Math.Min(elapsed, remaining) / 210),
+                    Phase = .25 + elapsed / (double)(gait.Interval * gait.LoopLength)
+                };
+            }
+            pose.Draw(stride, motions, clothes);
         }
 
         private Point ScreenPointer(MouseEventArgs e)
@@ -789,6 +833,7 @@ namespace XiaobaDesktop
 
         private void BeginDrag(object sender, MouseButtonEventArgs e)
         {
+            StartPress(e.ClickCount);
             // Resolve a bite before cancelling the story on mouse-down.
             bool bite=motion=="fishing" && PetActivity.CanCatch((ElapsedMs-started)/1000.0);
             if (bite && CompleteCatch((ElapsedMs-started)/1000.0)) {
@@ -800,22 +845,36 @@ namespace XiaobaDesktop
             pointerStart = ScreenPointer(e);
             var local = e.GetPosition(stage);
             touchedHead = local.Y < 53 && local.X >= 21 && local.X <= 79;
-            dragDirection = 0;
             windowStart = PointToScreen(new Point());
             drag.Reset();
-            clicks = e.ClickCount;
             pressed = CaptureMouse();
+        }
+
+        private void StartPress(int count)
+        {
+            pendingTap.Stop();
+            pressTime = ElapsedMs;
+            clicks = count;
+        }
+
+        private void SingleTap()
+        {
+            if (touchedHead) { PatPet(); return; }
+            mood.Touch(ElapsedMs);
+            Play("waving");
         }
 
         private void MovePet(object sender, MouseEventArgs e)
         {
             if (!pressed) return;
             var delta = ScreenPointer(e) - pointerStart;
-            if (!drag.Track(delta)) return;
+            long now = ElapsedMs;
+            double scale = 100 / (options.Percent * VisualTreeHelper.GetDpi(this).DpiScaleX);
+            if (!drag.Track(delta, now, scale)) return;
             var pixels=windowStart+delta;
 
-            dragDirection = drag.Direction;
-            var direction = dragDirection < 0 ? "running-left" : dragDirection > 0 ? "running-right" : "idle";
+            var direction = options.Reduced || drag.Rested(now) ? "idle" :
+                drag.Direction < 0 ? "running-left" : "running-right";
             if (motion != direction) Play(direction);
             MonitorSpace.Move(this,pixels);
         }
@@ -837,7 +896,11 @@ namespace XiaobaDesktop
         {
             pressed = false;
             if (IsMouseCaptured) ReleaseMouseCapture();
-            if (drag.Moving) FitToScreen();
+            if (drag.Moving)
+            {
+                release = drag.Sample(ElapsedMs);
+                FitToScreen();
+            }
             if (cancelled && !drag.Moving) return;
             double elapsed = (ElapsedMs - started) / 1000.0;
             if (!drag.Moving && motion == "fishing" && PetActivity.CanCatch(elapsed))
@@ -845,9 +908,21 @@ namespace XiaobaDesktop
                 CompleteCatch(elapsed);
                 return;
             }
-            if (!drag.Moving && clicks==1 && touchedHead) { PatPet(); return; }
+            if (!drag.Moving && clicks==1)
+            {
+                // In reduced motion a double click must not start a full wave or
+                // count as a head pat before WPF reports the second press.
+                long remaining=Forms.SystemInformation.DoubleClickTime-(ElapsedMs-pressTime);
+                if (options.Reduced && remaining>0)
+                {
+                    pendingTap.Interval=TimeSpan.FromMilliseconds(remaining);
+                    pendingTap.Start();
+                }
+                else SingleTap();
+                return;
+            }
             mood.Touch(ElapsedMs);
-            Play(drag.Moving ? "settle" : clicks > 1 ? "jumping" : "waving");
+            Play(drag.Moving ? "settle" : "jumping");
         }
 
         private void Poll()
@@ -900,6 +975,28 @@ namespace XiaobaDesktop
                 }
             }
             long elapsed = Math.Max(0, now - started);
+            if (options.Reduced && (Running || motion == "jumping" || motion == "settle"))
+            {
+                // A small grounded acknowledgement for explicit actions.
+                // Dragging and releasing remain still under reduced motion.
+                if (pressed || motion == "settle" || elapsed >= 430) { Play("idle"); return; }
+                stride.Visibility = Visibility.Collapsed;
+                character.Visibility = Visibility.Visible;
+                character.Source = Dress(motions["idle"].Frames[0]);
+                double bend = Math.Sin(Math.PI * elapsed / 430);
+                var nod = Matrix.Identity;
+                nod.ScaleAt(1, 1 - .016 * bend * bend, 50, 105);
+                nod.Append(Animation.Rest);
+                placement.Matrix = nod;
+                return;
+            }
+            if (Running)
+            {
+                if (pressed && drag.Moving ? drag.Rested(now) : elapsed >= motions[motion].DurationMs(motion))
+                    Play("idle",keepIntent:true);
+                else DrawStride(now, elapsed);
+                return;
+            }
             if (PetActivity.Duration(motion) > 0)
             {
                 double t = elapsed / 1000.0;
@@ -917,13 +1014,13 @@ namespace XiaobaDesktop
                     intent.Finish(now);
                     Play("idle",follow,keepIntent:true);
                 }
-                else activity.SetFrame(motion, t, IdleLook, dragDirection);
+                else if (motion == "settle") DrawStride(now, elapsed);
+                else activity.SetFrame(motion, t, IdleLook);
                 return;
             }
             var animation = motions[motion];
             long frame = animation.FrameAt(motion, elapsed);
-            bool dragging = pressed && drag.Moving && (motion == "running-left" || motion == "running-right");
-            if (frame >= animation.Frames.Length && motion != "idle" && !dragging)
+            if (frame >= animation.Frames.Length && motion != "idle")
             {
                 Play("idle",keepIntent:true);
                 return;
@@ -969,7 +1066,7 @@ namespace XiaobaDesktop
                 Play(nextAction,true);
                 return;
             }
-            int index = (int)(frame % (dragging ? animation.LoopLength : animation.Frames.Length));
+            int index = (int)(frame % animation.Frames.Length);
             if (waveEntry != null && index >= waveEntry.Length) waveEntry = null;
             var next = waveEntry == null ? animation.Frames[index] : waveEntry[index];
             if (motion == "jumping") placement.Matrix = animation.Placement(index);

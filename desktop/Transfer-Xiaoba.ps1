@@ -25,6 +25,9 @@ $limits['room-nature.json'] = 1024
 $limits['room-habits.txt'] = 256
 $limits['room-sketches.txt'] = 128
 $v3Keys = @($limits.Keys)
+# 仅在存过纪念品偏好时使用第四版。三个开关不包含天数、互动记录或解锁资格。
+$limits['room-souvenir.txt'] = 5
+$v4Keys = @($limits.Keys)
 $memoryKeys = @('room-nature.json','room-habits.txt','room-sketches.txt')
 
 function Assert-LocalPath([string]$file) {
@@ -310,6 +313,10 @@ function Assert-Progress($key, [byte[]]$bytes) {
             if ($text -cnotmatch '\A[01]\z') { throw '丝带记录无效' }
             return
         }
+        if ($key -eq 'room-souvenir.txt') {
+            if ($text -cnotmatch '\A1\|[01]{3}\z') { throw '纪念品偏好无效' }
+            return
+        }
         if ($key -eq 'room-style.txt') {
             Assert-RoomStyle $text
             return
@@ -362,7 +369,10 @@ function Save-Package($files, $file) {
     $writer = [IO.BinaryWriter]::new($buffer)
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        if (@($memoryKeys | Where-Object { $files.ContainsKey($_) }).Count) {
+        if ($files.ContainsKey('room-souvenir.txt')) {
+            $version = 'XIAOBA04'
+            $keys = $v4Keys
+        } elseif (@($memoryKeys | Where-Object { $files.ContainsKey($_) }).Count) {
             $version = 'XIAOBA03'
             $keys = $v3Keys
         } elseif ($files.ContainsKey('room-style.txt')) {
@@ -396,6 +406,7 @@ function Read-Package($file) {
             'XIAOBA01' { $keys = $v1Keys }
             'XIAOBA02' { $keys = $v2Keys }
             'XIAOBA03' { $keys = $v3Keys }
+            'XIAOBA04' { $keys = $v4Keys }
             default { throw '不支持此迁移包版本。' }
         }
         $files = @{}
@@ -515,7 +526,9 @@ function Invoke-Transfer {
         if ($Action -eq 'Export') {
             if ([IO.File]::Exists($Path)) { throw '不会覆盖已有迁移包，请换一个文件名。' }
             Save-Package $old $Path
-            $tip = if ($old.ContainsKey('room-style.txt')) { '含小屋外观，请使用新版迁移工具恢复。' } else { '请将这个文件带到新电脑。' }
+            $tip = if ($old.ContainsKey('room-souvenir.txt')) { '含纪念品偏好，请使用同版或更新的迁移工具恢复。' }
+                elseif ($old.ContainsKey('room-style.txt')) { '含小屋外观，请使用新版迁移工具恢复。' }
+                else { '请将这个文件带到新电脑。' }
             return "已导出 $($old.Count) 项进度。$tip`n$Path"
         }
         # An import cannot override a local choice to pause learning.

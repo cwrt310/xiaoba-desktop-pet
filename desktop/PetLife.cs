@@ -217,7 +217,8 @@ namespace XiaobaDesktop
             double reach = Ease((time - .37) / 1.28) * Ease((left - .4) / 1.24);
             double breath = Math.Sin(time * 2.8);
             var head = GestureHead(scene, time);
-            LookDown(dc, head);
+            if (scene == "write") FollowPen(dc, head, new PenMotion(time, false));
+            else LookDown(dc, head);
             if (show <= 0) return;
             dc.PushOpacity(show);
             dc.PushTransform(new MatrixTransform(head));

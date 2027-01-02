@@ -100,7 +100,9 @@ namespace XiaobaDesktop
     // while hand tremor at a change of direction does not flip the pose.
     internal sealed class DragMotion
     {
-        private double anchor;
+        private Vector previous;
+        private double x, anchor, turnFrom, phase, side, down;
+        private long sampled, turned, lastStep;
         internal int Direction { get; private set; }
         internal bool Moving { get; private set; }
 
@@ -108,16 +110,57 @@ namespace XiaobaDesktop
         {
             Moving = false;
             Direction = 0;
-            anchor = 0;
+            previous = new Vector();
+            x = anchor = turnFrom = phase = side = down = 0;
+            sampled = turned = lastStep = 0;
         }
 
-        internal bool Track(Vector offset)
+        internal bool Rested(long now) { return Direction == 0 || now - lastStep >= 280; }
+
+        private double Facing(long now)
+        {
+            if (Rested(now)) return 0;
+            double turn = StridePose.Ease((now - turned) / (85 + 70 * Math.Abs(Direction - turnFrom)));
+            return (turnFrom + (Direction - turnFrom) * turn) * StridePose.Ease((lastStep + 280 - now) / 180.0);
+        }
+
+        // The pointer supplies distance. Integrate its exponentially decaying
+        // velocity analytically so drawing more frames cannot advance a foot.
+        internal StridePose Sample(long now)
+        {
+            double decay = Math.Exp(-Math.Max(0, now - sampled) / StridePose.CoastMs);
+            return new StridePose {
+                Turn = Facing(now), Side = side * decay, Down = down * decay,
+                Phase = .25 + (phase + Math.Abs(side) * StridePose.CoastCycles * (1 - decay)) % 1
+            };
+        }
+
+        internal bool Track(Vector offset, long now = 0, double unitsPerPixel = 1)
         {
             if (!Moving && offset.LengthSquared < 16) return false;
             Moving = true;
-            double dx = offset.X - anchor;
-            if (Math.Abs(dx) >= 3) Direction = Math.Sign(dx);
-            if (Direction * dx > 0) anchor = offset.X;
+            // Scale only the new displacement when crossing a DPI boundary.
+            Vector step = (offset - previous) * unitsPerPixel;
+            previous = offset;
+            var pose = Sample(now);
+            sampled = now;
+            phase = pose.Phase - .25;
+            side = pose.Side;
+            down = Math.Max(-1, Math.Min(1, pose.Down + step.Y / StridePose.CoastDistance));
+            x += step.X;
+            double dx = x - anchor;
+            if (Direction * dx <= 0 && Math.Abs(dx) < 3) return true;
+            if (Direction != Math.Sign(dx) || now - lastStep > 100)
+            {
+                turnFrom = pose.Turn;
+                turned = now;
+            }
+            Direction = Math.Sign(dx);
+            // Brake through zero before accelerating into a reversal. The
+            // release also inherits this signed speed rather than the last dx.
+            side = Math.Max(-1, Math.Min(1, side + dx / StridePose.CoastDistance));
+            lastStep = now;
+            anchor = x;
             return true;
         }
     }

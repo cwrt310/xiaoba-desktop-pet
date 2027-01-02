@@ -10,7 +10,7 @@ namespace XiaobaDesktop
     internal static class RoomPostcard
     {
         internal static BitmapSource Draw(string nickname, int day, DateTime started, DateTime reached,
-                                          int stars, int focusDays, ImageSource pet)
+                                          int stars, int focusDays, ImageSource pet, int memory=0)
         {
             var visual = new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
@@ -18,7 +18,7 @@ namespace XiaobaDesktop
             {
                 var card = new Illustration(d, day);
                 card.Lake(pet);
-                card.Letter(nickname, started, reached, stars, focusDays);
+                card.Letter(nickname, started, reached, stars, focusDays, memory);
             }
             var image = new RenderTargetBitmap(1000, 600, 96, 96, PixelFormats.Pbgra32);
             image.Render(visual);
@@ -57,6 +57,9 @@ namespace XiaobaDesktop
                     case 30:
                         night="321C4F"; sky="644595"; haze="D391C6"; light="FFCCA5";
                         note="攒了三十天的心愿，今晚交给流星。"; break;
+                    case 60:
+                        night="142E56"; sky="14698F"; haze="69C7C4"; light="FFDEAB";
+                        note="折一条小船，去湖心捞月亮。"; break;
                     case 100:
                         night="312048"; sky="854765"; haze="F67F68"; light="FFDD82";
                         note="相伴一百天，请你看一场烟花。"; break;
@@ -187,6 +190,17 @@ namespace XiaobaDesktop
                     Firework(713,109,83,Gold);
                     Firework(880,84,55,"FFC7CF");
                 }
+                else if (day==60)
+                {
+                    // A boat in the stars, with a folded-paper twin on the water.
+                    Glow("60FED373",759,107,137,104);
+                    Fill(Wash("6AFFFFD8","06FFF4AC"),"M752,44 L699,111 752,129Z M752,44 L815,111 752,129Z");
+                    Stroke("CFFFE2A1",1.75,"M666,100 L752,129 851,100 807,161 711,161Z M699,111 L752,44 815,111 M752,44 V129 L807,161 M752,129 L711,161");
+                    Spark(666,100,13); Spark(752,129,17); Spark(851,100,14);
+                    Spark(807,161,10); Spark(711,161,10);
+                    Spark(699,111,7); Spark(752,44,16); Spark(815,111,7);
+                    Spark(874,63,8);
+                }
                 else
                 {
                     Meteor(681,124,1);
@@ -281,6 +295,20 @@ namespace XiaobaDesktop
                     Oval(Ink("A8"+Cream),MoonX,381,52,29);
                     Stroke(haze,2,"M486,375 H533 M555,392 H612 M512,385 H578");
                 }
+                if (day==60)
+                {
+                    Place(376,394,1);
+                    Glow("9DFFBD65",0,-9,74,51);
+                    Oval(Ink("AA"+sky),0,0,53,3);
+                    Fill(Wash("FFFEF0","FFAE91"),"M-31,-15 L-4,-49 26,-15Z");
+                    Fill(Ink("ED705F"),"M-4,-49 L-4,-13 26,-15Z");
+                    Fill(Wash("FFFCE6","FFBC7A"),"M-49,-25 L-3,-11 51,-27 26,0 -25,0Z");
+                    Fill(Ink("C66867"),"M-25,0 L-3,-11 26,0Z");
+                    Fill(Wash("99FF8E72","00FFC695"),"M-25,3 H26 L36,23 6,14 -49,32Z");
+                    Stroke("D7FFF0BE",1.6,"M-54,3 H-24 M-32,9 H7 M-11,16 H22 M13,5 H54 M29,13 H41");
+                    Spark(-4,-29,8);
+                    d.Pop();
+                }
             }
 
             private void Pier(ImageSource pet)
@@ -342,7 +370,7 @@ namespace XiaobaDesktop
                 return run.Width;
             }
 
-            internal void Letter(string name, DateTime start, DateTime reached, int stars, int focusDays)
+            internal void Letter(string name, DateTime start, DateTime reached, int stars, int focusDays, int memory)
             {
                 Stroke(Gold,2,"M63,51 H94 V72 H63Z M63,52 L78.5,64 94,52");
                 Type(name+"的湖畔来信",108,61,22,Gold,333);
@@ -356,8 +384,20 @@ namespace XiaobaDesktop
                 d.PushTransform(new RotateTransform(-11));
                 d.DrawEllipse(null,new Pen(Ink(sky),2.5),new Point(),33,33);
                 d.DrawEllipse(null,new Pen(Ink(sky),1),new Point(),29,29);
-                Oval(Ink(sky),8,-10,6,6);
-                Stroke(sky,2,"M-20,3 L-9,-11 2,3 10,-3 20,3 M-20,9 Q-15,6 -10,9 T0,9 10,9 20,9 M-13,15 Q-9,12 -4,15 T5,15 14,15");
+                switch (memory)
+                {
+                    case RoomDay.PatBit:
+                        Stroke(sky,3,"M0,17 C-34,-3 -11,-24 0,-10 C11,-24 34,-3 0,17Z"); break;
+                    case RoomDay.TeaBit:
+                        Stroke(sky,2.7,"M-16,-3 H11 Q11,13 -2,13 Q-16,13 -16,-3Z M12,-1 C22,-4 21,7 10,7 M-18,16 H14 M-7,-8 Q-12,-12 -6,-17 M1,-8 Q-3,-12 2,-17"); break;
+                    case RoomDay.FocusBit:
+                        Stroke(sky,2.7,"M0,12 Q-8,7 -17,11 V-12 Q-8,-16 0,-11 Q8,-16 17,-12 V11 Q8,7 0,12Z M0,-11 V12"); break;
+                    case RoomDay.PuzzleBit:
+                        Stroke(sky,2.7,"M0,-19 L6,-6 19,-5 9,4 12,17 0,10 -12,17 -9,4 -19,-5 -6,-6Z"); break;
+                    default:
+                        Oval(Ink(sky),8,-10,6,6);
+                        Stroke(sky,2,"M-20,3 L-9,-11 2,3 10,-3 20,3 M-20,9 Q-15,6 -10,9 T0,9 10,9 20,9 M-13,15 Q-9,12 -4,15 T5,15 14,15"); break;
+                }
                 for (int i=0;i<3;i++)
                 {
                     Place(25,-4+i*7,1);

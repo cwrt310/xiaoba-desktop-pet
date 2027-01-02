@@ -1,3 +1,22 @@
+## v2.0.0-preview.13
+
+### 小巴桌宠 · 记住你的节奏
+
+- 桌面拖动时，步频随移动速度变化。换向时先转身，松手时收步站稳。双击跳跃增加蓄力和落地缓冲，减少动态效果时改为轻点头。
+- 在「小巴 → 心事 → 记忆设置」自愿开启作息偏好。小巴根据上午、下午、夜间各自的陪读、亲近、探索倾向选择活动。只在本机保存九个分数和开关，可暂停或清除，无需大模型。
+- 相伴 30、60、100 天可分别挂上星愿风铃、摆放月亮船、戴上百日星冠。点「相伴 N 天 → 纪念品预览」提前看效果，点「换段回忆」重温当时已有的经历。原有日期继续累计。
+- 收件箱增加「查看需关注」和单条「标为未读」。恢复后保留原时间，不重复弹窗。带词搜索被来源或状态筛选挡住时，一键保留关键词查全部历史。
+- 修正 Claude Code 接入命令和旧配置识别。增加独立的专注雨声开关与桌面闲聊爱心回应。减少无关文件引起的收件箱刷新，改善深浅色控件和低打扰体验。
+- 本次变化适用于 Windows 独立版。迁移纪念品偏好请使用同版或更新的迁移工具。作息偏好只保存在原电脑。
+
+### Xiaoba Desktop Pet · A rhythm of her own
+
+- Drag speed sets Xiaoba’s stride. She turns before changing direction, settles on release and bends her knees before jumping. Reduced motion replaces the jump with a small nod.
+- Optional routine learning uses nine local scores across three parts of the day. Inspect, pause or clear them under Xiaoba → Thoughts → Memory. No language model is required.
+- Preview a chime, a moon boat and a star crown in the album. Display them after 30, 60 and 100 visits on separate days. Explore memories from each milestone without changing your progress.
+- Revisit a message without a second alert. Mark it unread, or keep the search terms and widen a filtered search to all history. Older failures stay separate from today's counts.
+- Updated Claude Code hook setup, optional focus rain, desktop heart replies and inbox refresh behavior. Use the new transfer tool for souvenir settings. Routine scores stay on this PC. The Codex atlas is unchanged.
+
 ## v2.0.0-preview.12
 
 ### 小巴桌宠 · 更自然的桌面陪伴

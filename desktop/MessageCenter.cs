@@ -19,7 +19,7 @@ namespace XiaobaDesktop
         private readonly ComboBox sources;
         private readonly ComboBox mode;
         private readonly ListBox results;
-        private readonly Button markAll, markResults, undoRead;
+        private readonly Button markAll, markResults, undoRead, toggleRead, showAll, focusPriority;
         private readonly Action<string> markRead;
         private readonly Action<ICollection<string>> afterRead;
         private readonly FileSystemWatcher watcher;
@@ -28,11 +28,12 @@ namespace XiaobaDesktop
         private readonly DispatcherTimer retry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         private int refreshQueued;
         private HistoryEntry viewed;
-        private int filterId;
+        private int filterId, openedRevision;
         private readonly Dictionary<string, HistoryEntry> cache = new Dictionary<string, HistoryEntry>();
         private List<HistoryEntry> entries = new List<HistoryEntry>();
         private bool active, loading, refreshAgain, closed, changingSources, filtering;
         private bool marking, incomplete, loadFailed, hasOlderHistory, batchFailed;
+        private int priorityCount, widerMatches;
         private string[] undoIds = new string[0];
         private string feedback = "";
         private string requested;
@@ -52,13 +53,24 @@ namespace XiaobaDesktop
             markAll = (Button)layout.FindName("MarkAll");
             markResults = (Button)layout.FindName("MarkResults");
             undoRead = (Button)layout.FindName("UndoRead");
+            toggleRead = (Button)layout.FindName("ToggleRead");
+            showAll = (Button)layout.FindName("ShowAll");
+            focusPriority = (Button)layout.FindName("FocusPriority");
+            toggleRead.Click += delegate { ChangeRead(toggleRead); };
             markAll.Click += delegate { ChangeRead(markAll); };
             markResults.Click += delegate { ChangeRead(markResults); };
             undoRead.Click += delegate { ChangeRead(undoRead); };
             clearQuery.Click += delegate { query.Clear(); query.Focus(); };
             resetFilters.Click += delegate { ResetFilters(); };
-            ((Button)layout.FindName("ShowAll")).Click += delegate {
-                SetFilters("", hasOlderHistory ? 4 : 0);
+            showAll.Click += delegate {
+                bool widen = widerMatches > 0;
+                if (!widen && resetFilters.IsEnabled) { ResetFilters(); return; }
+                SetFilters(widen ? query.Text : "", widen || hasOlderHistory ? 4 : 0);
+                ChangeSelection();
+                query.Focus();
+            };
+            focusPriority.Click += delegate {
+                SetFilters("", 3);
                 ChangeSelection();
                 query.Focus();
             };
@@ -80,7 +92,7 @@ namespace XiaobaDesktop
                 requested = null;
                 var entry = results.SelectedItem as HistoryEntry;
                 ShowDetail(entry);
-                if (entry != null && entry.Unread) markRead(entry.Id);
+                if (entry != null && entry.Unread) ReadOnOpen(entry.Id);
             };
             watcher = new FileSystemWatcher(Messages.Home, "*.json") { IncludeSubdirectories = true };
             watcher.Created += OnFileChange;
@@ -89,6 +101,17 @@ namespace XiaobaDesktop
             watcher.Error += delegate { RequestRefresh(); };
             debounce.Tick += delegate { debounce.Stop(); LoadEntries(); };
             retry.Tick += delegate { retry.Stop(); LoadEntries(); };
+        }
+
+        private void ReadOnOpen(string id)
+        {
+            // The old row still says unread until the next disk snapshot. Do not let a
+            // second click race that snapshot, or refreshes acknowledge this row twice.
+            DisableActions();
+            openedRevision++;
+            filterId++;
+            markRead(id);
+            RequestRefresh();
         }
 
         private void OnFileChange(object sender, FileSystemEventArgs e)
@@ -190,10 +213,13 @@ namespace XiaobaDesktop
         {
             typing.Stop();
             changingSources = true;
-            query.Text = search;
-            sources.SelectedIndex = 0;
-            mode.SelectedIndex = choice;
-            changingSources = false;
+            try
+            {
+                query.Text = search;
+                sources.SelectedIndex = 0;
+                mode.SelectedIndex = choice;
+            }
+            finally { changingSources = false; }
             UpdateFilterButtons();
         }
 
@@ -221,6 +247,7 @@ namespace XiaobaDesktop
             results.IsEnabled = false;
             DisableActions();
             requested = null;
+            widerMatches = 0;
             UpdateFilterButtons();
             ShowDetail(null);
             if (waitForTyping) typing.Start();
@@ -230,6 +257,7 @@ namespace XiaobaDesktop
         private void DisableActions()
         {
             markAll.IsEnabled = markResults.IsEnabled = undoRead.IsEnabled = false;
+            toggleRead.IsEnabled = showAll.IsEnabled = focusPriority.IsEnabled = false;
         }
 
         internal void RequestRefresh()
@@ -252,9 +280,14 @@ namespace XiaobaDesktop
             try
             {
                 bool partial = false;
+                int revision = openedRevision;
                 var loaded = await Task.Run(() => Messages.LoadHistory(cache, out partial));
                 if (!active) return;
+                // A user may select a row during a background folder refresh.
+                // Never re-enable the old action from a pre-read snapshot.
+                if (revision != openedRevision) { refreshAgain = true; return; }
                 entries = loaded;
+                priorityCount = entries.Count(e => e.Unread && e.Notice.NeedsAttention);
                 loadFailed = false;
                 incomplete = partial;
                 if (incomplete) retry.Start();
@@ -279,10 +312,11 @@ namespace XiaobaDesktop
                 UpdateFilterButtons();
                 ShowFeedback();
             }
-            catch (IOException) { LoadError("暂时无法读取本机消息记录。"); return; }
-            catch (UnauthorizedAccessException) { LoadError("当前用户无法读取消息目录。"); return; }
+            catch (IOException) { LoadError(L("暂时无法读取本机消息记录。","Local messages are temporarily unavailable.")); return; }
+            catch (UnauthorizedAccessException) { LoadError(L("当前用户无法读取消息目录。","Cannot read the message folder.")); return; }
             finally
             {
+                changingSources = false;
                 loading = false;
                 if (refreshAgain && active) { refreshAgain = false; debounce.Start(); }
             }
@@ -331,8 +365,16 @@ namespace XiaobaDesktop
             int choice = mode.SelectedIndex;
             var all = entries;
             var search = MessageQuery.Parse(query.Text, DateTime.Now);
-            var items = await Task.Run(() => Filter(all, source, choice, search));
+            int otherMatches = 0;
+            var items = await Task.Run(() => {
+                var matches = Filter(all, source, choice, search);
+                if (matches.Count == 0 && search.HasTerms &&
+                    (source != null || (choice >= 1 && choice <= 3)))
+                    otherMatches = all.Count(search.Matches);
+                return matches;
+            });
             if (!active || token != filterId) return;
+            widerMatches = otherMatches;
             var preferred = requested ?? (viewed == null ? null : viewed.Id);
             var match = items.Find(e => e.Id == preferred);
             filtering = true;
@@ -346,17 +388,17 @@ namespace XiaobaDesktop
             finally { filtering = false; }
             results.IsEnabled = true;
             if (!keepDetail && items.Count > 0) results.ScrollIntoView(items[0]);
-            // An opened unread item leaves that list, but keep its text available for reading.
-            bool recentOnly = choice == 0 && source == null && !search.HasTerms;
-            if (match == null && keepDetail && (recentOnly || choice == 1 || choice == 3 || search.UnreadOnly)
-                && requested == null && viewed != null)
-                match = all.Find(e => e.Id == viewed.Id && !e.Unread && (source == null || source == e.Source));
+            // Changing a read flag can remove a row from either a read or unread filter.
+            // A deliberate change of filter already clears viewed in ChangeSelection.
+            if (match == null && keepDetail && requested == null && viewed != null)
+                match = all.Find(e => e.Id == viewed.Id && (source == null || source == e.Source));
+            showAll.IsEnabled = focusPriority.IsEnabled = true;
             ShowDetail(match);
             if (requested != null && match != null)
             {
                 results.ScrollIntoView(match);
                 requested = null;
-                if (match.Unread) markRead(match.Id);
+                if (match.Unread) { ReadOnOpen(match.Id); return; }
             }
             else if (!incomplete) requested = null;
             int unread = all.Count(e => e.Unread);
@@ -400,28 +442,32 @@ namespace XiaobaDesktop
         {
             if (!active || marking || loading || !action.IsEnabled || action.Visibility != Visibility.Visible) return;
             // Capture exactly the loaded IDs at click time. Never rescan the inbox on the worker.
+            bool single = action == toggleRead;
+            if (single && (viewed == null || !results.IsEnabled)) return;
             bool undo = action == undoRead;
+            bool restore = undo || (single && !viewed.Unread);
             var scope = action == markResults ? results.ItemsSource.Cast<HistoryEntry>() : entries;
-            var snapshot = undo ? undoIds : scope.Where(e => e.Unread).Select(e => e.Id).ToArray();
+            var snapshot = single ? new[] { viewed.Id } : undo ? undoIds :
+                scope.Where(e => e.Unread).Select(e => e.Id).ToArray();
             if (snapshot.Length == 0) return;
             marking = true;
             filterId++;
             requested = null;
             results.IsEnabled = false;
             DisableActions();
-            feedback = undo ? L("正在恢复未读…","Restoring unread…") : L("正在标为已读…","Marking as read…");
+            feedback = restore ? L("正在恢复未读…","Restoring unread…") : L("正在标为已读…","Marking as read…");
             batchFailed = false;
             ShowFeedback();
             var failed = new List<string>();
             HashSet<string> saved;
-            try { saved = await Task.Run(() => MoveSnapshot(snapshot, undo, failed)); }
+            try { saved = await Task.Run(() => MoveSnapshot(snapshot, restore, failed)); }
             catch (Exception ex)
             {
                 // An async event must also recover if the worker failed before returning a snapshot.
                 if (closed) return;
                 System.Diagnostics.Trace.TraceError("Message batch failed: {0}",ex.GetType().Name);
                 batchFailed=true;
-                feedback=L("批量操作中断，正在重新核对消息状态。","Batch interrupted. Refreshing message status.");
+                feedback=L("操作中断，正在重新核对消息状态。","Interrupted. Refreshing message status.");
                 ShowFeedback();
                 marking=false;
                 LoadEntries();
@@ -432,7 +478,7 @@ namespace XiaobaDesktop
             bool notified=true;
             try
             {
-                if (undo) afterRead(new string[0]);
+                if (restore) afterRead(new string[0]);
                 else afterRead(saved);
             }
             catch (Exception ex)
@@ -442,11 +488,17 @@ namespace XiaobaDesktop
             }
             if (closed) return;
             if (undo && viewed != null && saved.Contains(viewed.Id)) ShowDetail(null);
-            undoIds = undo ? failed.ToArray() : saved.ToArray();
+            // A later explicit choice wins over the last bulk read, including when
+            // the user restores and then re-reads one message before undoing the rest.
+            if (single) undoIds = undoIds.Where(id => !saved.Contains(id)).ToArray();
+            else if (undo) undoIds = failed.ToArray();
+            else if (saved.Count > 0) undoIds = saved.ToArray();
             undoRead.Visibility = undoIds.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             undoRead.ToolTip = L("将上次批量已读的 " + undoIds.Length + " 条消息恢复为未读，不会重复弹出提醒","Restore "+undoIds.Length+" unread messages without repeating alerts");
-            feedback = undo ? "已恢复 " + saved.Count + " 条未读" : "已将 " + saved.Count + " 条标为已读";
-            if (PanelTheme.English) feedback=undo ? "Restored "+saved.Count+" unread" : "Marked "+saved.Count+" as read";
+            feedback = restore ? L("已恢复 "+saved.Count+" 条未读","Restored "+saved.Count+" unread") :
+                L("已将 "+saved.Count+" 条标为已读","Marked "+saved.Count+" as read");
+            if (single && saved.Count > 0)
+                feedback = restore ? L("已标为未读，不会再次弹出","Unread · no new alert") : L("已标为已读","Marked as read");
             batchFailed = failed.Count > 0 || !notified;
             if (failed.Count>0) feedback += L(" · " + failed.Count + " 条失败，请重试"," · "+failed.Count+" failed. Try again.");
             else if (saved.Count == 0) feedback = L("消息状态已变化，无需更新","Message status changed. No update needed.");
@@ -459,7 +511,8 @@ namespace XiaobaDesktop
         {
             var status = (TextBlock)layout.FindName("BatchStatus");
             status.Text = feedback;
-            if (incomplete) status.Text += feedback.Length > 0 ? " · 部分消息未加载" : "部分消息暂时无法读取，将自动重试";
+            if (incomplete) status.Text += feedback.Length > 0 ? L(" · 部分消息未加载"," · Partial results") :
+                L("部分消息暂时无法读取，将自动重试","Some messages are unavailable. Retrying…");
             status.Foreground = PanelTheme.ColorOf(incomplete || batchFailed ? "Gold" : "Link");
             status.Visibility = status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -479,6 +532,12 @@ namespace XiaobaDesktop
                 ((System.Windows.Controls.Primitives.ToggleButton)layout.FindName("ExpandTitle")).IsChecked = false;
             }
             viewed = e;
+            toggleRead.Visibility = e == null ? Visibility.Collapsed : Visibility.Visible;
+            toggleRead.IsEnabled = e != null && results.IsEnabled && active && !loading && !marking;
+            bool unread = e != null && e.Unread;
+            toggleRead.Content = unread ? L("标为已读","Mark read") : L("标为未读","Mark unread");
+            toggleRead.ToolTip = unread ? L("只将这条消息标为已读","Mark this message as read") :
+                L("稍后再处理，保留原时间，不重复弹窗","Keep for later with the original date and no new alert");
             ((Grid)layout.FindName("Detail")).Visibility = e == null ? Visibility.Collapsed : Visibility.Visible;
             ((StackPanel)layout.FindName("EmptyState")).Visibility = e == null ? Visibility.Visible : Visibility.Collapsed;
             if (e == null) ShowEmptyState();
@@ -501,31 +560,31 @@ namespace XiaobaDesktop
             bool noHistory = entries.Count == 0;
             bool noMatch = !noHistory && results.Items.Count == 0;
             bool recent = mode.SelectedIndex == 0 && sources.SelectedIndex == 0 && String.IsNullOrWhiteSpace(query.Text);
-            string heading = noHistory ? "还没有消息" : noMatch ? "没有匹配的消息" : "选择一条消息";
+            string heading = noHistory ? L("还没有消息","No messages yet") :
+                noMatch ? L("没有匹配的消息","No matches") : L("选择一条消息","Select a message");
             if (noMatch && query.Text.Length == 0 && sources.SelectedIndex == 0)
             {
-                if (recent) heading = "最近 " + Messages.RecentDays + " 天没有新消息";
-                if (mode.SelectedIndex == 1) heading = "消息都已读完";
-                if (mode.SelectedIndex == 2) heading = "没有失败的任务";
-                if (mode.SelectedIndex == 3) heading = "暂无需要关注的消息";
+                if (recent) heading = L("最近 "+Messages.RecentDays+" 天没有新消息","No recent messages");
+                if (mode.SelectedIndex == 1) heading = L("消息都已读完","All caught up");
+                if (mode.SelectedIndex == 2) heading = L("没有失败的任务","No failed tasks");
+                if (mode.SelectedIndex == 3) heading = L("暂无需要关注的消息","Nothing needs attention");
             }
             bool partial = incomplete && results.Items.Count == 0;
-            ((TextBlock)layout.FindName("EmptyTitle")).Text = partial ? "部分消息暂时无法读取" : heading;
-            ((TextBlock)layout.FindName("Empty")).Text = partial ? "稍后会自动重试。" :
-                noHistory ? "收到的消息会保存在这里，随时可以搜索。" :
-                noMatch && recent ? "更早的已读消息可以在全部历史中找到。" :
-                noMatch ? "可以更换关键词，或调整来源和状态筛选。" : "打开后会标为已读，正文可以复制。";
-            var showAll = (Button)layout.FindName("ShowAll");
-            showAll.Content = hasOlderHistory ? "查看全部历史" : "查看全部消息";
-            if (PanelTheme.English)
-            {
-                ((TextBlock)layout.FindName("EmptyTitle")).Text=partial ? "Some messages are unavailable" :
-                    noHistory ? "No messages yet" : noMatch ? "No matches" : "Select a message";
-                ((TextBlock)layout.FindName("Empty")).Text=partial ? "Retrying shortly." :
-                    noHistory ? "Incoming messages will appear here." :
-                    noMatch ? "Try another keyword, source or filter." : "Opening a message marks it as read.";
-                showAll.Content=hasOlderHistory ? "See full history" : "View all";
-            }
+            bool priority = recent && priorityCount > 0 && !noMatch && !noHistory;
+            if (priority) heading = L("有 "+priorityCount+" 条需要关注",
+                priorityCount==1 ? "1 needs attention" : priorityCount+" need attention");
+            ((TextBlock)layout.FindName("EmptyTitle")).Text = partial ? L("部分消息暂时无法读取","Some messages are unavailable") : heading;
+            ((TextBlock)layout.FindName("Empty")).Text = partial ? L("稍后会自动重试。","Retrying shortly.") :
+                noHistory ? L("收到的消息会保存在这里，随时可以搜索。","Incoming messages will appear here.") :
+                widerMatches > 0 ? L("移除来源和状态筛选后可找到 "+widerMatches+" 条。","Keep the search and show "+widerMatches+" across all sources and statuses.") :
+                noMatch && recent ? L("更早的已读消息可以在全部历史中找到。","Older messages are in your history.") :
+                noMatch ? L("可以更换关键词，或调整来源和状态筛选。","Try another keyword, source or filter.") :
+                priority ? L("先看看失败和待处理的任务。","Review failed and pending tasks.") :
+                L("打开后标为已读，也可以改回未读。","Open to read. Mark unread to revisit.");
+            focusPriority.Content = L("查看需关注","View priority");
+            focusPriority.Visibility = priority ? Visibility.Visible : Visibility.Collapsed;
+            showAll.Content = widerMatches > 0 ? L("在全部历史中搜索","Search all history") :
+                noMatch && !recent ? L("重置筛选","Reset filters") : L("查看全部历史","Full history");
             showAll.Visibility = noMatch || (recent && hasOlderHistory) ? Visibility.Visible : Visibility.Collapsed;
         }
     }

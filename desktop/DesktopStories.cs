@@ -74,7 +74,13 @@ namespace XiaobaDesktop
             new DesktopMoment(18,Trait.Explore,"数泡泡","我打算数数鱼吐了几个泡泡。","数到一半，忘了。干脆看鱼吧。","watchfish catch")
         };
         private static readonly DesktopMoment[] early={
-            new DesktopMoment(19,Trait.Close,"早安仪式","早呀。头顶有一撮头发不肯起床。","梳过了。它决定再翘一会儿。","stretch groom")
+            new DesktopMoment(19,Trait.Close,"早安仪式","早呀。头顶有一撮头发不肯起床。","梳过了。它决定再翘一会儿。","stretch groom"),
+            new DesktopMoment(43,Trait.Study,"第一行字","早上好。今天的第一行写什么呢？","写好啦。就写了刚才那句早上好。","stretch write"),
+            new DesktopMoment(44,Trait.Explore,"找早起的小鱼","去看看小鱼起床了没。","它游了两圈。我才伸完一个懒腰。","watchfish stretch")
+        };
+        private static readonly DesktopMoment[] afternoon={
+            new DesktopMoment(45,Trait.Close,"午后的茶香","这杯茶，闻着有股小饼干的香味。","我去梦里找找，没准还有一整盒。","tea nap"),
+            new DesktopMoment(46,Trait.Explore,"一朵小伞","小花的叶子，能给谁遮个凉呢？","我画了只小蜗牛，让它在底下乘凉。","tend write")
         };
         private static readonly DesktopMoment[] late={
             new DesktopMoment(20,Trait.Close,"看守夜灯","想留一盏小小的灯。","我就坐在这儿，陪你慢慢收尾。","light rugrest"),
@@ -84,7 +90,9 @@ namespace XiaobaDesktop
             new DesktopMoment(27,Trait.Study,"悄悄翻页","想试试翻书能有多轻。","听见了吗？刚才连翻了两页哦。","rugrest study"),
             new DesktopMoment(28,Trait.Explore,"数窗上的星","窗上有颗星跟着我动。","凑近一看，是灯映在了窗上。","rain light"),
             new DesktopMoment(29,Trait.Close,"枕着雨声","滴答，滴答……雨点在数拍子。","我数到第七下就困啦。","rain nap"),
-            new DesktopMoment(30,Trait.Study,"晚安书签","这本书也该休息了。","把月亮夹进去，给它做个好梦。","study postcard",Motif.Moon)
+            new DesktopMoment(30,Trait.Study,"晚安书签","这本书也该休息了。","把月亮夹进去，给它做个好梦。","study postcard",Motif.Moon),
+            new DesktopMoment(47,Trait.Study,"写给星星","想借一点灯光，给星星写封信。","信封上写，寄往窗外最高的那一颗。","light write"),
+            new DesktopMoment(48,Trait.Close,"守一小会儿夜","我把小灯拨暗一点。","再守一小会儿……就一小会儿……","light nap")
         };
         private static readonly DesktopMoment[] responses={
             new DesktopMoment(33,Trait.Close,"理理刘海","刚才被你摸过的地方还痒痒的。","理好了。唔，还是翘着好玩。","stretch groom",cue:"pat"),
@@ -95,6 +103,10 @@ namespace XiaobaDesktop
             new DesktopMoment(38,Trait.Close,"茶歇","刚才一起喝的那杯茶，香味还在。","在这里多坐一会儿吧。","groom rugrest",cue:"tea"),
             new DesktopMoment(39,Trait.Study,"把书接着读","你刚才叫我读书，我还想再看一页。","这页读完啦，书签也夹好了。","study postcard",Motif.Book,cue:"study"),
             new DesktopMoment(40,Trait.Explore,"小屋新模样","刚才你把小屋布置了一番。","我找到了一个看书的好角落。","stretch study",cue:"layout"),
+            new DesktopMoment(23,Trait.Close,"收好招呼","刚才挥完手，袖子里好像多了点东西。","是你的招呼。我坐下来慢慢拆。","groom rugrest",cue:"waving"),
+            new DesktopMoment(15,Trait.Explore,"学小鱼转弯","刚才看的小鱼，转弯时像个逗号。","我画了一排，怎么都游到纸边了？","write postcard",Motif.Fish,cue:"watchfish"),
+            new DesktopMoment(13,Trait.Explore,"带走一点光","刚才那盏灯的光，能装进口袋吗？","我把它画成月亮。这下能带走了。","write postcard",Motif.Moon,cue:"light"),
+            new DesktopMoment(16,Trait.Close,"轮到我喝水","刚给花送了水，才想起自己也渴了。","咕嘟。现在我和花都喝饱啦。","stretch tea",cue:"tend"),
             new DesktopMoment(TeaBreak,Trait.Close,"先喘口气","刚刚那次好像卡住了，没关系呀。","喝口热茶缓一缓，再来一次。","stretch tea",cue:"build_fail"),
             new DesktopMoment(TeaBreak,Trait.Study,"收工小记","刚刚那一阵忙完啦，辛苦咯。","记在小本子上，先歇一会儿吧。","write tea",cue:"work_done")
         };
@@ -140,8 +152,8 @@ namespace XiaobaDesktop
             var rhythm=bond.Mind.Rhythm;
             var pool=new List<DesktopMoment>(everyday);
             if (day) pool.AddRange(daylight);
-            if (day && local.Hour<11) pool.AddRange(early);
-            if (!day) pool.AddRange(late);
+            var periodStories=!day ? late : RoomPatterns.Period(local.Hour)==0 ? early : afternoon;
+            pool.AddRange(periodStories);
             if (talking && frame.Event!=null)
                 foreach (var reply in responses) if (reply.Cue==frame.Event) pool.Add(reply);
 
@@ -176,8 +188,7 @@ namespace XiaobaDesktop
                 double weight=bias*bias;
                 if (scene==memory) weight*=7;
                 if (scene.Cue!=null) weight*=16;
-                if (scene==early[0]) weight*=3;
-                if (Array.IndexOf(late,scene)>=0) weight*=1.5;
+                if (Array.IndexOf(periodStories,scene)>=0) weight*=day ? 2 : 1.5;
                 if (scene.Steps[0]==lastStep) weight*=.08;
                 foreach (string step in scene.Steps)
                     weight*=frame.Weight(step);

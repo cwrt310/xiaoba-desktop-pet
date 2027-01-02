@@ -10,6 +10,7 @@ namespace XiaobaDesktop
     {
         internal readonly RoomHabits Habits=new RoomHabits();
         internal readonly RoomNature Nature=new RoomNature();
+        internal readonly RoomPatterns Patterns;
         internal readonly Sketchbook Pages=new Sketchbook();
         internal readonly RoomFeelings Feelings;
         internal readonly RoomPersonality Personality;
@@ -17,19 +18,33 @@ namespace XiaobaDesktop
         private readonly Random random;
         internal int Generation { get; private set; }
         private int desktopTurns;
+        // Delivery may retry after a settings change or a restart. Only learn from
+        // a timer that expired under the current consent. Do not persist timestamps.
+        private DateTime memorySinceUtc=DateTime.UtcNow, routineSinceUtc;
 
         internal RoomBond(Random source=null)
         {
             random=source ?? new Random();
+            Patterns=new RoomPatterns(Habits);
             Feelings=new RoomFeelings(this,random);
             Mind=new XiaobaMind(this,random);
             Personality=new RoomPersonality(this,random);
             desktopTurns=random.Next(4,9);
         }
 
-        internal void Experience(Trait trait, DateTime? date=null)
+        internal void Experience(Trait trait, DateTime? date=null, bool allowRoutine=true)
         {
-            if (Habits.Enabled) Nature.Observe(trait,date ?? DateTime.Now);
+            if (!Habits.Enabled) return;
+            var local=date ?? DateTime.Now;
+            if (local.Kind==DateTimeKind.Utc) local=local.ToLocalTime();
+            if (Nature.Observe(trait,local) && allowRoutine) Patterns.Observe(trait,local.Hour);
+        }
+
+        internal bool FocusDelivered(DateTime dueUtc)
+        {
+            if (!Habits.Enabled || dueUtc<memorySinceUtc) return false;
+            Mind.Event("focus",dueUtc,dueUtc>=routineSinceUtc);
+            return true;
         }
 
         internal void Interact(string key)
@@ -42,8 +57,10 @@ namespace XiaobaDesktop
             Mind.Event(action,local);
         }
 
-        internal void ResetSession()
+        internal void ResetSession(bool routineOnly=false)
         {
+            routineSinceUtc=DateTime.UtcNow;
+            if (!routineOnly) memorySinceUtc=routineSinceUtc;
             Generation++;
             Personality.Reset();
             Feelings.Reset();
@@ -57,7 +74,8 @@ namespace XiaobaDesktop
             bool habits=Habits.Clear();
             bool sketches=Pages.Clear();
             bool rhythm=Mind.Rhythm.Clear();
-            return Nature.Clear() && sketches && habits && rhythm;
+            bool patterns=Patterns.Clear();
+            return Nature.Clear() && sketches && habits && rhythm && patterns;
         }
 
         internal bool DesktopButterfly(DateTime now)
@@ -76,7 +94,7 @@ namespace XiaobaDesktop
     internal sealed partial class CompanionWindow
     {
         private readonly RoomBond bond;
-        private bool confirmForget, memoryError;
+        private bool confirmForget, confirmPatterns, memoryError;
         private int butterflyPreview;
         private RoomMoment revisit;
 
@@ -161,15 +179,58 @@ namespace XiaobaDesktop
             ClickOn("BondVisit",delegate { PreviewMoment(revisit); });
             ClickOn("BondFlutter",delegate { PreviewMoment(RoomPersonality.Butterfly(butterflyPreview++)); });
             ClickOn("BondToggle",delegate {
-                confirmForget=false;
+                confirmForget=confirmPatterns=false;
                 bool ok=bond.Habits.SetEnabled(!bond.Habits.Enabled);
                 memoryError=!ok;
                 if (ok) { bond.ResetSession(); interior.DropIntention(); }
                 RefreshBond();
             });
-            ClickOn("BondForget",delegate { confirmForget=true; RefreshBond(); });
+            ClickOn("PatternToggle",delegate { ChangePatterns(false); });
+            ClickOn("PatternForget",delegate { confirmPatterns=true; RefreshBond(); });
+            ClickOn("PatternCancel",delegate { confirmPatterns=false; RefreshBond(); });
+            ClickOn("PatternConfirm",delegate { ChangePatterns(true); });
+            ClickOn("BondForget",delegate { confirmPatterns=false; confirmForget=true; RefreshBond(); });
             ClickOn("BondCancel",delegate { confirmForget=false; RefreshBond(); });
             ClickOn("BondConfirm",delegate { ForgetBond(); RefreshBond(); });
+        }
+
+        private void ChangePatterns(bool clear)
+        {
+            confirmPatterns=false;
+            var patterns=bond.Patterns;
+            if (clear ? patterns.Clear() : patterns.SetEnabled(!patterns.Enabled))
+            {
+                bond.ResetSession(routineOnly:true);
+                interior.DropIntention();
+            }
+            RefreshBond();
+        }
+
+        private void RefreshPatterns()
+        {
+            var p=bond.Patterns;
+            Label("PatternState",p.Unavailable ? L("暂不可用","Unavailable") :
+                p.Active ? L("已开启","On") : p.Enabled ? L("随记忆暂停","Memory paused") :
+                p.HasData ? L("已暂停","Paused") : L("未开启","Off"));
+            var toggle=Part<Button>("PatternToggle");
+            toggle.Content=p.Enabled ? L("暂停记录","Pause routine") :
+                p.HasData ? L("继续记录","Resume routine") : L("记住作息","Enable routine");
+            toggle.ToolTip=p.Enabled ? L("保留分数，暂停记录和使用作息偏好。","Keep scores but stop recording and using the routine.") :
+                !bond.Habits.Enabled ? L("请先继续记忆。","Resume memory first.") : null;
+            toggle.IsEnabled=!p.Unavailable && (bond.Habits.Enabled || p.Enabled);
+            ShowPart("PatternActions",!confirmPatterns && !confirmForget);
+            ShowPart("PatternDelete",confirmPatterns);
+            ShowPart("PatternForget",p.HasData);
+            ShowPart("PatternScores",p.Enabled || p.HasData);
+            ShowPart("PatternKey",p.Enabled || p.HasData);
+            if (!p.Enabled && !p.HasData) return;
+            var names=new[]{L("陪读","Study"),L("亲近","Closeness"),L("探索","Explore")};
+            for (int i=0;i<3;i++)
+            {
+                var trait=p.Leader(i);
+                Label("PatternLead"+i,trait.HasValue ? names[(int)trait.Value] : L("未定","Open"));
+                Label("PatternRow"+i,String.Join("  ·  ",Enumerable.Range(0,3).Select(k=>p.Score(i,(Trait)k))));
+            }
         }
 
         private void PreviewMoment(RoomMoment next)
@@ -183,7 +244,7 @@ namespace XiaobaDesktop
 
         private bool ForgetBond()
         {
-            confirmForget=false;
+            confirmForget=confirmPatterns=false;
             revisit=null;
             interior.DropIntention();
             memoryError=!bond.Clear();
@@ -202,7 +263,9 @@ namespace XiaobaDesktop
             bool mixed=!trait.HasValue && n.ActiveDays>=2 && !n.Unavailable;
             string interests=String.Join("、",new[]{"一起读书","靠近你","找点新鲜事"}.Where((text,i)=>n.Days((Trait)i)>0));
             RefreshSketchbook();
+            RefreshPatterns();
             bool error=h.Unavailable || n.Unavailable || h.SaveFailed || n.SaveFailed || memoryError ||
+                bond.Patterns.Unavailable || bond.Patterns.SaveFailed ||
                 bond.Pages.Unavailable || bond.Pages.SaveFailed || bond.Mind.Rhythm.Unavailable || bond.Mind.Rhythm.SaveFailed;
             Label("BondTitle",L(PetName+"的心事",PetName+" · Personality"));
             Label("BondState",h.Unavailable ? L("暂不可用","Unavailable") : !h.Enabled ? L("记忆已暂停","Paused") :
@@ -238,7 +301,8 @@ namespace XiaobaDesktop
             Part<Button>("BondToggle").IsEnabled=!h.Unavailable;
             ShowPart("BondManage",!confirmForget);
             ShowPart("BondDelete",confirmForget);
-            Part<Button>("BondForget").IsEnabled=h.HasData || n.HasData || bond.Pages.Count>0 || bond.Mind.Rhythm.HasData;
+            Part<Button>("BondForget").IsEnabled=h.HasData || n.HasData || bond.Pages.Count>0 ||
+                bond.Mind.Rhythm.HasData || bond.Patterns.Enabled || bond.Patterns.HasData;
             ShowPart("BondError",error);
         }
     }

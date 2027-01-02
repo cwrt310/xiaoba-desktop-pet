@@ -334,7 +334,19 @@
               <Button x:Name="BondFlutter" DockPanel.Dock="Left" Padding="11,5" Background="{DynamicResource Soft}" Foreground="{DynamicResource Link}" Content="{DynamicResource LabelButterfly}"/>
               <Button x:Name="BondVisit" DockPanel.Dock="Left" Margin="7,0,0,0" Padding="11,5" Background="{DynamicResource DangerFill}" Foreground="{DynamicResource Danger}"/>
               <ToggleButton x:Name="BondDetails" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Cursor="Hand" Padding="6,3" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Gold}" FontSize="13">
+                            Cursor="Hand" Padding="9,4" Background="{DynamicResource GoldFill}" Foreground="{DynamicResource Gold}" FontSize="13">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Rim" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}"
+                            BorderBrush="Transparent" BorderThickness="1">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource Gold}"/></Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource Outline}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
                 <ToggleButton.Style>
                   <Style TargetType="ToggleButton">
                     <Setter Property="Content" Value="{DynamicResource LabelBondShow}"/>
@@ -381,10 +393,52 @@
               <TextBlock x:Name="BondOlder" FontSize="12.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
               <TextBlock Text="{DynamicResource LabelBondHint}"
                          TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5" LineHeight="19" Margin="0,7,0,9"/>
-              <StackPanel x:Name="BondManage" Orientation="Horizontal">
+              <Border x:Name="PatternPanel" Background="{DynamicResource FieldFill}" CornerRadius="12" Padding="12,10" Margin="0,0,0,10">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock x:Name="PatternState" DockPanel.Dock="Right" Foreground="{DynamicResource Violet}" FontSize="13"/>
+                    <TextBlock Text="{DynamicResource LabelPatterns}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold"/>
+                  </DockPanel>
+                  <TextBlock Text="{DynamicResource LabelPatternHint}" Foreground="{DynamicResource Muted}" FontSize="12.5" LineHeight="19"
+                             TextWrapping="Wrap" Margin="0,5,0,0"/>
+                  <UniformGrid x:Name="PatternScores" Columns="3" Margin="0,10,0,0" TextBlock.TextAlignment="Center">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource LabelPatternMorning}" Foreground="{DynamicResource Muted}" FontSize="12.5"/>
+                      <TextBlock x:Name="PatternLead0" Foreground="{DynamicResource Violet}" Margin="0,3" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="PatternRow0" Foreground="{DynamicResource Ink}" FontSize="13"/>
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource LabelPatternAfternoon}" Foreground="{DynamicResource Muted}" FontSize="12.5"/>
+                      <TextBlock x:Name="PatternLead1" Foreground="{DynamicResource Violet}" Margin="0,3" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="PatternRow1" Foreground="{DynamicResource Ink}" FontSize="13"/>
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource LabelPatternNight}" Foreground="{DynamicResource Muted}" FontSize="12.5"/>
+                      <TextBlock x:Name="PatternLead2" Foreground="{DynamicResource Violet}" Margin="0,3" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="PatternRow2" Foreground="{DynamicResource Ink}" FontSize="13"/>
+                    </StackPanel>
+                  </UniformGrid>
+                  <TextBlock x:Name="PatternKey" Text="{DynamicResource LabelPatternKey}" Foreground="{DynamicResource Muted}"
+                             FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                  <WrapPanel x:Name="PatternActions" Margin="0,8,0,0">
+                    <Button x:Name="PatternToggle" Padding="10,5" Background="{DynamicResource VioletFill}" Foreground="{DynamicResource Violet}"/>
+                    <Button x:Name="PatternForget" Content="{DynamicResource LabelPatternForget}" Margin="6,0,0,0" Padding="10,5"
+                            Background="Transparent" Foreground="{DynamicResource Danger}"/>
+                  </WrapPanel>
+                  <StackPanel x:Name="PatternDelete" Visibility="Collapsed" Margin="0,8,0,0">
+                    <TextBlock Text="{DynamicResource LabelPatternConfirm}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" FontSize="13"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                      <Button x:Name="PatternCancel" Content="{DynamicResource LabelKeep}" Padding="10,5"/>
+                      <Button x:Name="PatternConfirm" Content="{DynamicResource LabelConfirmClear}" Margin="8,0,0,0" Padding="10,5"
+                              Background="{DynamicResource DangerFill}" Foreground="{DynamicResource Danger}"/>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <WrapPanel x:Name="BondManage">
                 <Button x:Name="BondToggle" Padding="10,5" Background="{DynamicResource GoldFill}" Foreground="{DynamicResource Gold}" ToolTip="{DynamicResource LabelBondPause}"/>
                 <Button x:Name="BondForget" Padding="10,5" Background="Transparent" Foreground="{DynamicResource Danger}" Content="{DynamicResource LabelForget}" Margin="6,0,0,0"/>
-              </StackPanel>
+              </WrapPanel>
               <StackPanel x:Name="BondDelete" Visibility="Collapsed">
                 <TextBlock Text="{DynamicResource LabelBondConfirm}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" FontSize="13"/>
                 <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
@@ -399,12 +453,19 @@
           <StackPanel>
             <DockPanel>
               <Button x:Name="AlbumSave" Content="{DynamicResource LabelSaveImage}" DockPanel.Dock="Right" Padding="11,5" Background="{DynamicResource Soft}" Foreground="{DynamicResource Link}"/>
+              <Button x:Name="AlbumShowcase" DockPanel.Dock="Right" Padding="10,5" Margin="5,0,7,0" Background="{DynamicResource GoldFill}" Foreground="{DynamicResource Gold}"/>
               <TextBlock x:Name="AlbumTitle" Style="{DynamicResource Heading}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
             <UniformGrid x:Name="AlbumDates" Rows="1" Height="33" Margin="-2,9,-2,10"/>
             <Image x:Name="AlbumPhoto" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <StackPanel x:Name="AlbumPreview" Visibility="Collapsed">
+              <UniformGrid x:Name="AlbumGifts" Rows="1" Height="36" Margin="-2,9,-2,10"/>
+              <Viewbox x:Name="AlbumRoom" IsHitTestVisible="False" Stretch="Uniform"/>
+            </StackPanel>
             <TextBlock x:Name="AlbumStory" Foreground="{DynamicResource Ink}" Margin="2,10,2,0" LineHeight="22" FontSize="13.5" TextWrapping="Wrap"/>
-            <WrapPanel Margin="2,8,0,0">
+            <Button x:Name="AlbumApply" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Visibility="Collapsed" Padding="12,6" Margin="2,8,0,0"/>
+            <WrapPanel x:Name="AlbumActions" Margin="2,8,0,0">
+              <Button x:Name="AlbumMemory" Padding="10,6" Margin="0,1,7,1" Background="{DynamicResource Soft}" Foreground="{DynamicResource Link}"/>
               <Button x:Name="AlbumGreet" Content="{DynamicResource LabelHeart}" Padding="10,6" Background="{DynamicResource DangerFill}" Foreground="{DynamicResource Danger}" Margin="0,1,7,1"/>
               <Button x:Name="AlbumRibbon" Content="{DynamicResource LabelRibbon}" Padding="10,6" Background="{DynamicResource VioletFill}" Foreground="{DynamicResource Violet}" Margin="0,1,7,1"/>
               <Button x:Name="AlbumBack" Content="{DynamicResource LabelJournal}" Padding="10,6" Margin="0,1,0,1"/>

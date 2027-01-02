@@ -7,6 +7,7 @@ namespace XiaobaDesktop
     internal sealed class MindFrame
     {
         private readonly RoomNature nature;
+        private readonly Trait? routine;
         private readonly string favorite, previous;
         internal readonly Feeling Mood;
         internal readonly Furnishing? Place;
@@ -18,6 +19,7 @@ namespace XiaobaDesktop
             Daylight=Day(now.Hour);
             if (!bond.Habits.Enabled) return;
             nature=bond.Nature;
+            routine=bond.Patterns.Preference(now.Hour);
             Mood=bond.Feelings.At(now);
             Place=bond.Habits.Favorite(now);
             if (Place.HasValue) favorite=RoomBounds.Actions[(int)Place.Value];
@@ -33,7 +35,10 @@ namespace XiaobaDesktop
                 action=="fishing" || action=="tend" || action=="waving";
         }
 
-        internal double Bias(Trait trait) { return nature==null ? 1 : nature.Bias(trait); }
+        internal double Bias(Trait trait)
+        {
+            return nature==null ? 1 : nature.Bias(trait)*(routine==trait ? 1.6 : 1);
+        }
 
         internal double Weight(string action)
         {
@@ -92,13 +97,13 @@ namespace XiaobaDesktop
 
         // Only real interactions train traits. Work cues, scripted catches,
         // previews and automatic sketches must never train the player profile.
-        internal void Event(string action,DateTime when)
+        internal void Event(string action,DateTime when,bool allowRoutine=true)
         {
             if (!bond.Habits.Enabled) return;
             DateTime local=when.Kind==DateTimeKind.Utc ? when.ToLocalTime() : when;
             switch (action)
             {
-                case "focus": case "study": case "write": bond.Experience(Trait.Study,local); break;
+                case "focus": case "study": case "write": bond.Experience(Trait.Study,local,allowRoutine); break;
                 case "tea": case "pat": case "waving": bond.Experience(Trait.Close,local); break;
                 case "catch": case "star": case "layout": case "sketch": bond.Experience(Trait.Explore,local); break;
                 case "miss": case "tend": case "light": case "watchfish": case "build_fail": case "work_done": break;
@@ -148,6 +153,10 @@ namespace XiaobaDesktop
         internal Trait? Preference(DateTime now)
         {
             if (!bond.Habits.Enabled) return null;
+            // For short plans a familiar routine sometimes takes the lead,
+            // leaving plenty of turns for personality and the current mood.
+            var usual=bond.Patterns.Preference(now.Hour);
+            if (usual.HasValue && random.Next(3)==0) return usual;
             var mood=bond.Feelings.At(now);
             Trait? current=mood==Feeling.Absorbed ? Trait.Study : mood==Feeling.Bashful ? Trait.Close :
                 mood==Feeling.Curious ? Trait.Explore : (Trait?)null;

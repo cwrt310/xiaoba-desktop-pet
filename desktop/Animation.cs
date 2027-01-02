@@ -47,15 +47,36 @@ namespace XiaobaDesktop
             return turns[(inTurn ? 3 : depth - 1) * 16 + (direction & 15)];
         }
 
-        // Symmetric weights keep the timing of the apex. Shrink the window at the
-        // ends so take-off and landing join the original rest pose exactly.
+        // Smooth the scale measurements (the boots move in whole pixel rows).
+        // Leave the centre of mass on its continuous trajectory.
         private static double Smooth(double[] samples, int i)
         {
-            int radius = Math.Min(6, Math.Min(i, samples.Length - 1 - i));
+            int radius = Math.Min(3, Math.Min(i, samples.Length - 1 - i));
             double sum = 0;
             for (int offset = -radius; offset <= radius; ++offset)
                 sum += samples[i + offset] * (radius + 1 - Math.Abs(offset));
             return sum / ((radius + 1) * (radius + 1));
+        }
+
+        private static double Ease(double t) { return t * t * (3 - 2 * t); }
+
+        // The illustrated strip has 114 intervals. Match the velocity at both
+        // ends of free flight, with a longer wind-up than the landing squash.
+        // Offsets are in stage DIPs, positive down. The rebound stays grounded.
+        private static double JumpOffset(double beat, out double flight)
+        {
+            const double rise = 9.2, contact = 2.2, crouch = 3.8, landing = 3.6;
+            const double speed = 2 * (rise + contact) / 29;
+            double t = (beat - 57) / 29;
+            flight = Math.Max(0, 1 - t * t);
+            if (beat < 20) return crouch * Ease(beat / 20);
+            if (beat < 28)
+                return crouch - (crouch - contact) * Math.Pow((beat - 20) / 8, 8 * speed / (crouch - contact));
+            if (beat <= 86) return contact - (rise + contact) * flight;
+            if (beat < 91)
+                return landing - (landing - contact) * Math.Pow((91 - beat) / 5, 5 * speed / (landing - contact));
+            if (beat < 106) return landing - (landing + .36) * Ease((beat - 91) / 15);
+            return -.36 * (1 - Ease((beat - 106) / 8));
         }
 
         private void RegisterJump()
@@ -64,7 +85,8 @@ namespace XiaobaDesktop
             var pixels = new byte[stride * height];
             var centers = new double[count];
             var targets = new double[count];
-            var scales = new double[count];
+            var widths = new double[count];
+            var heights = new double[count];
             double ground = 0, restingArea = 0;
             for (int i = 0; i < count; ++i)
             {
@@ -83,23 +105,24 @@ namespace XiaobaDesktop
                     moment += (y + .5) * row;
                 }
                 if (i == 0) { restingArea = area; ground = bottom; }
-                double t = Math.Max(0, Math.Min(1, (i / (count - 1.0) - .235) / .53));
-                double lift = 4 * t * (1 - t);
                 centers[i] = moment / Math.Max(1, area);
-                scales[i] = 1 + lift * (Math.Sqrt(restingArea / Math.Max(1, area)) - 1);
-                targets[i] = ground - lift * height * (10.0 / 95) - (bottom - centers[i]) * scales[i];
+                double flight;
+                double drop = JumpOffset(i * 114.0 / (count - 1), out flight);
+                targets[i] = centers[0] + drop * height / (PetLayout.Height * Rest.M22);
+                // Compensate for the smaller airborne drawings. On the ground
+                // keep the soles planted as the knees bend and coat spreads.
+                double scale = 1 + flight * (Math.Sqrt(restingArea / Math.Max(1, area)) - 1);
+                widths[i] = scale + .005 * Math.Max(0, drop);
+                heights[i] = flight > 0 ? scale : (ground - targets[i]) / Math.Max(1, bottom - centers[i]);
             }
 
-            // Foot pixels change in whole rows and the silhouette changes with
-            // the pose. Smooth the visible center along its arc, then register
-            // each original frame against that path without blending its edges.
             jump = new Matrix[count];
             for (int i = 0; i < count; ++i)
             {
-                double scale = Smooth(scales, i);
-                double dy = (Smooth(targets, i) - centers[i] * scale) * 108 / height;
+                double scaleY = Smooth(heights, i);
+                double dy = (targets[i] - centers[i] * scaleY) * PetLayout.Height / height;
                 var m = Matrix.Identity;
-                m.ScaleAt(scale, scale, 50, 0);
+                m.ScaleAt(Smooth(widths, i), scaleY, 50, 0);
                 m.Translate(0, dy);
                 m.Append(Rest);
                 jump[i] = m;

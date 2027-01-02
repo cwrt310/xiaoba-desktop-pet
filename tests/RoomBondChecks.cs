@@ -213,12 +213,39 @@ internal static class RoomBondChecks
         Check(scene.Score.Reset() && bond.Clear(),"reset the private event fixture");
     }
 
+    private static void Replies(DateTime now)
+    {
+        var owner=new RoomBond(new Random(197));
+        foreach (var cue in new[]{"pat","tea","study","waving","watchfish","tend","light","layout"})
+        {
+            Check(owner.Clear(),"fresh reply "+cue);
+            var stories=new DesktopStories(owner,new Random(86));
+            owner.Mind.Event(cue,now);
+            Check(!Enumerable.Range(0,30).Any(i=>stories.Choose(now,false).Cue!=null),
+                "quiet gestures never spend a reply");
+            var response=Enumerable.Range(0,300).Select(i=>stories.Choose(now,true)).First(s=>s.Cue==cue);
+            var room=owner.Personality.Next(now,cue,false,0);
+            Check(room!=null && !room.FreeChoice && room.Action!=cue && room.Line!=null && room.Response!=null &&
+                !stories.MarkSpoken(response,now) && owner.Mind.Pending(now)==null,
+                "one response shared between desktop and room "+cue);
+            owner.Mind.Event(cue,now.AddSeconds(5));
+            Check(owner.Mind.Pending(now.AddSeconds(5))==null,"rapid repeat does not start a new conversation");
+            owner.Mind.Event(cue,now.AddMinutes(3));
+            Check(response.Steps.All(a=>PetActivity.Duration(a)>0) && response.Opening.Length<=25 && response.Ending.Length<=25 &&
+                stories.MarkSpoken(response,now.AddMinutes(3)) && owner.Mind.Pending(now.AddMinutes(3))==null,
+                "a later gesture can start a fresh desktop reply");
+        }
+        Check(owner.Clear(),"clean up reply fixtures");
+    }
+
     internal static void Run(string output)
     {
         Check(Profile.Home==Environment.GetEnvironmentVariable("XIAOBA_TEST_PROFILE") &&
             !Directory.EnumerateFileSystemEntries(Profile.Home).Any(),"isolated profile");
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var now=DateTime.Today.AddHours(14);
+        RoomPatternChecks.Run(now);
+        Replies(now);
         ThirtyDays(now);
         Events(now);
         CompareChoices(now);
@@ -341,6 +368,67 @@ internal static class RoomBondChecks
         Check(!bond.Nature.Observe(Trait.Study,now.AddDays(-1)) && bond.Nature.Days(Trait.Study)==1,"clock due date used");
         click("RoomPat"); click("RoomTea"); click("RoomBook");
         Check(new RoomNature().Days(Trait.Close)==1 && new RoomNature().Days(Trait.Study)==2,"two distinct study days");
+        Check(bond.Clear(),"isolated routine controls");
+        click("RoomThoughts");
+        Check(label("PatternState")=="未开启","routine is optional");
+        click("PatternToggle");
+        for (int i=4;i>=1;i--)
+        {
+            var day=now.Date.AddDays(-i);
+            bond.Mind.Event("study",day.AddHours(9));
+            if (i<4) bond.Mind.Event("tea",day.AddHours(16));
+            if (i<3) bond.Mind.Event("star",day.AddHours(20));
+        }
+        click("PatternToggle");
+        Check(!bond.Patterns.Active && label("PatternState")=="已暂停" && label("PatternLead0")=="陪读" &&
+            label("PatternLead1")=="亲近" && label("PatternLead2")=="探索" &&
+            label("PatternRow0")=="4  ·  0  ·  0","three scores and preferences stay visible while paused");
+        click("PatternToggle");
+        var card=(Border)root.FindName("PatternPanel");
+        root.UpdateLayout();
+        card.BringIntoView();
+        shot("room-patterns");
+        Check(card.ActualHeight>100 && label("PatternState")=="已开启","expanded routine settings");
+        PanelTheme.SetStyle(root,true,true);
+        PanelTheme.Select(root,PanelPage.Room);
+        click("PatternForget"); click("PatternCancel");
+        RuntimeChecks.Render(root,500,720,null,"");
+        root.UpdateLayout();
+        card.BringIntoView();
+        RuntimeChecks.Render(root,500,720,output,"room-patterns-en");
+        Check(label("PatternLead0")=="Study" && label("PatternState")=="On" &&
+            ((Button)root.FindName("PatternToggle")).Content.ToString()=="Pause routine" &&
+            ((Button)root.FindName("BondToggle")).ActualWidth>95 && ((Button)root.FindName("BondForget")).ActualWidth>120,
+            "English routine controls in a narrow dark panel");
+        PanelTheme.SetStyle(root,false,false);
+        PanelTheme.Select(root,PanelPage.Room);
+        click("PatternForget"); click("PatternCancel");
+        Check(bond.Patterns.Active && bond.Patterns.HasData,"cancel leaves routine intact");
+        click("PatternForget"); click("RoomLog"); click("RoomThoughts");
+        Check(((FrameworkElement)root.FindName("PatternDelete")).Visibility==Visibility.Collapsed &&
+            ((FrameworkElement)root.FindName("PatternActions")).Visibility==Visibility.Visible &&
+            bond.Patterns.HasData,"leaving the journal cancels the confirmation without clearing scores");
+        click("PatternForget"); click("PatternConfirm");
+        Check(!bond.Patterns.Active && !bond.Patterns.HasData && bond.Nature.Days(Trait.Study)==4,
+            "independent clear leaves the rest of the diary intact");
+        var delayed=DateTime.UtcNow;
+        Thread.Sleep(25);
+        click("PatternToggle");
+        Check(bond.FocusDelivered(delayed) && !bond.Patterns.HasData,
+            "opt-in during a pending focus delivery cannot backfill routine scores");
+        click("BondToggle");
+        var duringPause=DateTime.UtcNow;
+        Thread.Sleep(25);
+        click("BondToggle");
+        Check(!bond.FocusDelivered(duringPause) && !bond.Patterns.HasData,
+            "a focus report from a memory pause cannot train or trigger a response on retry");
+        Check(!new RoomBond().FocusDelivered(duringPause),"no replay on restart");
+        bond.Mind.Event("pat",now);
+        click("BondToggle");
+        Check(!bond.Patterns.Active && label("PatternState")=="随记忆暂停","routine follows master pause");
+        click("BondForget"); click("BondConfirm");
+        Check(!new RoomBond().Patterns.Enabled && !bond.Patterns.HasData && !bond.Habits.Enabled,
+            "forgetting the bond clears and opts out of routines");
         panel.Close();
     }
 }

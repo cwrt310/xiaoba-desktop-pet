@@ -55,7 +55,7 @@ namespace XiaobaDesktop
         private readonly XiaobaMind mind;
         private readonly System.Collections.Generic.Queue<string> recentLines=new System.Collections.Generic.Queue<string>();
         private string interrupted,lastChoice,priorChoice;
-        private DateTime resumeBy;
+        private DateTime resumeBy, lastTurn;
         private int turns, surpriseAt, lastTalk=-4, lastNap, lastGreeting=-5;
         private bool raining;
         private int weatherSeen=-1;
@@ -79,6 +79,7 @@ namespace XiaobaDesktop
 
         internal void Reset()
         {
+            lastTurn=DateTime.MinValue;
             reflection=interrupted=lastChoice=priorChoice=null;
             recentLines.Clear();
             recallAt=random.Next(2,5);
@@ -185,6 +186,31 @@ namespace XiaobaDesktop
             }
         }
 
+        private static RoomMoment ByTime(RoomMoment choice,DateTime now,bool rain)
+        {
+            string action=choice.Action;
+            if (!MindFrame.Day(now.Hour))
+            {
+                if (action=="light") return new RoomMoment(action,"我去把小灯调暗一点。","这样，窗外的星星也看得清了。");
+                if (action=="study") return new RoomMoment(action,"想找段故事，读给枕头听。","才读了两行，我先打了个哈欠。");
+                if (action=="rugrest") return new RoomMoment(action,"地毯上空了个位置。","坐在这里，连影子也能歇一歇。");
+            }
+            else if (RoomPatterns.Period(now.Hour)==0)
+            {
+                if (action=="tend") return new RoomMoment(action,"早呀，小花。今天想喝多少水？","叶子晃了一下。那就再来一滴。");
+                if (action=="study") return new RoomMoment(action,"早上翻书，纸张还是凉的。","读到这里，手心捂热了这一页。");
+                if (action=="tea") return new RoomMoment(action,"把早晨装进小茶杯里。","吹一吹，杯口就起雾了。");
+            }
+            else
+            {
+                if (action=="tea") return new RoomMoment(action,"下午茶还缺点什么呢？","想到了，缺一个坐在旁边的你。");
+                if (action=="watchfish") return new RoomMoment(action,"我去看小鱼午睡。","它睁着眼睛。到底睡着没有呀？");
+                if (action=="write") return new RoomMoment(action,rain ? "来给午后的雨画张地图。" : "我想描下花盆的影子。",
+                    rain ? "第一站是屋檐，下一站是窗台。" : "刚描完这边，那边又挪了一点点。");
+            }
+            return choice;
+        }
+
         // Fixed identity: a curious stargazer who saves a seat for you.
         // Temperament changes the odds, never locks out another activity.
         private RoomMoment Choose(DateTime now,string previous,bool rain,int growth,MindFrame frame)
@@ -226,6 +252,8 @@ namespace XiaobaDesktop
             var picked=candidates[i];
             if (favorite.HasValue && picked.Action==RoomBounds.Actions[(int)favorite.Value] && random.Next(3)!=0)
                 picked=Favorite(favorite.Value,random.Next(2));
+            else if (recentLines.Contains(picked.Line) || random.Next(2)==0)
+                picked=ByTime(picked,now,rain);
             return picked;
         }
 
@@ -253,6 +281,14 @@ namespace XiaobaDesktop
             RoomMoment moment;
             switch (key)
             {
+                case "pat": moment=new RoomMoment("groom","刚才你摸过的那撮头发又翘起来了。","好啦，给它梳个小弯。",freeChoice:false); break;
+                case "tea": moment=new RoomMoment("rugrest","刚才的茶还暖着手心。","让我在这儿再坐一会儿。",freeChoice:false); break;
+                case "study": moment=new RoomMoment("write","刚读到一句喜欢的话。","我抄下来，夹在书里。",freeChoice:false); break;
+                case "waving": moment=new RoomMoment("stretch","刚才挥手，只动了这一边。","另一边也伸一伸。齐啦！",freeChoice:false); break;
+                case "watchfish": moment=new RoomMoment("write","刚才那条鱼，转弯时像个逗号。","加上尾巴，就能游起来啦。",freeChoice:false); break;
+                case "tend": moment=new RoomMoment("tea","照顾完小花，轮到我喝水了。","我喝一口，它也喝一口。",freeChoice:false); break;
+                case "light": moment=new RoomMoment("study","刚才那盏灯，照到书页上了。","借它的光再看两行。",freeChoice:false); break;
+                case "layout": moment=new RoomMoment("rugrest","小屋换了样子。","坐在这里，正好看个遍。",freeChoice:false); break;
                 case "star": moment=new RoomMoment("light","还记得刚才传的星星吗？","灯里也藏了一颗，正好凑一对。",freeChoice:false); break;
                 case "miss": moment=new RoomMoment("rugrest","星星在地毯上歇脚呢。","我也坐一会儿。下回咱们慢慢抛。",freeChoice:false); break;
                 case "catch": moment=new RoomMoment("write","你钓到的那条鱼，尾巴一晃一晃的。","我用笔尖也试了试。",freeChoice:false); break;
@@ -270,6 +306,8 @@ namespace XiaobaDesktop
         {
             if (!habits.Enabled || habits.Unavailable) return null;
             turns++;
+            bool continuous=now.Date==lastTurn.Date && now>=lastTurn && now-lastTurn<=TimeSpan.FromMinutes(2);
+            lastTurn=now;
             bool daylight=MindFrame.Day(now.Hour);
             bool freshRain=rain && !raining;
             raining=rain;
@@ -322,7 +360,7 @@ namespace XiaobaDesktop
             }
             // Small unfinished threads have a chance to carry into the next
             // quiet moment. Never chain them into a loop.
-            if (!followedUp && previous==lastChoice && random.NextDouble()<.58)
+            if (continuous && !followedUp && previous==lastChoice && random.NextDouble()<.58)
             {
                 RoomMoment after=null;
                 if (previous=="study" || previous=="write")
@@ -331,7 +369,17 @@ namespace XiaobaDesktop
                     after=new RoomMoment("tea","想捧点热的暖暖手。","这杯的热气刚好。");
                 if (daylight && previous=="watchfish")
                     after=new RoomMoment("write","等一下，我想画下刚才那条鱼。","尾巴画得有点大，不过挺像的。");
-                if (after!=null) { followedUp=true; return CommitChoice(after,turns-lastTalk>=2); }
+                if (previous=="tea")
+                    after=new RoomMoment("rugrest","等茶凉一点，去地毯上坐坐。","在这里，连脚尖都是暖的。");
+                if (!daylight && previous=="light")
+                    after=new RoomMoment("nap","小灯留给你。","我先去和枕头说声晚安。");
+                if (daylight && previous=="tend")
+                    after=new RoomMoment("watchfish","花喝过水了。小鱼会口渴吗？","过去问了问，它只吐了个泡泡。");
+                if (after!=null && after.Action!=priorChoice)
+                {
+                    followedUp=true;
+                    return CommitChoice(after,turns-lastTalk>=(daylight ? 2 : 3));
+                }
             }
             followedUp=false;
             // Keep ordinary routines such as grooming and morning stretches.

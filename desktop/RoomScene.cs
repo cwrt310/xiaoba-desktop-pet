@@ -21,6 +21,7 @@ namespace XiaobaDesktop
         private readonly Ellipse shadow = new Ellipse { Width=86, Height=13, Fill=PanelTheme.Paint("#48342257") };
         private readonly RoomFeedback effects = new RoomFeedback();
         private readonly FishGarden tank = new FishGarden { Width=560, Height=245, IsHitTestVisible=false };
+        private int[] displayedFish;
         private readonly Grid pet = new Grid { Width=100, Height=108, IsHitTestVisible=false };
         private readonly PetActivity pose = new PetActivity { HideBitePrompt=true };
         private readonly Image sprite = new Image { Stretch=Stretch.Fill };
@@ -60,6 +61,7 @@ namespace XiaobaDesktop
             SetLeft(whale,64); SetTop(whale,68);
             Children.Add(whale);
             Children.Add(weather);
+            InitSouvenirs();
             InitLayers();
             flowers.RenderTransform=potMove;
             bed.RenderTransform=quiltMove;
@@ -71,7 +73,7 @@ namespace XiaobaDesktop
             Children.Add(shadow);
             SetLeft(shadow,-43); SetTop(shadow,259);
             pet.Children.Add(sprite); pet.Children.Add(pose); pet.Children.Add(stride);
-            pet.Children.Add(ribbon); pet.Children.Add(greeting);
+            pet.Children.Add(ribbon); pet.Children.Add(crown); pet.Children.Add(greeting);
             var transform = new TransformGroup();
             transform.Children.Add(new ScaleTransform(1.36,1.36,50,108));
             transform.Children.Add(movement);
@@ -135,7 +137,10 @@ namespace XiaobaDesktop
 
         internal void SetFish(int[] species)
         {
-            tank.SetFish(species.Length==0 ? new[]{0} : species);
+            // Keep the species shown in the tank, including the guest fish.
+            // Callers may reuse their array after updating the room.
+            displayedFish=species.Length==0 ? new[]{0} : (int[])species.Clone();
+            tank.SetFish(displayedFish);
         }
 
         internal void Configure(int hour,int rug,int level,bool play,bool focus,bool onBreak=false)

@@ -13,7 +13,7 @@ internal static class MotionChecks
         if (!ok) throw new InvalidOperationException(message);
     }
 
-    internal static void Run(Dictionary<string, Animation> motions)
+    internal static void Run(Dictionary<string, Animation> motions, string output = null)
     {
         foreach (var pair in motions)
         {
@@ -28,10 +28,11 @@ internal static class MotionChecks
         Check(idle.FrameAt("idle", 4335) == idle.Frames.Length, "idle cycle drift");
         CheckWave(motions["waving"], idle);
         Check(motions["jumping"].FrameAt("jumping", 1932) == 115, "jump duration changed");
-        foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 }) CheckJump(motions["jumping"], scale);
+        foreach (double scale in new[] { 1.0, 1.25, 1.5, 1.75, 2.0 }) CheckJump(motions["jumping"], scale);
         CheckGait(motions["running-left"]);
         CheckGait(motions["running-right"]);
         if (idle.Frames[0].PixelWidth == 192) CheckGaze(motions);
+        StrideChecks.Run(motions, output);
     }
 
     // At native resolution WPF uses a different downsampling path for a
@@ -139,6 +140,7 @@ internal static class MotionChecks
         var visual = new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
         double start = 0, previous = 0, speed = 0, peak = 0, coverage = 0;
+        int ground = 0;
         double maxStep = 0, maxAcceleration = 0, maxReverse = 0, maxScaleStep = 0;
         for (int i = 0; i <= last; ++i)
         {
@@ -153,17 +155,30 @@ internal static class MotionChecks
             image.Render(visual);
             image.CopyPixels(pixels, stride, 0);
             double area = 0, moment = 0;
+            int sole = 0;
             for (int y = 0; y < height; ++y)
             {
                 int row = 0;
                 for (int j = y * stride + 3; j < (y + 1) * stride; j += 4)
+                {
                     row += pixels[j];
+                    if (pixels[j] >= 128) sole = y;
+                }
                 area += row;
                 moment += row * (y + .5);
             }
             Check(area > 0, "blank jump frame " + i);
             double center = moment / (area * scale);
-            if (i == 0) { start = previous = center; coverage = area; }
+            if (i == 0) { start = previous = center; coverage = area; ground = sole; }
+            if (i <= 28 || i >= 86)
+                Check(Math.Abs(sole - ground) <= Math.Ceiling(scale), "feet moved during ground contact " + i);
+            if (i == 20 || i == 91) Check(center - start > 3.35, "missing knee bend " + i);
+            if (i == 106) Check(start - center > .2 && start - center < .5, "landing recovery");
+            if (i >= 28 && i <= 86)
+            {
+                double t = (i - 57) / 29.0;
+                Check(Math.Abs(center - start + 9.2 - 11.4 * t * t) < .16, "uneven flight " + i);
+            }
             if (i == last / 2)
             {
                 peak = start - center;

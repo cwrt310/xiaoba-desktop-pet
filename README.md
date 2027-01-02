@@ -8,6 +8,8 @@
 
 Use the **2.0 preview** for the new desktop stories, room, bilingual controls and local developer tools. The in-app updater and GitHub’s Latest button follow stable releases. They will skip older stable builds when you run a preview.
 
+**Building from source?** [Preview 13](#preview-13-in-the-source-tree) is in the working tree. The preview download above still points to Preview 12.
+
 <img align="right" width="144" src="outputs/xiaoba/idle-preview.gif" alt="Xiaoba blinking and tilting her head">
 
 Pat Xiaoba on the head, take her fishing under the stars, then watch your catch swim by while you focus. She lives on your Windows desktop and works offline. Connect Codex if you’d like her to tell you when a reply is ready and take you back to the conversation.
@@ -68,9 +70,19 @@ Xiaoba chooses from built-in lines offline, without using a model or reading you
 - **Connections & desktop** offers a preview before changing your own Codex or Claude Code hook configuration. Reload the tool and review Codex commands in `/hooks`. Startup, rain and message sounds are optional. You can turn off always-on-top, gaze tracking and motion effects.
 
 The preview removes the separate assistant overlay, temporary generated diary and model client. Room history and your saved notes remain available. No language model runs. With room memory enabled, `room-rhythm.txt` keeps a cooldown, six story IDs and the last sketch date mentioned, never a transcript. From 19:00 to 06:00 the minimum waits rise to 50 and 17 minutes respectively. A new alert or a focus session always takes priority.
+## Preview 13 in the source tree
+
+[Watch Xiaoba turn, jump and have tea](docs/p13-motion.mp4) · [Motion frames](docs/p13-motion.png). The 12.5-second video uses the Windows renderer, a scripted drag and a room backdrop. The screenshots use test profiles.
+
+[<img src="docs/p13-inbox-en.png" width="48%" alt="Mark a failed build unread from the message header">](docs/p13-inbox-en.png) [<img src="docs/p13-souvenirs.png" width="45%" alt="Wind chime, moon boat and star crown in the room preview">](docs/p13-souvenirs.png)
+
+- **Keep a build in view.** Open a failure, then choose **Mark unread** to put it back in Priority without another popup. When a filter hides a match, **Search all history** keeps your search terms.
+- **Learn a routine locally.** In the room, open the mood button, then **Memory → Enable routine**. The [optional routine](docs/p13-routine-en.png) keeps nine scores for study, closeness and exploration across morning, afternoon and night. It starts off. Pause or clear it at any time. The scores stay on this PC.
+- **Make the room yours.** In the album, choose **Souvenirs** to preview the wind chime, moon boat and star crown. Display them after 30, 60 and 100 days together. Use **Next memory** on those cards to revisit an activity recorded by that day. Use Preview 13 or later to transfer souvenir settings.
+
 ## Milestone album and moving to another PC
 
-In the preview, press `Ctrl+5` and click **相伴 N 天** beside the room name. Your existing visits count. Each date counts once and gaps never reset progress. Open a postcard for days 1, 3, 7, 14, 30, 100 or 365. Use **保存图片** to save a PNG with your nickname, dates and activity totals.
+Press `Ctrl+3` and click **相伴 N 天** beside the room name. Your existing visits count. Each date counts once and gaps never reset progress. Open a postcard for days 1, 3, 7, 14, 30, 100 or 365. Preview 13 adds a [day 60 postcard](docs/p13-album.png). Use **保存图片** to save a PNG with your nickname, dates and activity totals.
 
 [<img src="docs/album-greeting.png" width="320" alt="Xiaoba wearing a pink ribbon and sending hearts beside the whale ornament">](docs/album-greeting.png) [<img src="docs/album-year.png" width="320" alt="A test profile’s 365th visit postcard and memories">](docs/album-year.png)
 

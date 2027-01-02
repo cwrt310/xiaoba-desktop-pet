@@ -20,6 +20,7 @@ namespace XiaobaDesktop
         {
             if (visitDays==days) return;
             visitDays=days;
+            PlaceSouvenirs(RoomSouvenirs.Unlocked(OnDisplay,days));
             if (days>=14 && whale.Source==null) whale.Source=WhaleArt();
             whale.Visibility=days>=14 ? Visibility.Visible : Visibility.Collapsed;
             if (days<7) ShowRibbon(false);
@@ -50,27 +51,45 @@ namespace XiaobaDesktop
             if (activity=="greet") greeting.Frame(elapsed/Duration);
             else if (greeting.Visibility==Visibility.Visible) greeting.Visibility=Visibility.Collapsed;
 
-            if (!wearingRibbon || Playing || (activity=="nap" && !Walking))
-            {
-                if (ribbon.Visibility==Visibility.Visible) ribbon.Visibility=Visibility.Collapsed;
-                return;
-            }
+            bool wearingCrown=(OnDisplay&Souvenir.Crown)!=0;
+            bool hidden=Playing || (activity=="nap" && !Walking);
+            if ((hidden || !wearingCrown) && crown.Visibility==Visibility.Visible) crown.Visibility=Visibility.Collapsed;
+            if ((hidden || !wearingRibbon) && ribbon.Visibility==Visibility.Visible) ribbon.Visibility=Visibility.Collapsed;
+            if (hidden || (!wearingRibbon && !wearingCrown)) return;
             double t=elapsed-walk;
-            double x=34, y=13, tilt=-24;
+            double x=34, y=13, tilt=0;
+            bool mirrored=!Walking && activity=="tend" && MirrorTending;
+            var centre=new Point(50,8);
             if (Walking)
             {
                 WalkRibbon(ref x,ref y,ref tilt);
+                centre=new Point(x+16,y-5);
             }
-            else if (Waving) x-=1.8*Math.Pow(Math.Sin(Math.PI*t/Duration),2);
+            else if (Waving)
+            {
+                x-=1.8*Math.Pow(Math.Sin(Math.PI*t/Duration),2);
+                centre.X=x+16;
+            }
             else if (!Resting)
             {
                 var head=PetActivity.GestureHead(activity,t);
                 var pin=head.Transform(new Point(x,y));
+                centre=head.Transform(centre);
                 x=pin.X; y=pin.Y; tilt+=Math.Atan2(head.M12,head.M11)*180/Math.PI;
-                if (activity=="tend" && MirrorTending) { x=100-x; tilt=-tilt; }
+                if (mirrored) { x=100-x; centre.X=100-centre.X; tilt=-tilt; }
             }
+            if (wearingCrown)
+            {
+                var pose=Matrix.Identity;
+                pose.Rotate(tilt);
+                pose.Translate(centre.X,centre.Y);
+                pose.TranslatePrepend(-14,-13);
+                ((MatrixTransform)crown.RenderTransform).Matrix=pose;
+                crown.Visibility=Visibility.Visible;
+            }
+            if (!wearingRibbon) return;
             var transform=Matrix.Identity;
-            transform.Rotate(tilt+2*Math.Sin(3*elapsed));
+            transform.Rotate(tilt+(mirrored ? 24 : -24)+2*Math.Sin(3*elapsed));
             transform.Translate(x,y);
             transform.TranslatePrepend(-10,-6);
             ((MatrixTransform)ribbon.RenderTransform).Matrix=transform;

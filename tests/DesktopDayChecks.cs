@@ -15,6 +15,7 @@ internal static class DesktopDayChecks
     }
 
     private static readonly DateTime Morning=new DateTime(2026,10,18,10,0,0);
+    private const int StoryCount=36;
 
     private static void Choices(RoomBond bond)
     {
@@ -48,8 +49,11 @@ internal static class DesktopDayChecks
             Check(s.Picture.HasValue==s.Steps.Contains("postcard"),"art for each reveal");
             if (time.Hour>=19 || time.Hour<6)
                 Check(!s.Steps.Intersect(new[]{"fishing","catch","tend","watchfish","invite"}).Any(),"late night");
+            if (s.Id==19 || s.Id==43 || s.Id==44) Check(time.Hour>=6 && time.Hour<12,"morning scene");
+            if (s.Id==45 || s.Id==46) Check(time.Hour>=12 && time.Hour<19,"afternoon scene");
+            if (s.Id==47 || s.Id==48) Check(!MindFrame.Day(time.Hour),"bedtime scene");
         }
-        Check(found.Count==30 && !bond.Nature.HasData && bond.Pages.Count==0,"full repertoire without training");
+        Check(found.Count==StoryCount && !bond.Nature.HasData && bond.Pages.Count==0,"full repertoire without training");
         Check(bond.Habits.SetEnabled(true),"enable learned choices");
         bond.ResetSession();
         Check(stories.MarkSpoken(stories.Choose(Morning,true),Morning),"persist a single opening");
@@ -181,7 +185,7 @@ internal static class DesktopDayChecks
         var options=new PetOptions();
         var finished=new HashSet<int>();
         int held=0;
-        for (int seed=0;seed<1600 && (finished.Count<30 || held<6);seed++)
+        for (int seed=0;seed<1600 && (finished.Count<StoryCount || held<6);seed++)
         {
             var day=new DesktopDay(bond,new Random(seed));
             DateTime start=Morning.Date.AddHours(seed%3==0 ? 9 : seed%3==1 ? 15 : 22);
@@ -239,7 +243,7 @@ internal static class DesktopDayChecks
             }
             Check(lines==2 && (interrupted || !day.Showing),"both lines delivered");
         }
-        Check(finished.Count==30 && held>=6 && !bond.Mind.Rhythm.HasData,"all endings and several short holds");
+        Check(finished.Count==StoryCount && held>=6 && !bond.Mind.Rhythm.HasData,"all endings and several short holds");
         Console.WriteLine("PASS "+finished.Count+" distinct full endings, "+held+" short poses");
         Check(bond.Habits.SetEnabled(true) && bond.Clear(),"restore memory");
     }

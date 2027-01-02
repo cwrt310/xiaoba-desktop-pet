@@ -14,7 +14,7 @@ internal static class RoomPostcardChecks
         var start = new DateTime(2025, 11, 8);
         var colors = new HashSet<int>();
         if (output != null) Directory.CreateDirectory(output);
-        foreach (int day in new[] { 1, 3, 7, 14, 30, 100, 365 })
+        foreach (int day in new[] { 1, 3, 7, 14, 30, 60, 100, 365 })
         {
             DateTime reached = start.AddDays(day-1 + day/7);
             var card = RoomPostcard.Draw("小巴",day,start,reached,day*2,day/2,pet);
@@ -33,6 +33,6 @@ internal static class RoomPostcardChecks
         }
         var custom = RoomPostcard.Draw("湖边喜欢收集星星的小朋友",10000,start,start.AddDays(11000),40000,8999,pet);
         if (!custom.IsFrozen) throw new InvalidOperationException("Custom day with full-length nickname");
-        Console.WriteLine("PASS seven distinct milestone postcards and custom day");
+        Console.WriteLine("PASS eight distinct milestone postcards and custom day");
     }
 }

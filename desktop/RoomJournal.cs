@@ -65,22 +65,37 @@ namespace XiaobaDesktop
         internal VisitSummary Through(int day)
         {
             if (day<1 || day>TotalDays || Unavailable) return null;
-            var copy=new VisitSummary { Date=DateOf(visits[day-1]), Days=day };
+            var copy=new VisitSummary { Met=DateOf(visits[0]), Date=DateOf(visits[day-1]), Days=day };
             for (int i=0;i<day;i++)
             {
                 int mask=visits[i].Events;
-                if ((mask&RoomDay.FocusBit)!=0) copy.FocusDays++;
-                if ((mask&RoomDay.PatBit)!=0) copy.PatDays++;
-                if ((mask&RoomDay.TeaBit)!=0) copy.TeaDays++;
-                if ((mask&RoomDay.PuzzleBit)!=0) copy.PuzzleDays++;
+                foreach (int bit in VisitSummary.Activities)
+                    if ((mask&bit)!=0) copy.Include(bit,visits[i].Day);
             }
             return copy;
         }
 
         internal sealed class VisitSummary
         {
-            internal DateTime Date;
-            internal int Days,FocusDays,PatDays,TeaDays,PuzzleDays;
+            internal DateTime Date,Met;
+            internal int Days;
+            internal static readonly int[] Activities={RoomDay.PatBit,RoomDay.TeaBit,RoomDay.FocusBit,RoomDay.PuzzleBit};
+            // Index by the existing one-bit credits. "First" means first in
+            // visit order, even if the local clock was later set backwards.
+            private readonly int[] counts=new int[RoomDay.PuzzleBit+1], first=new int[RoomDay.PuzzleBit+1];
+            private readonly int[] latest=new int[RoomDay.PuzzleBit+1];
+            internal void Include(int bit,int day)
+            {
+                if (counts[bit]++==0) first[bit]=day;
+                latest[bit]=day;
+            }
+            internal int Count(int bit) { return counts[bit]; }
+            internal DateTime First(int bit) { return new DateTime(first[bit]*TimeSpan.TicksPerDay); }
+            internal DateTime Latest(int bit) { return new DateTime(latest[bit]*TimeSpan.TicksPerDay); }
+            internal int FocusDays { get { return Count(RoomDay.FocusBit); } }
+            internal int PatDays { get { return Count(RoomDay.PatBit); } }
+            internal int TeaDays { get { return Count(RoomDay.TeaBit); } }
+            internal int PuzzleDays { get { return Count(RoomDay.PuzzleBit); } }
             internal int Stars { get { return Days+FocusDays+PatDays+TeaDays+PuzzleDays; } }
         }
 

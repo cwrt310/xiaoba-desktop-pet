@@ -30,6 +30,8 @@ def encode(data):
 FILES = {"room.json": encode(ROOM), "fishing.json": encode(FISH), "shoal.json": encode(SHOAL),
          "room-star-best.txt": b"99", "room-ribbon.txt": b"1"}
 STYLE = "room-style.txt"
+SOUVENIR = "room-souvenir.txt"
+MEMORY = ["room-nature.json", "room-habits.txt", "room-sketches.txt"]
 LOOK = b"1|32221"
 LAYOUT = b"2|32221|-36,-36|-407,23|155,-39|492,128|174,86|-164,-54|350,91"
 PWSH = shutil.which("pwsh.exe") or "powershell.exe"
@@ -38,7 +40,11 @@ PWSH = shutil.which("pwsh.exe") or "powershell.exe"
 def package(files, suffix=b"", version=None):
     styled = STYLE in files
     raw = version or (b"XIAOBA02" if styled else b"XIAOBA01")
-    for name in [*FILES, STYLE] if styled else FILES:
+    names = [*FILES, STYLE] if styled else list(FILES)
+    if SOUVENIR in files:
+        raw = version or b"XIAOBA04"
+        names = [*FILES, STYLE, *MEMORY, SOUVENIR]
+    for name in names:
         data = files.get(name, b"")
         raw += struct.pack("<i", len(data)) + data
     raw += suffix
@@ -104,6 +110,37 @@ class TransferTests(unittest.TestCase):
             self.transfer("Export", ok=False, memories=True)
             self.assertFalse(self.pack.exists())
             (self.home / name).unlink()
+
+    def test_souvenir_choices_and_legacy_backups(self):
+        local = self.home / SOUVENIR
+        pages = self.home / "room-sketches.txt"
+        local.write_bytes(b"1|101")
+        pages.write_bytes(b"1|2026122901")
+        ordinary = self.base / "decor.xiaoba"
+        self.transfer("Export", path=ordinary)
+        self.assertEqual(ordinary.read_bytes(), package({SOUVENIR: local.read_bytes()}))
+        self.transfer("Export", memories=True)
+        self.assertEqual(self.pack.read_bytes(), package({SOUVENIR: local.read_bytes(), pages.name: pages.read_bytes()}))
+        local.unlink()
+        pages.unlink()
+        self.transfer("Import", shell=PWSH)
+        self.assertEqual(local.read_bytes(), b"1|101")
+        self.assertFalse(pages.exists())
+        self.transfer("Import", memories=True)
+        self.assertEqual(pages.read_bytes(), b"1|2026122901")
+        self.pack.write_bytes(package({STYLE: LOOK}))
+        self.transfer("Import")
+        self.assertEqual(local.read_bytes(), b"1|101")
+        self.assertIn(ordinary.read_bytes(), [p.read_bytes() for p in self.home.glob("before-import-*.xiaoba")])
+
+    def test_invalid_souvenir_never_replaces_earlier_entries(self):
+        local = self.home / SOUVENIR
+        local.write_bytes(b"1|011")
+        for raw in (b"2|111", b"1|1", b"1|112", b"1|111\n"):
+            self.pack.write_bytes(package({STYLE: LOOK, SOUVENIR: raw}))
+            self.transfer("Import", False)
+            self.assertEqual(list(self.home.iterdir()), [local])
+            self.assertEqual(local.read_bytes(), b"1|011")
 
     def test_busy_and_fresh_profile(self):
         self.home.rmdir()

@@ -149,11 +149,16 @@
       </Grid.Style>
       <Border Style="{DynamicResource Pane}"/>
       <Grid x:Name="Detail" Margin="13,9,13,8">
-        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <ScrollViewer x:Name="Reading" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel>
+          <Button x:Name="ToggleRead" DockPanel.Dock="Right" Padding="6,0" MinHeight="0" Height="22" Margin="5,0,0,0"
+                  FontSize="12" IsEnabled="False" Visibility="Collapsed"
+                  AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+          <TextBlock x:Name="Metadata" FontSize="12" TextTrimming="CharacterEllipsis" MaxHeight="17" VerticalAlignment="Center"
+                     ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}"/>
+        </DockPanel>
+        <ScrollViewer x:Name="Reading" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
-            <TextBlock x:Name="Metadata" FontSize="12" TextTrimming="CharacterEllipsis" MaxHeight="17"
-                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}"/>
             <!-- Clamp only the title. The entire article can scroll while the actions stay visible. -->
             <Grid Margin="0,4,0,5" Background="Transparent" ToolTip="{Binding Text, ElementName=Headline}">
               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -219,7 +224,7 @@
             </Grid>
           </StackPanel>
         </ScrollViewer>
-        <DockPanel Grid.Row="1" Margin="0,6,0,0">
+        <DockPanel Grid.Row="2" Margin="0,6,0,0">
           <Button x:Name="ToMemo" DockPanel.Dock="Right" Padding="7,6" ToolTip="{DynamicResource LabelDraftTip}" AutomationProperties.Name="{DynamicResource LabelDraft}">
             <StackPanel Orientation="Horizontal">
               <Path Stroke="{DynamicResource Link}" StrokeThickness="1.4" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,5,0"
@@ -244,7 +249,11 @@
         </Border>
         <TextBlock x:Name="EmptyTitle" Style="{DynamicResource Heading}" TextAlignment="Center"/>
         <TextBlock x:Name="Empty" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,4,0,0"/>
-        <Button x:Name="ShowAll" Content="{DynamicResource LabelSeeHistory}" HorizontalAlignment="Center" Margin="0,5,0,0" Visibility="Collapsed"/>
+        <WrapPanel HorizontalAlignment="Center">
+          <Button x:Name="FocusPriority" Padding="8,4" FontSize="12" Margin="2,5,2,0" Visibility="Collapsed"
+                  ToolTip="{DynamicResource LabelAttentionTip}" Background="{DynamicResource GoldFill}" Foreground="{DynamicResource Gold}"/>
+          <Button x:Name="ShowAll" Content="{DynamicResource LabelSeeHistory}" Padding="8,4" FontSize="12" Margin="2,5,2,0" Visibility="Collapsed"/>
+        </WrapPanel>
       </StackPanel>
     </Grid>
   </Grid>

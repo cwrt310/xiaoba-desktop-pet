@@ -40,6 +40,8 @@ internal static class RuntimeChecks
             else if (args[0] == "mail") CheckMail();
             else if (args[0] == "inbox") CheckInbox();
             else if (args[0] == "triage") CheckTriage(args.Length == 2 ? args[1] : null);
+            else if (args[0] == "revisit" || args[0] == "revisit-en")
+                CheckRevisit(args.Length == 2 ? args[1] : null, args[0] == "revisit-en");
             else if (args[0] == "replies") ReplyChecks.Run();
             else if (args[0] == "backlog") ReplyChecks.CheckBacklog();
             else if (args[0] == "chat") ChatChecks.Run();
@@ -678,6 +680,140 @@ internal static class RuntimeChecks
             unread().SetEquals(new[]{archived,queued,arrival}), "undo leaves old reads intact without opening messages");
         Require(Directory.GetFiles(Messages.Inbox,"*.json").Select(Path.GetFileNameWithoutExtension)
             .SequenceEqual(new[]{arrival}), "only the new arrival is queued for a bubble");
+        panel.Close();
+    }
+
+    private static void CheckRevisit(string output, bool english)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        if (english) PanelTheme.SetStyle(new Grid(),true,true);
+        var token = Guid.NewGuid();
+        var time = DateTime.UtcNow;
+        var id = Messages.NoticeKey(time.Ticks,token);
+        var title = english ? "Desktop build failed" : "桌面构建未通过";
+        Messages.SaveNotice(new Notice { source="GitHub", title=title, state="failed",
+            text=english ? "Check the animation timeline and retry the Windows build." :
+                "请核对动画时间轴，再重新运行 Windows 构建。", url="https://github.com/cwrt310/xiaoba-desktop-pet" },
+            time,token,false);
+        var other=TriageNotice(0,"Codex",english ? "Review finished" : "代码审查已完成","review",false);
+        var old=TriageNotice(10,"Build",english ? "Archive test" : "归档测试","failed",true);
+        TriageNotice(11,"Build","Release","review",true);
+        int opened=0;
+        var updates=new List<string[]>();
+        var panel=new CompanionWindow(new Companion(),Animation.Load()["idle"].Frames[0],a=>{},
+            key=>{ opened++; Messages.MarkAsRead(key); },ids=>updates.Add(ids.ToArray()));
+        var root=(Grid)panel.Content;
+        var grid=(Grid)((Border)root.FindName("MessageHost")).Child;
+        var results=(ListBox)grid.FindName("Results");
+        var query=(TextBox)grid.FindName("Query");
+        var mode=(ComboBox)grid.FindName("Mode");
+        var source=(ComboBox)grid.FindName("Sources");
+        var toggle=(Button)grid.FindName("ToggleRead");
+        var undo=(Button)grid.FindName("UndoRead");
+        var widen=(Button)grid.FindName("ShowAll");
+        var heading=(TextBlock)grid.FindName("Headline");
+        var reading=(ScrollViewer)grid.FindName("Reading");
+        var meta=(TextBlock)grid.FindName("Metadata");
+        var desired=english ? "Mark unread" : "标为未读";
+        var restored=english ? "Mark read" : "标为已读";
+        string suffix=english ? "-en" : "";
+        Action<string> click=name=>{
+            var b=(Button)grid.FindName(name);
+            Require(b.IsEnabled && b.Visibility==Visibility.Visible,"available "+name);
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+        Func<string,bool> contains=key=>results.Items.Cast<HistoryEntry>().Any(x=>x.Id==key);
+        Func<string,bool> at=caption=>toggle.IsEnabled && (string)toggle.Content==caption;
+        Action checkFit=()=>{
+            Render(root,474,300,output,"revisit-small"+suffix);
+            var body=(TextBox)grid.FindName("Body");
+            var back=(Button)grid.FindName("BackToSource");
+            var before=body.Text;
+            heading.Text=new string(english ? 'W' : '图',120);
+            body.Text=new string(english ? 'W' : '文',1400);
+            Render(root,474,300,null,"");
+            var p=toggle.TranslatePoint(new Point(),root);
+            Require(meta.ActualWidth>30 && meta.TranslatePoint(new Point(),root).X+meta.ActualWidth<=p.X &&
+                p.X+toggle.ActualWidth<=474 && toggle.ActualHeight>=20 && reading.ViewportHeight>40 &&
+                body.TranslatePoint(new Point(),reading).Y<reading.ViewportHeight,
+                "metadata, read action and first line fit compact inbox");
+            var bottom=back.TranslatePoint(new Point(),root);
+            reading.ScrollToBottom();
+            Render(root,474,300,null,"");
+            Require(reading.VerticalOffset>0 && p==toggle.TranslatePoint(new Point(),root) &&
+                bottom==back.TranslatePoint(new Point(),root) && bottom.Y+back.ActualHeight<=300,
+                "long messages keep source and single read action reachable");
+            heading.Text=title;
+            body.Text=before;
+            reading.ScrollToTop();
+        };
+        panel.OpenMessages();
+        WaitForView(()=>results.IsEnabled && contains(id),"inbox snapshot");
+        Render(root,620,540,output,"inbox-overview"+suffix);
+        click("FocusPriority");
+        WaitForView(()=>results.IsEnabled && results.Items.Count==1 && contains(id),"only unread priority");
+        results.SelectedIndex=0;
+        Require(!toggle.IsEnabled && opened==1,"no stale toggle during automatic read");
+        WaitForView(()=>at(desired) && results.Items.Count==0 && heading.Text==title,"read detail stays open");
+        click("ToggleRead");
+        WaitForView(()=>at(restored) && contains(id),"restored message stays selected");
+        Require(TodayBrief.Read(DateTime.UtcNow).Failed==1 && opened==1 && updates.Single().Length==0 &&
+            File.Exists(Path.Combine(Messages.History,id+".json")) && !File.Exists(Path.Combine(Messages.Inbox,id+".json")),
+            "restore refreshes counts without a second alert or auto-read");
+        ((Button)root.FindName("BackHome")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.OpenMessages();
+        WaitForView(()=>at(restored) && opened==1 && results.SelectedIndex==0,"returning does not auto-read again");
+        checkFit();
+        click("ResetFilters");
+        WaitForView(()=>results.IsEnabled && results.Items.Count==3,"two unread and one past failure");
+        click("MarkAll");
+        WaitForView(()=>undo.IsEnabled && results.IsEnabled,"batch read complete");
+        results.SelectedItem=results.Items.Cast<HistoryEntry>().Single(x=>x.Id==id);
+        WaitForView(()=>at(desired),"batch row can be restored");
+        checkFit();
+        Render(root,640,530,output,"inbox-detail"+suffix);
+        click("ToggleRead");
+        WaitForView(()=>at(restored) && undo.IsEnabled,"single restore preserves unrelated undo");
+        click("ToggleRead");
+        WaitForView(()=>at(desired) && undo.IsEnabled,"manual re-read");
+        click("UndoRead");
+        WaitForView(()=>results.IsEnabled && !undo.IsEnabled && results.Items.Cast<HistoryEntry>()
+            .Where(e=>e.Unread).Select(e=>e.Id).SequenceEqual(new[]{other}),"undo excludes explicitly revisited ID");
+        mode.SelectedIndex=3;
+        source.SelectedItem="GitHub";
+        string term=english ? "Archive" : "归档";
+        query.Text=term;
+        WaitForView(()=>results.IsEnabled && results.Items.Count==0 && widen.IsEnabled &&
+            (string)widen.Content==(english ? "Search all history" : "在全部历史中搜索"),"hidden archive match offered");
+        Render(root,474,300,output,"inbox-widen"+suffix);
+        Require(widen.TranslatePoint(new Point(),root).Y+widen.ActualHeight<=300,"widen fits compact window");
+        click("ShowAll");
+        WaitForView(()=>results.IsEnabled && mode.SelectedIndex==4 && source.SelectedIndex==0 &&
+            query.Text==term && contains(old),"widen preserves terms and removes restrictions");
+        results.SelectedIndex=0;
+        click("ToggleRead");
+        WaitForView(()=>at(restored),"restore archived message");
+        var today=TodayBrief.Read(DateTime.UtcNow);
+        Require(today.OlderAttention==1 && today.Failed==0 && today.Items.Count==0,"old failure counted separately");
+        mode.SelectedIndex=3;
+        WaitForView(()=>results.IsEnabled && contains(old) && opened==1,"old failure back in priority");
+        query.Text="no-such-report";
+        WaitForView(()=>results.IsEnabled && results.Items.Count==0 && widen.IsEnabled,"genuine miss");
+        click("ShowAll");
+        Require(query.Text.Length==0 && source.SelectedIndex==0 && mode.SelectedIndex==0,"a true miss resets to recent");
+        WaitForView(()=>results.IsEnabled && contains(old),"restored priority in recent view");
+        click("MarkAll");
+        WaitForView(()=>undo.IsEnabled && results.IsEnabled,"second batch can be undone");
+        var fresh=TriageNotice(0,"Build","New build","failed",false);
+        panel.OpenMessages(id:fresh);
+        WaitForView(()=>opened==2,"targeted entry automatically marked");
+        var markAll=(Button)grid.FindName("MarkAll");
+        Require(!markAll.IsEnabled,"targeted automatic read never re-enables a stale batch");
+        WaitForView(()=>undo.IsEnabled && at(desired),"batch undo survives targeted read");
+        click("UndoRead");
+        WaitForView(()=>results.IsEnabled && !undo.IsEnabled && new HashSet<string>(results.Items.Cast<HistoryEntry>()
+            .Where(e=>e.Unread).Select(e=>e.Id)).SetEquals(new[]{old,other}),
+            "undo excludes the newly opened notification");
         panel.Close();
     }
 
@@ -1496,7 +1632,7 @@ internal static class RuntimeChecks
         Require(mood.Describe(260001)=="开心" && mood.Describe(299999)=="悠闲","emotion recovery");
         var motions=Animation.Load();
         Require(Program.Actions["fishing"]=="钓鱼","fishing menu caption");
-        MotionChecks.Run(motions);
+        MotionChecks.Run(motions,output);
         ActivityChecks.Run(motions);
         var idle = motions["idle"];
         if (output!=null) RenderActivities(output,idle);

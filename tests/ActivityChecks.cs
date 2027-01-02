@@ -10,6 +10,7 @@ internal static class ActivityChecks
     internal static void Run(Dictionary<string, Animation> motions)
     {
         CheckFishing(motions["idle"]);
+        if (motions["idle"].Directions != null) CheckPropGaze(motions);
         foreach (var name in new[] { "study", "tea" })
         {
             var idle = motions["idle"];
@@ -61,6 +62,40 @@ internal static class ActivityChecks
             if (high - low < 7 || maxStep > 5 * expected.Length)
                 throw new InvalidOperationException(name + " lacks movement or changes abruptly");
         }
+    }
+
+    private static void CheckPropGaze(Dictionary<string, Animation> motions)
+    {
+        var idle = new PetWardrobe(2, motions).DressedIdle();
+        var desk = new PetActivity { DesktopView = true };
+        var room = new PetActivity();
+        bool reduced = DesktopPreferences.ReduceMotion;
+        try
+        {
+            foreach (string name in new[] { "write", "study", "tea" })
+            {
+                double blink = name == "study" ? 3.46 : name == "tea" ? 2.91 : 2.65;
+                foreach (double t in new[] { 0, 1.04, blink, PetActivity.Duration(name) })
+                {
+                    DesktopPreferences.ReduceMotion = false;
+                    var original = Frame(room, name, t, idle);
+                    var glance = Frame(desk, name, t, idle);
+                    DesktopPreferences.ReduceMotion = true;
+                    var quiet = Frame(desk, name, t, idle);
+                    long changed = 0;
+                    for (int i = 0; i < original.Length; ++i)
+                    {
+                        if (original[i] != quiet[i]) throw new InvalidOperationException(name + " reduced gaze");
+                        if (i / 400 >= 51 && original[i] != glance[i])
+                            throw new InvalidOperationException(name + " moved a wrist or prop while looking down");
+                        changed += Math.Abs(original[i] - glance[i]);
+                    }
+                    if (t == 1.04 ? changed < 1000 : changed != 0)
+                        throw new InvalidOperationException(name + " gaze or blink out of step at " + t);
+                }
+            }
+        }
+        finally { DesktopPreferences.ReduceMotion = reduced; }
     }
 
     private static void CheckFishing(Animation idle)

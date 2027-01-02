@@ -139,7 +139,7 @@ namespace XiaobaDesktop
 
         private void ChangeRoomPage()
         {
-            if (!readingDiary) { HideAlbum(); confirmForget=false; }
+            if (!readingDiary) { HideAlbum(); confirmForget=confirmPatterns=false; }
             HideSketchOverlay();
             ShowPart("RoomWhisper",false);
             whisperVisible=false;
@@ -240,6 +240,7 @@ namespace XiaobaDesktop
                 if (!ForgetBond()) roomFailure="小屋已重置，部分性格记忆未能清除。";
                 if (prior!=SavedOutfit) RefreshOutfit();
                 if (!SaveRibbon(false)) roomFailure="小屋已重置，发带偏好未能清除。";
+                if (!souvenirs.Reset()) roomFailure=L("小屋已重置，纪念品偏好未能清除。","Room reset. Souvenir preferences could not be cleared.");
                 interior.BeginVisit();
                 if (!interior.Score.Reset()) roomFailure="小屋已重置，传星纪录未能清除。";
             }
@@ -326,6 +327,7 @@ namespace XiaobaDesktop
                 model.Clock.Active && model.Clock.IsBreak && !model.Clock.Paused);
             interior.SetGrowth(data.Growth);
             interior.SetVisitDays(data.TotalDays);
+            interior.Display(souvenirs);
             interior.ShowRibbon(ribbonOn && data.TotalDays>=7);
             SyncRoom();
             RefreshRoomTimer(utc);
